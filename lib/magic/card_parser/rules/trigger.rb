@@ -213,6 +213,21 @@ module Magic
                      "event.permanent == actor && Counters[event.counter_type] == #{counter} && actor.counters.of_type(#{counter}).none?"
                    },
                    PERMANENT_KINDS),
+          Kind.new(/When you cast ~/, "CastTrigger", "TriggeredAbility::CastThisSpell", :cast_triggers, nil, nil,
+                   %i[creature instant sorcery enchantment artifact equipment aura saga planeswalker]),
+          Kind.new(/#{WHEN} you cast a colorless spell/, "ColorlessSpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast", "you? && spell.colors.empty?", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you cast an? (?<type>creature) spell with mana value (?<values>\d+(?:, \d+)*,? or \d+|\d+ or greater)/,
+                   "ManaValueSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
+                   lambda { |m|
+                     test = if m[:values].end_with?("or greater")
+                              "spell.mana_value >= #{m[:values].to_i}"
+                            else
+                              "[#{m[:values].scan(/\d+/).join(', ')}].include?(spell.mana_value)"
+                            end
+                     "you? && spell.type?(\"Creature\") && #{test}"
+                   },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast an? (?<types>[\w-]+(?: or [\w-]+)?) spell/, "SpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast",
                    lambda { |m|
