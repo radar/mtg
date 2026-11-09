@@ -170,6 +170,11 @@ module Magic
       Choice::Populate.add(game:, actor: for_actor)
     end
 
+    # "Return a creature you control to its owner's hand": queues a `Choice::ReturnOwnPermanent`.
+    def return_own_permanent(type = "Creature")
+      game.add_choice(Choice::ReturnOwnPermanent.new(actor:, type:))
+    end
+
     # "It connives": the actor draws, then discards; a nonland discard puts a +1/+1 counter on the actor.
     # `amount` is X for "connives X".
     def connive(for_actor = actor, amount: 1)
