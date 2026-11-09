@@ -8,7 +8,7 @@ module Magic
     # Effect::THIS). A capitalised creature type ("target Elf you control") is a creature
     # of that type.
     module PermanentTarget
-      KINDS = { "creature" => "creatures", "artifact" => "artifacts", "enchantment" => "enchantments", "land" => "lands",
+      KINDS = { "creature" => "creatures", "artifact" => "artifacts", "enchantment" => "enchantments", "land" => "lands", "planeswalker" => "planeswalkers",
                 "nonland permanent" => "nonland", "permanent" => "permanents" }.freeze
       CONTROLLERS = {
         nil => "battlefield",
@@ -18,7 +18,7 @@ module Magic
       }.freeze
       # "artifact or creature" etc.: a target that may be any of several kinds.
       UNIONS = { "artifact or enchantment" => %w[artifacts enchantments], "artifact or creature" => %w[artifacts creatures],
-                 "creature or enchantment" => %w[creatures enchantments] }.freeze
+                 "creature or enchantment" => %w[creatures enchantments], "creature or planeswalker" => %w[creatures planeswalkers] }.freeze
       # "with flying", "with mana value 3 or greater": a filter on the candidates.
       WITH = /(?<qualifier>flying|mana value \d+ or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
