@@ -73,6 +73,8 @@ module Magic
             "Keywords::Annihilator.new(#{$~[:amount]})"
           when /\ABestow (?<cost>#{MANA})\z/i
             Extra.new("bestow Costs::Mana.new(#{cost_hash($~[:cost])})")
+          when /\ACrew (?<amount>\d+)\z/i
+            Extra.new("crew #{$~[:amount]}")
           when /\AConvoke\z/i
             Extra.new("convoke")
           when /\AAfterlife 1\z/i

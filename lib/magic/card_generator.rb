@@ -23,7 +23,7 @@ module Magic
 
     BUILDERS = {
       creature: "Creature", instant: "Instant", sorcery: "Sorcery", enchantment: "Enchantment",
-      artifact: "Artifact", equipment: "Equipment", aura: "Aura", saga: "Saga"
+      artifact: "Artifact", equipment: "Equipment", aura: "Aura", saga: "Saga", vehicle: "Vehicle"
     }.freeze
 
     def generate
@@ -50,11 +50,18 @@ module Magic
       when "Land" then land_kind
       when "Planeswalker" then :planeswalker
       when "Enchantment" then subtypes == ["Aura"] ? :aura : subtypes == ["Saga"] ? :saga : plain(:enchantment)
-      when "Artifact" then subtypes == ["Equipment"] ? :equipment : plain(:artifact)
+      when "Artifact" then artifact_kind(subtypes)
       when "Instant" then plain(:instant)
       when "Sorcery" then plain(:sorcery)
       else raise CardParser::UnsupportedCard, "unsupported type: #{types.first}"
       end
+    end
+
+    def artifact_kind(subtypes)
+      return :equipment if subtypes == ["Equipment"]
+      return :vehicle if subtypes == ["Vehicle"]
+
+      plain(:artifact)
     end
 
     def kindred? = @result.types.include?("Kindred")
@@ -138,7 +145,7 @@ module Magic
       lines << "color_indicator #{@result.color_indicator.map(&:inspect).join(', ')}" if @result.color_indicator
       lines << "back_face #{self.class.const_name(@result.back_face.name)}" if @result.back_face
       lines.concat(@result.rules.flat_map(&:dsl_lines))
-      if kind == :creature
+      if %i[creature vehicle].include?(kind)
         lines << "power #{@result.power}"
         lines << "toughness #{@result.toughness}"
       end

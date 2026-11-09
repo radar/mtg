@@ -28,6 +28,10 @@ module Magic
       Card(name, Magic::Cards::Artifact, &block)
     end
 
+    def Vehicle(name, &block)
+      Card(name, Magic::Cards::Vehicle, &block)
+    end
+
     def Equipment(name, &block)
       Card(name, Magic::Cards::Equipment, &block)
     end
