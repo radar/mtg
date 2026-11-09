@@ -9,12 +9,12 @@ module Magic
       class ReturnFromGraveyard < Data.define(:card_type, :optional)
         include Effect
 
-        LINE = /\AReturn (?<up_to>up to one )?target (?:(?<type>[\w-]+) )?card from your graveyard to your hand\.?\z/i
+        LINE = /\AReturn (?<up_to>up to one )?target (?:(?<type>[\w-]+(?: or [\w-]+)?) )?card from your graveyard to your hand\.?\z/i
 
         def initialize(card_type:, optional: false) = super
 
         def self.parse(text)
-          new(card_type: $~[:type]&.capitalize, optional: !$~[:up_to].nil?) if LINE.match(text)
+          new(card_type: $~[:type]&.split(" or ")&.map(&:capitalize)&.join(" or "), optional: !$~[:up_to].nil?) if LINE.match(text)
         end
 
         def target_choices
@@ -22,7 +22,8 @@ module Magic
           return "#{cards}.to_a" unless card_type
           return "#{cards}.select(&:permanent?)" if card_type == "Permanent"
 
-          "#{cards}.select { _1.type?(#{card_type.inspect}) }"
+          checks = card_type.split(" or ").map { "_1.type?(#{_1.inspect})" }.join(" || ")
+          "#{cards}.select { #{checks} }"
         end
 
         def optional_target? = optional
