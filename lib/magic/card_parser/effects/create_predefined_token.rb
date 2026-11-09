@@ -10,12 +10,15 @@ module Magic
         include Effect
 
         TOKENS = %w[Treasure Food Clue].freeze
-        LINE = /\A(?:(?<who>Target player|Target opponent) creates|Create) (?<amount>\d+|\w+) (?<token>#{TOKENS.join('|')}) tokens?\.?\z/
+        SPAWN = '0/1 colorless Eldrazi Spawn creature tokens? with "Sacrifice this token: Add \{C\}\."'
+        LINE = /\A(?:(?<who>Target player|Target opponent) creates|Create) (?<amount>\d+|\w+) (?:(?<token>#{TOKENS.join('|')}) tokens?|(?<spawn>#{SPAWN}))\.?\z/
 
         def initialize(amount:, token:, who: nil) = super
 
         def self.parse(text)
-          new(amount: Number.parse($~[:amount]), token: $~[:token], who: $~[:who]&.downcase) if LINE.match(text)
+          return unless (m = LINE.match(text))
+
+          new(amount: Number.parse(m[:amount]), token: m[:token] || "EldraziSpawn", who: m[:who]&.downcase)
         end
 
         def target_choices = { "target player" => "game.players", "target opponent" => "game.opponents(controller)" }[who]
