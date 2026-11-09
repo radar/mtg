@@ -23,7 +23,11 @@ module Magic
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
 
+        # "Outlast {W}" is "{W}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery."
+        OUTLAST = /\AOutlast (?<cost>(?:\{[^}]+\})+)\z/
+
         def self.parse(line)
+          line = "#{$~[:cost]}, {T}: Put a +1/+1 counter on ~. Activate only as a sorcery." if OUTLAST.match(line)
           return unless (m = LINE.match(line))
 
           only_if = Condition.parse(m[:only_if]) if m[:only_if]
