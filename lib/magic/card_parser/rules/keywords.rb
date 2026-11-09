@@ -75,6 +75,16 @@ module Magic
             Extra.new("bestow Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\AConvoke\z/i
             Extra.new("convoke")
+          when /\AAfterlife 1\z/i
+            :afterlife
+          when /\AEvoke (?<cost>#{MANA})\z/i
+            Extra.new("evoke #{$~[:cost].inspect}")
+          when /\AOverload (?<cost>#{MANA})\z/i
+            Extra.new("overload #{cost_hash($~[:cost])}")
+          when /\AReplicate (?<cost>#{MANA})\z/i
+            Extra.new("replicate_mana #{cost_hash($~[:cost])}")
+          when /\AReplicate[—-]Pay (?<energy>(?:\{E\})+)\.?\z/i
+            Extra.new("replicate_energy #{$~[:energy].scan('{E}').size}")
           end
         end
 
@@ -108,7 +118,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback harmonize cycling bestow].each do |call|
+          %w[ward protections kicker_cost flashback harmonize cycling bestow evoke overload replicate_mana replicate_energy].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]
