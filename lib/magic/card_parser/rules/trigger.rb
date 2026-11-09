@@ -170,6 +170,8 @@ module Magic
                      ["event.attacker.controller == controller", *("event.attacker.colors.include?(:#{m[:color]})" if m[:color])].join(" && ")
                    },
                    PERMANENT_KINDS),
+          Kind.new(/#{WHEN} (?:equipped|enchanted) creature attacks/, "AttachedCreatureAttacksTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::CreatureAttacked", "actor.attached_to && event.attacker == actor.attached_to", %i[equipment aura]),
           Kind.new(/#{WHEN} one or more creatures you control attack/, "CreaturesAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
           Kind.new(%r{#{WHEN} (?:you put one or more (?<counter>[\w+/-]+) counters on|one or more (?<counter>[\w+/-]+) counters are put on) ~},
