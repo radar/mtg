@@ -26,6 +26,8 @@ module Magic
           "another nontoken creature you control" => "you? && event.permanent != actor && !event.permanent.token?",
           "a nontoken creature you control" => "you? && !event.permanent.token?",
           "another nontoken creature" => "event.permanent != actor && !event.permanent.token?",
+          "a modified creature you control" => "you? && event.permanent.modified?",
+          "another modified creature you control" => "you? && event.permanent != actor && event.permanent.modified?",
           "a creature you control" => "you?",
           "a creature an opponent controls" => "opponent?",
           "another creature" => "event.permanent != actor",
