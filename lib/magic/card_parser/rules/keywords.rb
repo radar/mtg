@@ -19,7 +19,7 @@ module Magic
         include Rule
 
         KNOWN = %w[changeling deathtouch defender devoid double_strike first_strike flash flying haste hexproof indestructible
-                   infect lifelink menace persist prowess reach shroud skulk trample vigilance wither].freeze
+                   infect lifelink menace persist prowess reach shroud skulk split_second trample vigilance wither].freeze
         COLORS = %w[white blue black red green].freeze
         CARD_TYPES = { "artifacts" => "Artifact", "creatures" => "Creature", "enchantments" => "Enchantment",
                        "instants" => "Instant", "sorceries" => "Sorcery", "planeswalkers" => "Planeswalker",
@@ -81,6 +81,8 @@ module Magic
             Extra.new("evoke #{$~[:cost].inspect}")
           when /\AOverload (?<cost>#{MANA})\z/i
             Extra.new("overload #{cost_hash($~[:cost])}")
+          when /\APrototype (?<cost>#{MANA}) [—-] (?<power>\d+)\/(?<toughness>\d+)\z/i
+            Extra.new("prototype cost: { #{cost_hash($~[:cost])} }, power: #{$~[:power]}, toughness: #{$~[:toughness]}")
           when /\AReplicate (?<cost>#{MANA})\z/i
             Extra.new("replicate_mana #{cost_hash($~[:cost])}")
           when /\AReplicate[—-]Pay (?<energy>(?:\{E\})+)\.?\z/i
@@ -118,7 +120,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback harmonize cycling bestow evoke overload replicate_mana replicate_energy].each do |call|
+          %w[ward protections kicker_cost flashback harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]
