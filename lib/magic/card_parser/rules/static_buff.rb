@@ -30,7 +30,7 @@ module Magic
           "~" => ["Self", "applicable_targets { [source] }", %i[creature]]
         }.freeze
         KEYWORDS = /[\w ,]+?/
-        LINE = %r{\A(?<subject>#{SUBJECTS.keys.join('|')}) (?:gets? (?<power>[+-]\d+)/(?<toughness>[+-]\d+)(?: for each (?<per>[^.]+?))?(?: and (?:has|have) (?<with>#{KEYWORDS}))?(?<all_types> and is all creature types)?|(?:has|have) (?<only>#{KEYWORDS}))(?: as long as (?<condition>[^.]+?))?\.?\z}i
+        LINE = %r{\A(?<subject>#{SUBJECTS.keys.join('|')}) (?:gets? (?<power>[+-]\d+|\+X)/(?<toughness>[+-]\d+|\+X)(?: for each (?<per>[^.]+?)|, where X is (?<where>[^.]+?))?(?: and (?:has|have) (?<with>#{KEYWORDS}))?(?<all_types> and is all creature types)?|(?:has|have) (?<only>#{KEYWORDS}))(?: as long as (?<condition>[^.]+?))?\.?\z}i
 
         # "As long as <condition>, <buff>." reads the same as "<buff> as long as <condition>."
         LEADING_CONDITION = /\AAs long as (?<condition>[^,]+), (?<buff>.+?)\.?\z/i
@@ -44,13 +44,16 @@ module Magic
           if (phrase = m[:with] || m[:only])
             keywords = Keywords.phrase(phrase) or return
           end
-          if m[:per]
-            per = Count.parse(m[:per]) or return
+          if (counted = m[:per] || m[:where])
+            per = Count.parse(counted) or return
           end
+          return if [m[:power], m[:toughness]].include?("+X") != !m[:where].nil?
           if m[:condition]
             condition = Condition.parse(m[:condition]) or return
           end
-          new(subject: m[:subject].downcase, power: m[:power]&.to_i, toughness: m[:toughness]&.to_i, per:, keywords:, condition:,
+          # "+X/+1, where X is ...": X stays a symbol, resolved by `per` in variable_modifications.
+          stat = ->(text) { text == "+X" ? :x : text&.to_i }
+          new(subject: m[:subject].downcase, power: stat.(m[:power]), toughness: stat.(m[:toughness]), per:, keywords:, condition:,
               all_types: !m[:all_types].nil?)
         end
 
@@ -90,8 +93,14 @@ module Magic
 
         # +1/+0 for each ...: recomputed whenever continuous effects are.
         def variable_modifications
-          { "power" => power, "toughness" => toughness }.reject { _2.zero? }.map do |stat, amount|
-            "  def #{stat}_modification = #{amount == 1 ? per : "#{amount} * #{per}"}\n"
+          where = [power, toughness].include?(:x)
+          { "power" => power, "toughness" => toughness }.reject { _2 == 0 }.map do |stat, amount|
+            value = if amount == :x then per
+                    elsif where then amount.to_s
+                    elsif amount == 1 then per
+                    else "#{amount} * #{per}"
+                    end
+            "  def #{stat}_modification = #{value}\n"
           end.join
         end
       end
