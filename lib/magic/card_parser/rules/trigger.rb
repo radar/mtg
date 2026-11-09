@@ -60,6 +60,9 @@ module Magic
         # "When ~ enters or attacks" (see merge).
         CAST_AND_ATTACKS = "CastAndAttacksTrigger"
         CAST_AND_DIES = "CastAndDiesTrigger"
+        # "When you cycle ~": the card is in the graveyard, so it works from there. "cast or cycle" is two triggers.
+        CYCLED = "CycledTrigger"
+        CAST_OR_CYCLE = "CastOrCycleTrigger"
         ENTERS_OR_ATTACKS = "EntersOrAttacksTrigger"
         # "When ~ enters or dies" (see merge).
         ENTERS_OR_DIES = "EntersOrDiesTrigger"
@@ -71,6 +74,8 @@ module Magic
                    :etb_triggers, nil, nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or attacks/, ENTERS_OR_ATTACKS, nil, nil, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or dies/, ENTERS_OR_DIES, nil, nil, nil, nil, %i[creature]),
+          Kind.new(/When you cast or cycle ~/, CAST_OR_CYCLE, nil, nil, nil, nil, PERMANENT_KINDS),
+          Kind.new(/When you cycle ~/, CYCLED, "TriggeredAbility", :event_handlers, "Events::CardCycled", "event.card == actor", PERMANENT_KINDS),
           Kind.new(/When you cast ~ and (?:when|whenever) ~ attacks/, CAST_AND_ATTACKS, nil, nil, nil, nil, %i[creature]),
           Kind.new(/When you cast ~ and (?:when|whenever) ~ dies/, CAST_AND_DIES, nil, nil, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or transforms into ~/, ENTERS_OR_TRANSFORMS, nil, nil, nil, nil, %i[creature planeswalker]),
@@ -324,8 +329,8 @@ module Magic
 
         # "When ~ enters or attacks" / "enters or dies" are two triggers with the same effects.
         SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger",
-                       CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger" }.freeze
-        SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger" }.freeze
+                       CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger", CAST_OR_CYCLE => CYCLED }.freeze
+        SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger", CAST_OR_CYCLE => "CastTrigger" }.freeze
 
         def self.merge(rules)
           rules.flat_map do |rule|
@@ -345,6 +350,8 @@ module Magic
 
         # An effect that moves the card out of the graveyard (ReturnThisFromGraveyard) makes this a graveyard trigger.
         def works_from_graveyard?
+          return true if kind.name == CYCLED
+
           effect_list.effects.flat_map { _1.respond_to?(:all_effects) ? _1.all_effects : [_1] }
                      .any? { _1.respond_to?(:works_from_graveyard?) && _1.works_from_graveyard? }
         end

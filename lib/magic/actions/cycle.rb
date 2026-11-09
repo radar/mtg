@@ -29,6 +29,7 @@ module Magic
         mana_cost.finalize!(player)
         card.discard!
         card.cycling_effect!
+        game.notify!(Events::CardCycled.new(player: player, card: card))
       end
     end
   end
