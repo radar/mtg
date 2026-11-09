@@ -221,8 +221,12 @@ module Magic
                    :event_handlers, "Events::SpellCast", "you? && second_spell_this_turn?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} you attack/, "YouAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
-          Kind.new(/#{WHEN} ~ deals combat damage to (?:a player|an opponent)/, "CombatDamageTrigger", "TriggeredAbility",
-                   :event_handlers, "Events::CombatDamageDealt", "event.source == actor && event.target.is_a?(Magic::Player)",
+          Kind.new(/#{WHEN} ~ deals combat damage to (?:a player|an opponent)(?<walker> or planeswalker)?/, "CombatDamageTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CombatDamageDealt",
+                   lambda { |m|
+                     targets = m[:walker] ? "(event.target.is_a?(Magic::Player) || event.target.planeswalker?)" : "event.target.is_a?(Magic::Player)"
+                     "event.source == actor && #{targets}"
+                   },
                    %i[creature]),
           Kind.new(%r{#{WHEN} the last (?<counter>[\w+/-]+) counter is removed from ~}, "LastCounterRemovedTrigger",
                    "TriggeredAbility", :event_handlers, "Events::CounterRemoved",
