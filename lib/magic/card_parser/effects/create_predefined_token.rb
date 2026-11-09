@@ -16,6 +16,8 @@ module Magic
         def initialize(amount:, token:, who: nil) = super
 
         def self.parse(text)
+          # "Investigate." is a keyword action for "Create a Clue token."
+          text = "Create a Clue token." if text.match?(/\Ainvestigate\.?\z/i)
           return unless (m = LINE.match(text))
 
           new(amount: Number.parse(m[:amount]), token: m[:token] || "EldraziSpawn", who: m[:who]&.downcase)
