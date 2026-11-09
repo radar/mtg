@@ -6,15 +6,22 @@ module Magic
       # "Creature spells you cast cost {1} less to cast." / "Spells you cast cost
       # {1} less to cast." / "Instant and sorcery spells you cast cost {1} less to
       # cast." / "Noncreature spells ..." A ManaCostAdjustment static ability.
-      class CostReduction < Data.define(:types, :amount)
+      #
+      # "Noncreature spells cost {1} more to cast." (no "you cast") taxes every player's spells.
+      class CostReduction < Data.define(:types, :amount, :tax)
         include Rule
 
-        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells you cast cost \{(?<amount>\d+)\} less to cast\.?\z/i
+        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?:you cast )?cost \{(?<amount>\d+)\} (?<direction>less|more) to cast\.?\z/i
+
+        def initialize(types:, amount:, tax: false) = super
 
         def self.parse(line)
           return unless (m = LINE.match(line))
 
-          new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].to_i)
+          tax = m[:direction].downcase == "more"
+          return if tax && line.include?("you cast")
+
+          new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].to_i, tax:)
         end
 
         def kinds = PERMANENT_KINDS
@@ -25,11 +32,11 @@ module Magic
           <<~RUBY
             class #{name} < Abilities::Static::ManaCostAdjustment
               def initialize(source:)
-                super(source:, adjustment: { generic: -#{amount} })
+                super(source:, adjustment: { generic: #{tax ? '' : '-'}#{amount} })
               end
 
               def applies_to?(card)
-                (card.controller || card.owner) == source.controller && (#{condition})
+                #{'(card.controller || card.owner) == source.controller && ' unless tax}(#{condition})
               end
             end
           RUBY
