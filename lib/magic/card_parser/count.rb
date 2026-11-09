@@ -18,6 +18,9 @@ module Magic
       INSTANT_OR_SORCERY = %r{instant (?:and/or|or|and) sorcery}
       GRAVEYARD = /\A(?:(?<type>#{INSTANT_OR_SORCERY}|#{TYPE}) )?cards? in your graveyard\z/
 
+      # "colorless permanent you control" / "other colorless creature you control".
+      COLORLESS = /\A(?<other>other )?colorless (?<kind>permanent|creature) you control\z/
+
       # Card types with a named collection on Player (and so on its permanents).
       YOUR_PERMANENTS = { "creature" => "creatures", "land" => "lands", "artifact" => "artifacts", "enchantment" => "enchantments",
                           "planeswalker" => "planeswalkers", "equipment" => "equipment" }.freeze
@@ -60,7 +63,10 @@ module Magic
         return "#{this}.power" if ITS_POWER.match?(text)
 
         text = text.delete_prefix("the number of ")
-        if (m = PERMANENTS.match(text))
+        if (m = COLORLESS.match(text))
+          kind = m[:kind] == "creature" ? "creatures" : "permanents"
+          "controller.#{kind}#{".except(#{this})" if m[:other]}.count(&:colorless?)"
+        elsif (m = PERMANENTS.match(text))
           permanents = collection("controller", YOUR_PERMANENTS, Condition.singular(m[:type]), all: "controller.permanents")
           "#{permanents}#{".except(#{this})" if m[:other]}.count"
         elsif text.match?(COUNTERS_ON_THIS)

@@ -23,7 +23,7 @@ module Magic
           "an opponent controls" => "battlefield.not_controlled_by(controller)",
           "each opponent controls" => "battlefield.not_controlled_by(controller)"
         }.freeze
-        EACH = /each (?<other>other )?(?:(?<etype>(?-i:#{PermanentTarget::CREATURE_TYPES})) )?creature(?: (?<ewho>#{EACH_CONTROLLERS.keys.compact.join('|')}))?/
+        EACH = /each (?<other>other )?(?<colorless>colorless )?(?:(?<etype>(?-i:#{PermanentTarget::CREATURE_TYPES})) )?creature(?: (?<ewho>#{EACH_CONTROLLERS.keys.compact.join('|')}))?/
 
         # The target alternative is PermanentTarget::REFERENCE (not just PATTERN), so
         # "put a counter on it" ("it" = whatever an earlier effect in the same ability
@@ -69,6 +69,7 @@ module Magic
         def self.each_targets(match)
           creatures = "#{EACH_CONTROLLERS.fetch(match[:ewho]&.downcase)}.creatures"
           creatures += ".by_any_type(#{match[:etype].inspect})" if match[:etype]
+          creatures += ".select(&:colorless?)" if match[:colorless]
           match[:other] ? "(#{creatures} - [#{THIS}])" : creatures
         end
 

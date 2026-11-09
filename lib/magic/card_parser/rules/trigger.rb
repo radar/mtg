@@ -56,6 +56,8 @@ module Magic
         end
 
         # "When ~ enters or attacks" (see merge).
+        CAST_AND_ATTACKS = "CastAndAttacksTrigger"
+        CAST_AND_DIES = "CastAndDiesTrigger"
         ENTERS_OR_ATTACKS = "EntersOrAttacksTrigger"
         # "When ~ enters or dies" (see merge).
         ENTERS_OR_DIES = "EntersOrDiesTrigger"
@@ -67,6 +69,8 @@ module Magic
                    :etb_triggers, nil, nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or attacks/, ENTERS_OR_ATTACKS, nil, nil, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or dies/, ENTERS_OR_DIES, nil, nil, nil, nil, %i[creature]),
+          Kind.new(/When you cast ~ and (?:when|whenever) ~ attacks/, CAST_AND_ATTACKS, nil, nil, nil, nil, %i[creature]),
+          Kind.new(/When you cast ~ and (?:when|whenever) ~ dies/, CAST_AND_DIES, nil, nil, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or transforms into ~/, ENTERS_OR_TRANSFORMS, nil, nil, nil, nil, %i[creature planeswalker]),
           Kind.new(/#{WHEN} ~ transforms into ~/, "TransformedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTransformed", "event.permanent == actor", %i[creature planeswalker]),
@@ -110,6 +114,10 @@ module Magic
           Kind.new(/#{WHEN} another non-(?<type>#{PermanentTarget::CREATURE_TYPES}) creature #{ENTERS_UNDER_YOUR_CONTROL}/, "NonTribalCreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    ->(m) { "another_creature? && under_your_control? && !event.permanent.type?(#{m[:type].inspect})" }, PERMANENT_KINDS),
+          Kind.new(/#{WHEN} (?<who>another|a) colorless creature you control enters/, "ColorlessCreatureEntersTrigger",
+                   "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   ->(m) { "under_your_control? && event.permanent.creature? && event.permanent.colorless?#{' && event.permanent != actor' if m[:who] == 'another'}" },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} a creature an opponent controls enters/, "OpponentCreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "creature? && event.permanent.controller != controller", PERMANENT_KINDS),
@@ -311,14 +319,16 @@ module Magic
         end
 
         # "When ~ enters or attacks" / "enters or dies" are two triggers with the same effects.
-        SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger" }.freeze
+        SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger",
+                       CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger" }.freeze
+        SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger" }.freeze
 
         def self.merge(rules)
           rules.flat_map do |rule|
             second = SPLIT_KINDS[rule.kind.name]
             next [rule] unless second
 
-            [rule.with(kind: kind_named("EntersTrigger")), rule.with(kind: kind_named(second), condition: kind_named(second).condition)]
+            [rule.with(kind: kind_named(SPLIT_FIRST.fetch(rule.kind.name, "EntersTrigger"))),rule.with(kind: kind_named(second), condition: kind_named(second).condition)]
           end
         end
 
