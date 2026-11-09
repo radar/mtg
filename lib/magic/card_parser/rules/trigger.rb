@@ -219,6 +219,8 @@ module Magic
                    "Events::FinalAttackersDeclared", "event.attacks.any? { _1.attacker == actor }", %i[creature]),
           Kind.new(/#{WHEN} you cast your second spell each turn/, "FlurryTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "you? && second_spell_this_turn?", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} a player casts their second spell each turn/, "AnyPlayerFlurryTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast", "second_spell_this_turn?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} you attack/, "YouAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ deals combat damage to (?:a player|an opponent)(?<walker> or planeswalker)?/, "CombatDamageTrigger", "TriggeredAbility",
