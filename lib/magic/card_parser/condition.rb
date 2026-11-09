@@ -28,6 +28,7 @@ module Magic
         "an opponent lost life this turn" => "opponent_lost_life_this_turn?",
         "~ is equipped" => 'source.attachments.any? { _1.type?("Equipment") }',
         "~ is enchanted" => 'source.attachments.any? { _1.type?("Aura") }',
+        "a creature died this turn" => "creature_died_this_turn?",
         "~ is modified" => "source.modified?",
         "it's modified" => "source.modified?"
       }.freeze
