@@ -162,7 +162,8 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} one or more creatures you control attack/, "CreaturesAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
-          Kind.new(%r{#{WHEN} you put one or more (?<counter>[\w+/-]+) counters on ~}, "CountersPutOnThisTrigger", "TriggeredAbility",
+          Kind.new(%r{#{WHEN} (?:you put one or more (?<counter>[\w+/-]+) counters on|one or more (?<counter>[\w+/-]+) counters are put on) ~},
+                   "CountersPutOnThisTrigger", "TriggeredAbility",
                    :event_handlers, "Events::CounterAddedToPermanent",
                    lambda { |m|
                      counter = "Counters::#{Magic::Counters[m[:counter].downcase].name.split('::').last}"
