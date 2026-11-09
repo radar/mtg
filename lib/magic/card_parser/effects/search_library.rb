@@ -21,7 +21,7 @@ module Magic
         FILTERS = { "basic land" => "Filter[:basic_lands]", "land" => "Filter[:lands]", "creature" => "Filter[:creatures]" }.freeze
         WORD = "basic land|land|creature|artifact|enchantment|instant|sorcery|planeswalker|(?-i:[A-Z][a-z]+)"
         COMPARISONS = { "or greater" => ">=", "or less" => "<=" }.freeze
-        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:#{WORD})(?: or (?:#{WORD}))?) )?cards?(?: with mana value (?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?)?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
+        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: with mana value (?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?)?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -57,8 +57,10 @@ module Magic
 
         # "instant or sorcery" -> card.any_type?("Instant", "Sorcery")
         def type_check
-          types = card.split(" or ").map { _1.split.map(&:capitalize).join(" ").inspect }
-          "card.any_type?(#{types.join(', ')})"
+          basic = card.start_with?("basic ")
+          types = card.delete_prefix("basic ").split(/,? or |, /).map { _1.split.map(&:capitalize).join(" ").inspect }
+          check = "card.any_type?(#{types.join(', ')})"
+          basic ? "card.basic_land? && #{check}" : check
         end
       end
     end
