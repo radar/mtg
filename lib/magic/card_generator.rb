@@ -86,11 +86,13 @@ module Magic
     # colour indicator), then the front face, which names it with `back_face`. Both live in the
     # front face's file.
     def double_faced_source
+      back = self.class.new(@result.back_face)
+      return wrap([back.land_back_face_source, body_source].join("\n")) if back.send(:kind) == :land && kind != :land
+
       unless %i[creature planeswalker].include?(kind)
         raise CardParser::UnsupportedCard, "only creature and planeswalker double-faced cards are supported"
       end
 
-      back = self.class.new(@result.back_face)
       raise CardParser::UnsupportedCard, "the back face must be a #{kind}" unless back.send(:kind) == kind
 
       wrap([back.body_source, body_source].join("\n"))
@@ -108,6 +110,20 @@ module Magic
     end
 
     protected
+
+    # The land back face of a spell // land card: a plain `Card` typed Land (see RazorgrassField).
+    def land_back_face_source
+      check_rule_kinds(:land)
+      <<~RUBY
+        #{const} = Card(#{@result.name.inspect}) do
+          type "Land"
+        end
+
+        class #{const} < Card
+        #{indent(class_sections.join("\n\n"))}
+        end
+      RUBY
+    end
 
     # This face's class(es), unwrapped.
     def body_source = kind == :planeswalker ? planeswalker_body : builder_body

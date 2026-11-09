@@ -24,13 +24,24 @@ module Magic
       end
 
       # Oracle hash -> the plain-text format `rake parse_card` reads.
+      # A card with two faces is the front's text, a "----" line, then the back's.
       def plain_text(card)
-        raise CardParser::UnsupportedCard, "multi-faced cards not supported: #{card['name']}" if card["card_faces"]
+        faces = card["card_faces"]
+        return face_text(card) unless faces
+        raise CardParser::UnsupportedCard, "#{faces.size}-faced cards not supported: #{card['name']}" if faces.size != 2
 
-        lines = ["#{card['name']} #{card['mana_cost']}".strip, card["type_line"]]
-        lines.concat(card["oracle_text"].to_s.split("\n"))
-        lines << "#{card['power']}/#{card['toughness']}" if card["power"]
-        lines << "Loyalty: #{card['loyalty']}" if card["loyalty"]
+        faces.map { face_text(_1) }.join("----\n")
+      end
+
+      COLOR_NAMES = { "W" => "White", "U" => "Blue", "B" => "Black", "R" => "Red", "G" => "Green" }.freeze
+
+      def face_text(face)
+        lines = ["#{face['name']} #{face['mana_cost']}".strip]
+        lines << "Color Indicator: #{face['color_indicator'].map { COLOR_NAMES.fetch(_1) }.join(', ')}" if face["color_indicator"]
+        lines << face["type_line"]
+        lines.concat(face["oracle_text"].to_s.split("\n"))
+        lines << "#{face['power']}/#{face['toughness']}" if face["power"]
+        lines << "Loyalty: #{face['loyalty']}" if face["loyalty"]
         "#{lines.join("\n")}\n"
       end
 
