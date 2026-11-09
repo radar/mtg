@@ -69,6 +69,10 @@ module Magic
             Extra.new("harmonize Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\ACycling (?<cost>#{MANA})\z/i
             Extra.new("cycling #{cost_hash($~[:cost])}")
+          when /\AAnnihilator (?<amount>\d+)\z/i
+            "Keywords::Annihilator.new(#{$~[:amount]})"
+          when /\ABestow (?<cost>#{MANA})\z/i
+            Extra.new("bestow Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\AConvoke\z/i
             Extra.new("convoke")
           end
@@ -104,7 +108,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback harmonize cycling].each do |call|
+          %w[ward protections kicker_cost flashback harmonize cycling bestow].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]
