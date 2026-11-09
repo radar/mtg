@@ -27,7 +27,9 @@ module Magic
         "~ is untapped" => "source.untapped?",
         "an opponent lost life this turn" => "opponent_lost_life_this_turn?",
         "~ is equipped" => 'source.attachments.any? { _1.type?("Equipment") }',
-        "~ is enchanted" => 'source.attachments.any? { _1.type?("Aura") }'
+        "~ is enchanted" => 'source.attachments.any? { _1.type?("Aura") }',
+        "~ is modified" => "source.modified?",
+        "it's modified" => "source.modified?"
       }.freeze
 
       # "you attacked this turn" (raid): one of your creatures was declared as an attacker.
