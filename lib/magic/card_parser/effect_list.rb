@@ -14,7 +14,7 @@ module Magic
       SENTENCE = /(?<=\.)\s+/
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
-      CLAUSE = /,? then |,? and (?=you |lose |gain |draw |put |exile the top |~ endures )/i
+      CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |exile the top |~ endures )/i
       MAY = /\Ayou may /i
       # "exile the top card of your library. You may play that card this turn." -> one sentence (ExileTopPlayThisTurn).
       EXILE_TOP_PLAY = /(exile the top card of your library)\. You may play that card this turn\./i
