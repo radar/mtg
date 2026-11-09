@@ -104,6 +104,22 @@ module Magic
       )
     end
 
+    # The rules lines as the rules see them (ability words stripped, own name as "~"), without header,
+    # type line, P/T or loyalty.
+    def rules_lines
+      _header, *rest = @lines
+      rest.shift if rest.first&.match?(COLOR_INDICATOR)
+      rest.shift
+      rest.pop if rest.last&.match?(PT)
+      rest.pop if rest.last&.match?(LOYALTY)
+      rest.map { own_name_to_tilde(_1).sub(ABILITY_WORD, "") }
+    end
+
+    # The first rule that recognises the line, or nil. A rule may raise UnsupportedCard instead.
+    def rule_for(line)
+      Rule.all.lazy.filter_map { |rule| rule.parse(line) }.first
+    end
+
     private
 
     def own_name_to_tilde(line)
@@ -136,7 +152,7 @@ module Magic
 
     def parse_rules(lines)
       parsed = lines.map { _1.sub(ABILITY_WORD, "") }.map do |line|
-        Rule.all.lazy.filter_map { |rule| rule.parse(line) }.first or
+        rule_for(line) or
           raise UnsupportedCard, "rules text not supported: #{line}"
       end
       parsed.group_by(&:class).flat_map { |klass, rules| klass.merge(rules) }
