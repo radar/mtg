@@ -38,7 +38,8 @@ module Magic
     NAME_AND_COST = /\A(?<name>.+?)(?:\s+(?<cost>(?:\{[^}]+\})+))?\z/
     # Current card text says "this creature" where older text used the card's name.
     THIS_OBJECT = /\b[Tt]his (?:creature|artifact|enchantment|land|permanent|Equipment|Aura|Saga|spell|card|Vehicle)\b/
-    PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+)\z}
+    # "*/1+*": the toughness is the number plus a characteristic-defining amount, so its base is the number.
+    PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+(?:\+\*)?)\z}
     LOYALTY = /\ALoyalty: (?<loyalty>\d+)\z/i
 
     # Every class in lib/magic/card_parser/<dir>/, so a new file needs no registration.

@@ -67,6 +67,9 @@ module Magic
       CARDS_DRAWN_THIS_TURN = /\A(?:the number of )?cards? you've drawn this turn\z/
       OPPONENTS_LIFE_LOST_THIS_TURN = /\A(?:the amount of )?(?:1 )?life your opponents have lost this turn\z/
 
+      # "the number of card types among cards in your graveyard" (Nethergoyf).
+      CARD_TYPES_IN_GRAVEYARD = /\A(?:the number of )?card types among cards in your graveyard\z/
+
       # "the mana value of that spell" (a spell-cast trigger, where `event.spell` is the spell).
       MANA_VALUE_OF_SPELL = /\Athe mana value of that spell\z/
 
@@ -92,6 +95,7 @@ module Magic
           return "(#{count} * 2)"
         end
 
+        return "Magic::CardTypes.among(controller.graveyard.cards).count" if CARD_TYPES_IN_GRAVEYARD.match?(text)
         return "event.spell.mana_value" if MANA_VALUE_OF_SPELL.match?(text)
         return "game.current_turn.events.count { |e| e.is_a?(Events::CardDraw) && e.player == controller }" if CARDS_DRAWN_THIS_TURN.match?(text)
         return "game.current_turn.events.count { _1.is_a?(Events::CreatureDied) }" if CREATURES_DIED_THIS_TURN.match?(text)
