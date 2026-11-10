@@ -26,6 +26,9 @@ module Magic
       # "Exile target X. You may cast that card for as long as it remains exiled, and you may spend colorless mana as
       # though it were mana of any color to cast that spell." -> one sentence (ExileTarget, castable).
       EXILE_CAST_ANY_MANA = /(\bExile [^.]*)\. You may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell\./
+      # "Mill three cards. Then you may pay {1} and 3 life. If you do, put a card from among those cards into your hand."
+      # -> "Mill three cards, then you may pay {1} and 3 life to return a card from among them to your hand." (MillThenReturn)
+      MILL_PAY_RETURN = /(Mill \w+ cards?)\. Then you may pay ([^.]+?)\. If you do, put a card from among those cards into your hand\./i
       EXILE_TOP_PLAY_NEXT =/(exile the top \w+ cards of your library)\. You may play them until the end of your next turn\./i
       MAY_MULTI_SENTENCE =/\Ayou may (?<rest>[^.]+\.\s.+)\z/i
       IF_YOU_DO = /\A(?:If|When) you do, /i
@@ -67,6 +70,7 @@ module Magic
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
                    .gsub(EXILE_TOP_PLAY_NEXT, '\1, playable until the end of your next turn')
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
+                   .gsub(MILL_PAY_RETURN, '\1, then you may pay \2 to return a card from among them to your hand.')
         if (m = FOR_EACH.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           times = Number.parse(m[:n])
           rewritten = text.sub(FOR_EACH) { "#{m[:verb]} X #{m[:noun] == 'life' ? 'life' : 'cards'}" }
