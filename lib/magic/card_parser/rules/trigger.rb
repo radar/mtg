@@ -310,6 +310,8 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} an opponent casts an? (?:(?<color>#{COLORS.join('|')})(?: or (?<color2>#{COLORS.join('|')}))? )?(?:(?<type>instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?<type2>instant|sorcery|creature|artifact|enchantment|planeswalker))? )?spell/,
                    "OpponentSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast", OPPONENT_SPELL, PERMANENT_KINDS),
+          Kind.new(/#{WHEN} a player casts a noncreature spell/, "NoncreatureSpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast", "!spell.creature?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} a player casts a spell, if no mana was spent to cast it/, "FreeSpellTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "!mana_cost.respond_to?(:mana_spent) || mana_cost.mana_spent.values.sum.zero?",
                    PERMANENT_KINDS),

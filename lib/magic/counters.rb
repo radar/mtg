@@ -9,6 +9,7 @@ module Magic
       when "lore" then Lore
       when "incarnation" then Incarnation
       when "page" then Page
+      when "collection" then CollectionCounter
       when "poison" then Poison
       when "energy" then Energy
       when "blessing" then Blessing

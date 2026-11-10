@@ -102,7 +102,7 @@ RSpec.describe "CardParser generated upkeep triggers in play" do
       expect(Magic::Counters::Wibble).to equal(Magic::Counters["wibble"])
       expect { Magic::Counters::Wibble2 }.to raise_error(NameError)
       expect { Magic::Counters["+2/+2"] }.to raise_error(/Unknown counter type/)
-      expect { Magic::Counters["collection"] }.to raise_error(/Unknown counter type/)
+      expect(Magic::Counters["collection"]).to eq(Magic::Counters::CollectionCounter)
     end
   end
 
