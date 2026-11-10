@@ -90,6 +90,8 @@ module Magic
             Extra.new("harmonize Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\ACycling (?<cost>#{MANA})\z/i
             Extra.new("cycling #{cost_hash($~[:cost])}")
+          when /\ABushido (?<amount>\d+)\z/i
+            "Keywords::Bushido.new(#{$~[:amount]})"
           when /\AAnnihilator (?<amount>\d+)\z/i
             "Keywords::Annihilator.new(#{$~[:amount]})"
           when /\ABestow (?<cost>#{MANA})\z/i

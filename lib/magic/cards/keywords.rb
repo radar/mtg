@@ -87,6 +87,15 @@ module Magic
         end
       end
 
+      # Bushido N: `Keywords::Bushido.new(1)`. The trigger is `TriggeredAbility::Bushido`, added by `Permanent`.
+      class Bushido < Keyword
+        attr_reader :amount
+
+        def initialize(amount)
+          @amount = amount
+        end
+      end
+
       def self.list(*keywords)
         keywords.map do |keyword|
           keyword.is_a?(Keyword) ? keyword : one(keyword)
