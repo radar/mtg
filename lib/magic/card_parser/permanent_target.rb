@@ -31,7 +31,7 @@ module Magic
       WITH = /(?<qualifier>#{KEYWORDS.join('|')}|(?:mana value|power|toughness) \d+ or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
-      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLORS.join('|')}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?/i
+      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLORS.join('|')}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
 
       # Whether the match names creatures ("target creature", "target Elf"), not another card type.
       def self.creature?(match) = match[:kind].downcase == "creature" || creature_type?(match)
