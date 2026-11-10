@@ -230,6 +230,17 @@ module Magic
         const_set(:KICKER_COST, cost)
       end
 
+      # "Entwine {2}": a kicker whose payment lets the caster choose every mode (see `choose_modes`).
+      def entwine(cost)
+        kicker_cost(cost)
+        define_method(:entwined?) { true }
+      end
+
+      # "Escalate {G}": pay the cost again for each mode chosen beyond the first (`Actions::Cast#choose_mode`).
+      def escalate(cost)
+        define_method(:escalate_cost) { cost }
+      end
+
       # "Gift a card" / "Gift a Food" / "Gift a tapped Fish" (:card, :food, :tapped_fish): as you cast
       # it, you may promise an opponent a gift (`Actions::Cast#promise_gift`). It's given as the spell
       # resolves; the card's effects then check `gift_promised?`.
@@ -262,7 +273,9 @@ module Magic
 
       # "Choose two —": how many modes the caster must pick (an Integer, or a Range for "one or more"). Unset = not enforced.
       def choose_modes(count)
-        define_method(:modes_to_choose) { count }
+        define_method(:modes_to_choose) do
+          respond_to?(:entwined?) && kicker_cost.paid? ? self.class::MODES.size : count
+        end
       end
 
       # "Choose up to five {P} worth of modes. You may choose the same mode more than once." (Seasons): each Mode

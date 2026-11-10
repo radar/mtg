@@ -70,6 +70,10 @@ module Magic
             protections($~[:qualities])
           when /\AKicker (?<cost>#{MANA})\z/i
             Extra.new("kicker_cost #{cost_hash($~[:cost])}")
+          when /\AEntwine (?<cost>#{MANA})\z/i
+            Extra.new("entwine #{cost_hash($~[:cost])}")
+          when /\AEscalate (?<cost>#{MANA})\z/i
+            Extra.new("escalate #{cost_hash($~[:cost])}")
           when /\AFlashback (?<cost>#{MANA})\z/i
             Extra.new("flashback Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\AHarmonize (?<cost>#{MANA})\z/i
