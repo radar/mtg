@@ -102,7 +102,15 @@ module Magic
         effects = []
         # Effects that span several sentences keep them together as one fragment (Malevolent Rumble's reveal).
         multi = Effects::RevealTopPickRestToGraveyard::PREFIX.match(text)
-        sentences = multi ? [multi[0], *text[multi[0].length..].strip.split(SENTENCE)] : text.split(SENTENCE)
+        # Wheel of Potential's two-sentence effect comes after "You get {E}{E}{E}, then you may pay any amount of {E}."
+        span = Effects::EachPlayerMayWheelForEnergyPaid::SPAN.match(text)
+        sentences = if multi
+                      [multi[0], *text[multi[0].length..].strip.split(SENTENCE)]
+                    elsif span
+                      [*span.pre_match.strip.split(SENTENCE), span[0], *span.post_match.strip.split(SENTENCE)]
+                    else
+                      text.split(SENTENCE)
+                    end
         clauses = sentences.flat_map do |sentence|
           next [sentence] if KICKED.match?(sentence)
           next [sentence] if parse_sentence(sentence.sub(IF_YOU_DO, "").sub(IF_YOU_DONT, "").sub(MAY, ""))
