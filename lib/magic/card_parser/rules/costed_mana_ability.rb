@@ -19,12 +19,15 @@ module Magic
         # "Spend this mana only to cast a creature spell." -> a ManaRestriction class.
         RESTRICTIONS = { "creature" => "CreatureSpells", "instant or sorcery" => "InstantOrSorcerySpell",
                          "instant and sorcery" => "InstantOrSorcerySpell" }.freeze
-        SPEND = /(?: Spend this mana only to cast (?:an? )?(?<spend>#{RESTRICTIONS.keys.join('|')}) spells?\.)/
+        # Whole-phrase restrictions: "Spend this mana only to cast a colorless spell or to activate an ability." (Sage of
+        # the Unknowable).
+        PHRASE_RESTRICTIONS = { "to cast a colorless spell or to activate an ability" => "ColorlessSpellOrAbility" }.freeze
+        SPEND = /(?: Spend this mana only (?:to cast (?:an? )?(?<spend>#{RESTRICTIONS.keys.join('|')}) spells?|(?<phrase>#{PHRASE_RESTRICTIONS.keys.join('|')}))\.)/
         LINE = /\A(?<costs>#{COST}(?:, #{COST})*): Add (?:#{HEAD})\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?#{SPEND}?(?<once> Activate only once each turn\.)?\z/
 
         def self.parse(line)
           return unless (m = LINE.match(line))
-          return if m[:costs] == "{T}" && !m[:spend] # a bare tap is left to the TapForMana rules
+          return if m[:costs] == "{T}" && !m[:spend] && !m[:phrase] # a bare tap is left to the TapForMana rules
           return if TapForMana.parse(line) || TapForManaChoice.parse(line) # those rules handle their own forms
 
           mana = ManaCost.parse(m[:fixed]) if m[:fixed]
@@ -32,7 +35,7 @@ module Magic
                    elsif m[:choice] then m[:choice].scan(SYMBOL).flat_map { ManaCost.parse(_1).keys }
                    end
           new(costs: ActivatedAbility.costs(m[:costs]), mana:, colors:, damage: m[:damage]&.to_i, once_each_turn: !m[:once].nil?,
-              restriction: RESTRICTIONS[m[:spend]&.downcase])
+              restriction: RESTRICTIONS[m[:spend]&.downcase] || PHRASE_RESTRICTIONS[m[:phrase]])
         end
 
         def initialize(costs:, mana: nil, colors: nil, damage: nil, once_each_turn: false, restriction: nil) = super
