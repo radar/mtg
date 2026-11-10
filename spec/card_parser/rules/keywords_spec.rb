@@ -33,6 +33,9 @@ RSpec.describe Magic::CardParser::Rules::Keywords, "keywords with values" do
   it "reads toxic and hexproof from a colour as keyword objects" do
     expect(dsl("Toxic 2")).to eq(["keywords Keywords::Toxic.new(2)"])
     expect(dsl("Reach, hexproof from blue")).to eq(["keywords :reach, Keywords::HexproofFrom.new(:blue)"])
+    expect(dsl("Hexproof from each color")).to eq(
+      ["keywords " + %w[white blue black red green].map { "Keywords::HexproofFrom.new(:#{_1})" }.join(", ")]
+    )
   end
 
   it "reads ward with a mana cost or a life payment" do

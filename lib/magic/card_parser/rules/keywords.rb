@@ -53,6 +53,8 @@ module Magic
           case text
           when /\AToxic (?<amount>\d+)\z/i
             "Keywords::Toxic.new(#{$~[:amount]})"
+          when /\AHexproof from each color\z/i
+            COLORS.map { "Keywords::HexproofFrom.new(:#{_1})" }.join(", ")
           when /\AHexproof from (?<color>#{COLORS.join('|')})\z/i
             "Keywords::HexproofFrom.new(:#{$~[:color].downcase})"
           when /\AWard (?<cost>\{\d+\})\z/i
