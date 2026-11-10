@@ -11,7 +11,7 @@ module Magic
       class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn)
         include Effect
 
-        WHO = /(?:(?<self>~)|(?<each>(?:other )?creatures you control)|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
+        WHO = /(?:(?<self>~)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
         KEYWORDS = /[\w ,]+?/
         PER = /[^.]+?/
         LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?\.?\z}i
@@ -59,6 +59,9 @@ module Magic
           when :player_creatures then each("target.creatures")
           when :opponent_creatures then each("battlefield.not_controlled_by(controller).creatures")
           when "creatures you control" then each("battlefield.controlled_by(controller).creatures")
+          when "modified creatures you control" then each("battlefield.controlled_by(controller).creatures.select(&:modified?)")
+          when "other modified creatures you control"
+            each("(battlefield.controlled_by(controller).creatures - [#{THIS}]).select(&:modified?)")
           else each("(battlefield.controlled_by(controller).creatures - [#{THIS}])")
           end
         end
