@@ -37,7 +37,7 @@ module Magic
     SUPERTYPES = %w[Legendary Basic Snow World].freeze
     NAME_AND_COST = /\A(?<name>.+?)(?:\s+(?<cost>(?:\{[^}]+\})+))?\z/
     # Current card text says "this creature" where older text used the card's name.
-    THIS_OBJECT = /\b[Tt]his (?:creature|artifact|enchantment|land|permanent|Equipment|Aura|Saga|spell|card)\b/
+    THIS_OBJECT = /\b[Tt]his (?:creature|artifact|enchantment|land|permanent|Equipment|Aura|Saga|spell|card|Vehicle)\b/
     PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+)\z}
     LOYALTY = /\ALoyalty: (?<loyalty>\d+)\z/i
 
