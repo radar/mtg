@@ -21,6 +21,9 @@ module Magic
       # "colorless permanent you control" / "other colorless creature you control".
       COLORLESS = /\A(?<other>other )?colorless (?<kind>permanent|creature) you control\z/
 
+      # "creature and/or enchantment you control": permanents of either type.
+      EITHER_TYPE = %r{\A(?<a>#{TYPE}) (?:and/or|or|and) (?<b>#{TYPE}) you control\z}
+
       # "Elf on the battlefield": every permanent of the type, whoever controls it.
       ON_BATTLEFIELD = /\A(?<type>#{TYPE}) on the battlefield\z/
 
@@ -90,6 +93,9 @@ module Magic
         if (m = COLORLESS.match(text))
           kind = m[:kind] == "creature" ? "creatures" : "permanents"
           "controller.#{kind}#{".except(#{this})" if m[:other]}.count(&:colorless?)"
+        elsif (m = EITHER_TYPE.match(text))
+          types = [m[:a], m[:b]].map { Condition.singular(_1).then { |t| t[0].upcase + t[1..] }.inspect }.join(", ")
+          "controller.permanents.count { _1.any_type?(#{types}) }"
         elsif (m = PERMANENTS.match(text))
           permanents = collection("controller", YOUR_PERMANENTS, Condition.singular(m[:type]), all: "controller.permanents")
           "#{permanents}#{".except(#{this})" if m[:other]}.count"
