@@ -11,17 +11,19 @@ module Magic
       class CostReduction < Data.define(:types, :amount, :tax)
         include Rule
 
-        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?:you cast )?cost \{(?<amount>\d+)\} (?<direction>less|more) to cast\.?\z/i
+        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?:you cast )?cost \{(?<amount>\d+|X)\} (?<direction>less|more) to cast(?:, where X is ~'s power)?\.?\z/i
 
         def initialize(types:, amount:, tax: false) = super
 
+        # "...cost {X} less to cast, where X is ~'s power" has `amount: :power`.
         def self.parse(line)
           return unless (m = LINE.match(line))
 
           tax = m[:direction].downcase == "more"
           return if tax && line.include?("you cast")
+          return if m[:amount].upcase == "X" && !line.end_with?("where X is ~'s power.", "where X is ~'s power")
 
-          new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].to_i, tax:)
+          new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].upcase == "X" ? :power : m[:amount].to_i, tax:)
         end
 
         def kinds = PERMANENT_KINDS
@@ -29,6 +31,8 @@ module Magic
         def class_base_name = "CostReduction"
 
         def class_source(name)
+          return power_class_source(name) if amount == :power
+
           <<~RUBY
             class #{name} < Abilities::Static::ManaCostAdjustment
               def initialize(source:)
@@ -43,6 +47,23 @@ module Magic
         end
 
         private
+
+        # The reduction is the source's current power, so `adjustment` is computed when asked.
+        def power_class_source(name)
+          <<~RUBY
+            class #{name} < Abilities::Static::ManaCostAdjustment
+              def initialize(source:)
+                super(source:, adjustment: {})
+              end
+
+              def adjustment = { generic: #{tax ? '' : '-'}source.power }
+
+              def applies_to?(card)
+                #{'(card.controller || card.owner) == source.controller && ' unless tax}(#{condition})
+              end
+            end
+          RUBY
+        end
 
         def condition
           return "true" if types.empty?
