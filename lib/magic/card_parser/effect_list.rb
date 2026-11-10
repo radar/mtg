@@ -185,7 +185,7 @@ module Magic
         optional = leaves(effects).select(&:optional_target?)
         # Abilities (a planeswalker's, an activated one's) may leave "up to one target" unchosen; a spell can't.
         # ... but "up to N target ..." (an effect with max_targets) is fine on a spell: `targeting(a, b)` takes any number.
-        spell_up_to = this == "self" && optional.any? && optional.all? { _1.respond_to?(:max_targets) && _1.max_targets > 1 }
+        spell_up_to = this != "source" && optional.any? && optional.all? { _1.respond_to?(:max_targets) && _1.max_targets > 1 }
         raise UnsupportedCard, "\"up to one target\" is only supported in triggered and activated abilities" if optional.any? && this != "source" && !spell_up_to
         raise UnsupportedCard, "\"up to one target\" needs to be the only target" if optional.any? && leaves(effects).count(&:target_choices) > 1
 

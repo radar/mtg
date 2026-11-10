@@ -20,10 +20,12 @@ module Magic
 
         POOLS = { "a" => "game.graveyard_cards", "an opponent's" => "game.opponents(controller).flat_map { _1.graveyard.cards }",
                   "your" => "controller.graveyard.cards" }.freeze
-        LINE = /\AExile (?:target player's graveyard|(?<quant>target|up to (?<count>\w+) target) cards? from (?<single>a single|an opponent's|a|your) graveyard)\.?(?: If at least one creature card was exiled this way, each opponent loses (?<lose>\d+) life and you gain (?<gain>\d+) life\.?)?\z/i
+        LINE = /\AExile (?:target player's graveyard|(?<players>any number of target players' graveyards)|(?<quant>target|up to (?<count>\w+) target) cards? from (?<single>a single|an opponent's|a|your) graveyard)\.?(?: If at least one creature card was exiled this way, each opponent loses (?<lose>\d+) life and you gain (?<gain>\d+) life\.?)?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
+          # "any number of target players' graveyards" (Thraben Charm): zero, one or both players in a two-player game.
+          return new(whose: "a", player_graveyard: true, max_targets: 2, optional: true, single: false, drain: nil) if m[:players]
           return new(whose: "a", player_graveyard: true, max_targets: 1, optional: false, single: false, drain: nil) unless m[:quant]
 
           drain = [m[:lose].to_i, m[:gain].to_i] if m[:lose]
@@ -36,6 +38,7 @@ module Magic
         def optional_target? = optional
 
         def resolve_call
+          return "targets.uniq.each { |player| [*player.graveyard.cards].each { exile_target _1 } }" if player_graveyard && max_targets > 1
           return "[*target.graveyard.cards].each { exile_target _1 }" if player_graveyard
           return "exile_target target" if max_targets == 1
 
