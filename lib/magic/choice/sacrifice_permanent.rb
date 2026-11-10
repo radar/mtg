@@ -6,7 +6,7 @@ module Magic
     # `super`, so they never run when declined. Callers add it only when there is something to
     # sacrifice (`candidates.any?`).
     class SacrificePermanent < Magic::Choice::May
-      attr_reader :type, :other
+      attr_reader :type, :other, :sacrificed
 
       def initialize(actor:, type: "Creature", other: true)
         @type = type
@@ -22,6 +22,7 @@ module Magic
         sacrifice ||= candidates.first
         raise ArgumentError, "can't sacrifice #{sacrifice&.name.inspect}" unless candidates.include?(sacrifice)
 
+        @sacrificed = sacrifice
         sacrifice.sacrifice!
       end
     end
