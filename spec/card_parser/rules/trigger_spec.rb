@@ -235,6 +235,11 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
       .to eq('under_your_control? && event.permanent.type?("Enchantment")')
   end
 
+  it "parses a two-or-more-creatures-attack trigger" do
+    rule = parse("Whenever two or more creatures attack, draw a card.")
+    expect([rule.class_base_name, rule.handled_event, rule.condition]).to eq(["TwoOrMoreCreaturesAttackTrigger", "Events::FinalAttackersDeclared", "event.attacks.count >= 2"])
+  end
+
   it "parses becoming tapped" do
     rule = parse("Whenever ~ becomes tapped, draw a card.")
     expect([rule.class_base_name, rule.handled_event, rule.condition]).to eq(["BecomesTappedTrigger", "Events::PermanentTapped", "event.permanent == actor"])
