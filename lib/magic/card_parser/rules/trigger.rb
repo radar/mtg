@@ -83,6 +83,8 @@ module Magic
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or transforms into ~/, ENTERS_OR_TRANSFORMS, nil, nil, nil, nil, %i[creature planeswalker]),
           Kind.new(/#{WHEN} ~ transforms into ~/, "TransformedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTransformed", "event.permanent == actor", %i[creature planeswalker]),
+          Kind.new(/When ~ exploits a creature/, "ExploitedTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::Exploited", "event.permanent == actor", %i[creature]),
           Kind.new(/#{WHEN} ~ dies/, "DiesTrigger", "TriggeredAbility::Death", :death_triggers, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ leaves the battlefield/, "LeavesTrigger", "TriggeredAbility::LeaveTheBattlefield",
                    :ltb_triggers, nil, nil, PERMANENT_KINDS),
