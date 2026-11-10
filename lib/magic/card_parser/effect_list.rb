@@ -83,7 +83,10 @@ module Magic
         end
 
         effects = []
-        clauses = text.split(SENTENCE).flat_map do |sentence|
+        # Effects that span several sentences keep them together as one fragment (Malevolent Rumble's reveal).
+        multi = Effects::RevealTopPickRestToGraveyard::PREFIX.match(text)
+        sentences = multi ? [multi[0], *text[multi[0].length..].strip.split(SENTENCE)] : text.split(SENTENCE)
+        clauses = sentences.flat_map do |sentence|
           next [sentence] if KICKED.match?(sentence)
           next [sentence] if parse_sentence(sentence.sub(IF_YOU_DO, "").sub(IF_YOU_DONT, "").sub(MAY, ""))
 
