@@ -133,6 +133,11 @@ module Magic
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL}/, "CreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "another_creature? && under_your_control?", PERMANENT_KINDS),
+          # "... enters while ~ has a -1/-1 counter on it, ..." (Reluctant Dounguard): a state condition on ~ as well.
+          Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL} while (?<state>~ has an? [\w+\/-]+ counter on it)/, "CreatureEntersWhileTrigger",
+                   "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   ->(m) { "another_creature? && under_your_control? && (#{Condition.parse(m[:state])&.gsub(/\bsource\b/, 'actor')})" },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} another nontoken creature #{ENTERS_UNDER_YOUR_CONTROL}/, "NontokenCreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "another_creature? && under_your_control? && !event.permanent.token?", PERMANENT_KINDS),
