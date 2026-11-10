@@ -21,6 +21,8 @@ module Magic
         def self.parse(text)
           # "Until end of turn, creatures you control get +1/+1 and gain haste." (duration first)
           text = "#{$~[:rest]} until end of turn" if /\AUntil end of turn, (?<rest>.+?)\.?\z/i.match(text)
+          # "gains haste and gets +X/+0 until end of turn" is "gets +X/+0 and gains haste ...".
+          text = text.sub(%r{ gains? (#{KEYWORDS}) and gets? ([+-](?:\d+|X)/[+-](?:\d+|X))}, ' gets \2 and gains \1')
           return unless (m = LINE.match(text))
 
           until_next_turn = m[:duration].downcase == "until your next turn"
