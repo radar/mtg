@@ -6,8 +6,10 @@ module Magic
     class LookAtTopCards < Choice
       attr_reader :amount, :looked_at, :prompt
 
-      def initialize(actor:, amount:, filter:, prompt: nil)
+      # counter_on: a permanent that gets a +1/+1 counter when no card is put into your hand.
+      def initialize(actor:, amount:, filter:, prompt: nil, counter_on: nil)
         @prompt = prompt
+        @counter_on = counter_on
         @amount = amount
         super(actor: actor)
         @looked_at = chooser.library.first(amount)
@@ -17,6 +19,9 @@ module Magic
 
       attr_reader :choices
 
+      # Taking no card still puts the rest on the bottom (and runs whatever follows).
+      def decline! = resolve!(target: nil)
+
       # target: the card to reveal and put into hand, or nil to take none.
       def resolve!(target: nil)
         raise ArgumentError, "#{target.name} is not a valid choice" if target && !choices.include?(target)
@@ -24,6 +29,8 @@ module Magic
         if target
           reveal_cards [target]
           target.move_to_hand!
+        else
+          @counter_on&.add_counter(Counters::Plus1Plus1)
         end
 
         (looked_at - [target]).shuffle.each do |card|
