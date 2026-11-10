@@ -10,13 +10,22 @@ module Magic
 
       LINE = /\A(?:Then )?[Ii]f there is an? (?<type>[A-Z][a-z]+) card in your graveyard, (?<rest>.+)\z/
 
+      # "If you control an Eldrazi, you gain 3 life." (any condition `Condition` knows; the "you control" ones).
+      CONTROL = /\A(?:Then )?[Ii]f (?<condition>you control [^,]+), (?<rest>.+)\z/
+
       def self.parse(sentence)
-        return unless (m = LINE.match(sentence))
+        if (m = LINE.match(sentence))
+          condition = "controller.graveyard.cards.any? { |card| card.type?(#{m[:type].inspect}) }"
+        elsif (m = CONTROL.match(sentence))
+          condition = Condition.parse(m[:condition]) or return
+        else
+          return
+        end
 
         list = EffectList.parse(m[:rest]) or return
         return unless list.effects.all? { plain?(_1) }
 
-        new(condition: "controller.graveyard.cards.any? { |card| card.type?(#{m[:type].inspect}) }", effects: list.effects)
+        new(condition:, effects: list.effects)
       end
 
       def self.plain?(effect)

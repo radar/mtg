@@ -23,6 +23,6 @@ RSpec.describe Magic::CardParser::ConditionalEffect do
   end
 
   it "doesn't parse a condition it doesn't know" do
-    expect(described_class.parse("If you control a Goblin, draw a card.")).to be_nil
+    expect(described_class.parse("If it's raining, draw a card.")).to be_nil
   end
 end
