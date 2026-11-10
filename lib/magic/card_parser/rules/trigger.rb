@@ -327,6 +327,8 @@ module Magic
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
+        # "if it was kicked with its {G} kicker, ..." (a card with several kickers).
+        KICKED_WITH_ITS = /\Aif (?:it|~) was kicked with its (?<cost>(?:\{[^}]+\})+) kicker, /
         # "When you cast ~, if {C} was spent to cast it, ...": the mana the spell was paid with
         # (`CastThisSpell#spent`).
         MANA_SPENT = /\Aif (?<mana>(?:\{[WUBRGC]\})+) (?<was>was|wasn't) spent to cast (?:it|~), /
@@ -373,6 +375,9 @@ module Magic
               # "When you cast ~, if it was kicked, ...": the kicker was paid as part of casting.
               effects = kicked.post_match
               condition = "spell.kicker_cost.paid?"
+            elsif kind.name == "CastTrigger" && (kicked = KICKED_WITH_ITS.match(effects))
+              effects = kicked.post_match
+              condition = "spell.kicker_cost.paid_with?(#{ManaCost.parse(kicked[:cost]).to_h.inspect})"
             elsif kind.name == "CastTrigger" && (spent = MANA_SPENT.match(effects))
               effects = spent.post_match
               needed = spent[:mana].scan(/[WUBRGC]/).tally.map { |symbol, n| "spent(#{MANA_SYMBOL_COLORS.fetch(symbol).inspect}) >= #{n}" }.join(" && ")

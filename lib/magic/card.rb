@@ -243,6 +243,11 @@ module Magic
         const_set(:KICKER_COST, cost)
       end
 
+      # "Kicker {G} and/or {1}{U}": each cost is payable on its own; `kicker_cost` is a `Costs::MultipleKickers`.
+      def multiple_kickers(*costs)
+        define_method(:kicker_cost) { @multiple_kickers ||= Costs::MultipleKickers.new(*costs) }
+      end
+
       # "Entwine {2}": a kicker whose payment lets the caster choose every mode (see `choose_modes`).
       def entwine(cost)
         kicker_cost(cost)

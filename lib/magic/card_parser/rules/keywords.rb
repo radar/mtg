@@ -98,6 +98,9 @@ module Magic
             protections($~[:qualities])
           when /\AKicker (?<cost>#{MANA})\z/i
             Extra.new("kicker_cost #{cost_hash($~[:cost])}")
+          when %r{\AKicker (?<first>#{MANA}) and/or (?<second>#{MANA})\z}i
+            # Two optional kickers, each payable on its own (`Costs::MultipleKickers`).
+            Extra.new("multiple_kickers({ #{cost_hash($~[:first])} }, { #{cost_hash($~[:second])} })")
           when /\AEntwine (?<cost>#{MANA})\z/i
             Extra.new("entwine #{cost_hash($~[:cost])}")
           when /\AEscalate (?<cost>#{MANA})\z/i

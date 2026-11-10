@@ -24,6 +24,11 @@ module Magic
         index ? options[index].paid? : options.any?(&:paid?)
       end
 
+      # "if it was kicked with its {G} kicker": whether the option costing exactly `cost` (a mana hash) was paid.
+      def paid_with?(cost)
+        options.any? { |option| option.paid? && option.cost == cost }
+      end
+
       def reset!
         @options = @costs.map { |cost| Kicker.new(cost.dup) }
       end
