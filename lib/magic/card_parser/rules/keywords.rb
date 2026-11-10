@@ -98,6 +98,8 @@ module Magic
             Extra.new("bestow Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\ACrew (?<amount>\d+)\z/i
             Extra.new("crew #{$~[:amount]}")
+          when /\ARebound\z/i
+            Extra.new("rebound")
           when /\AConvoke\z/i
             Extra.new("convoke")
           when /\AAfterlife 1\z/i
