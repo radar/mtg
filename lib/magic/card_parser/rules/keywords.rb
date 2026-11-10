@@ -135,6 +135,10 @@ module Magic
               "Protection.new(condition: -> (_) { true })"
             elsif COLORS.include?(quality)
               "Protection.from_color(:#{quality})"
+            elsif quality == "spells"
+              "Protection.from_spells"
+            elsif quality == "permanents that were cast this turn"
+              "Protection.new(condition: -> (card) { card.respond_to?(:cast_this_turn?) && card.cast_this_turn? })"
             elsif quality == "multicolored"
               "Protection.new(condition: -> (card) { card.multi_colored? })"
             elsif (type = CARD_TYPES[quality])
