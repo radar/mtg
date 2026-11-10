@@ -29,6 +29,13 @@ RSpec.describe Magic::CardParser::Rules::CostedManaAbility do
     expect(described_class.parse("{T}: Add {G}.")).to be_nil
   end
 
+  it "parses a 'Spend this mana only to cast' restriction, including on a bare tap" do
+    rule = described_class.parse("{T}: Add {G}. Spend this mana only to cast a creature spell.")
+    expect(rule.class_source("ManaAbility")).to include("def mana_restriction = ManaRestriction::CreatureSpells.new")
+    rule = described_class.parse("{2}, {T}: Add {R}{R}. Spend this mana only to cast an instant or sorcery spell.")
+    expect(rule.restriction).to eq("InstantOrSorcerySpell")
+  end
+
   describe "a parsed Treasure-like artifact" do
     include_context "two player game"
 
