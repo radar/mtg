@@ -7,13 +7,15 @@ module Magic
     end
 
     # "This ability costs {4}{B} less to activate if <condition>." Wrap the `costs` defined so far: when the block is
-    # true, `reduction` (e.g. `generic: -4, black: -1`) is added to each mana cost.
+    # true, `reduction` (e.g. `generic: -4, black: -1`) is added to each mana cost. A value may be a lambda, run on the
+    # ability ("for each other artifact you control": `generic: -> { -controller.artifacts.count }`).
     def self.costs_less(reduction, &condition)
       base = instance_method(:costs)
       define_method :costs do
         list = base.bind_call(self)
         if instance_exec(&condition)
-          list.each { |cost| cost.adjusted_by(reduction) if cost.is_a?(Costs::Mana) }
+          amounts = reduction.transform_values { _1.respond_to?(:call) ? instance_exec(&_1) : _1 }
+          list.each { |cost| cost.adjusted_by(amounts) if cost.is_a?(Costs::Mana) }
         end
         list
       end

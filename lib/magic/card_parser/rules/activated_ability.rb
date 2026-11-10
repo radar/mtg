@@ -21,7 +21,7 @@ module Magic
         COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice a creature|Sacrifice another artifact or creature|Sacrifice another creature or enchantment|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Sacrifice an? (?:artifact|enchantment)|Sacrifice an? (?:Mountain|Island|Swamp|Forest|Plains)|Sacrifice an? (?!Mountain|Island|Swamp|Forest|Plains|Room|Snail)[A-Z][\w-]*|Discard another card named ~|Return an? [A-Z][\w-]* you control to its owner's hand|Exile ~|Exile \w+ cards from your graveyard|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?/
         # "Sacrifice two artifacts" is "Sacrifice an artifact" paid twice.
         TWO = /Sacrifice two (?<type>[a-zA-Z-]+)/
-        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate if (?<less_if>[^.]+)\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
+        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate (?:if (?<less_if>[^.]+)|for each (?<less_each>[^.]+))\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
 
@@ -47,9 +47,17 @@ module Magic
           return if m[:only_if] && !only_if
 
           # "This ability costs {4}{B} less to activate if you've drawn three or more cards this turn."
+          # "... {1} less to activate for each other artifact you control." scales the reduction by that count.
           if m[:less]
-            less_if = Condition.parse(m[:less_if]) or return
             less = Costs::Parsers::Mana.parse(m[:less]).transform_values(&:-@)
+            if m[:less_each]
+              count = Count.parse(m[:less_each], this: "source") or return
+              less = less.transform_values { "-> { #{_1} * (#{count}) }" }
+              less_if = "true"
+            else
+              less_if = Condition.parse(m[:less_if]) or return
+              less = less.transform_values(&:to_s)
+            end
           end
 
           effects = m[:effects]
@@ -81,7 +89,7 @@ module Magic
 
         def class_source(name)
           body = ["costs #{costs.inspect}\n"]
-          body << "costs_less(#{less.inspect[1..-2]}) { #{less_if} }\n" if less
+          body << "costs_less(#{less.map { |color, amount| "#{color}: #{amount}" }.join(', ')}) { #{less_if} }\n" if less
           body << "once_each_turn\n" if once_each_turn
           body << "activate_only_once\n" if once_ever
           body << "activate_only_as_sorcery\n" if sorcery_speed
