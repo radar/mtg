@@ -17,6 +17,10 @@ module Magic
       # "If you control an Eldrazi, you gain 3 life." (any condition `Condition` knows; the "you control" ones).
       CONTROL = /\A(?:Then )?[Ii]f (?<condition>you control [^,]+), (?<rest>.+)\z/
 
+      # "Draw a card if you control a blue permanent other than ~." (Ral, Monsoon Mage's -2): the condition trails the
+      # effect. It names the source, so it is not a `Condition` (those also run in static abilities, where THIS is unset).
+      OTHER_COLORED = /\A(?<rest>[^,]+?),? if you control an? (?<color>white|blue|black|red|green) permanent other than ~\.?\z/
+
       INSTEAD = /,? instead\.?\z/
 
       def self.parse(sentence)
@@ -24,6 +28,8 @@ module Magic
           condition = "controller.graveyard.cards.any? { |card| card.type?(#{m[:type].inspect}) }"
         elsif (m = CONTROL.match(sentence))
           condition = Condition.parse(m[:condition]) or return
+        elsif (m = OTHER_COLORED.match(sentence))
+          condition = "battlefield.controlled_by(controller).any? { _1 != #{THIS} && _1.colors.include?(:#{m[:color]}) }"
         else
           return
         end
