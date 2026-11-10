@@ -217,10 +217,11 @@ module Magic
                        "event.source.#{m[:keyword]}? && event.target.is_a?(Magic::Player)"
                    },
                    PERMANENT_KINDS),
-          Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<type>[\w-]+)/, "SacrificeTrigger",
+          Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<nontoken>nontoken )?(?<type>[\w-]+)/, "SacrificeTrigger",
                    "TriggeredAbility", :event_handlers, "Events::PermanentSacrificed",
                    lambda { |m|
                      checks = []
+                     checks << "!event.permanent.token?" if m[:nontoken]
                      checks << "event.permanent.controller == controller" if m[:who] == "you sacrifice"
                      checks << "event.permanent != actor" if m[:another]
                      type = m[:type].downcase == "permanent" ? nil : m[:type][0].upcase + m[:type][1..]
