@@ -42,7 +42,8 @@ module Magic
       IF_YOU_DONT = /\AIf you don't, /i
       WHEN_YOU_DO = /\AWhen you do, /i
       # "If a Dragon was beheld, ..." is the same check: Rules::BeholdCost's optional cost is the card's kicker_cost.
-      KICKED = /\AIf (?:(?:this spell|~) was kicked|an? [A-Z][\w-]* was beheld), /i
+      # "If this spell's additional cost was paid, ..." too: Rules::BlightCost's optional cost is the kicker_cost.
+      KICKED = /\AIf (?:(?:this spell|~) was kicked|an? [A-Z][\w-]* was beheld|(?:this spell|~)'s additional cost was paid), /i
       # What follows "If this spell was kicked, ": "<effects> instead." or "instead <effects>."
       INSTEAD = /\A(?:instead,? (?<before>.+?)|(?<after>.+?),? instead)\.?\z/i
       # "it deals 4 damage instead": the same recipients as the damage it replaces.

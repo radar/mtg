@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require_relative "../card_parser_helpers"
+
+RSpec.describe Magic::CardParser::Rules::BlightCost do
+  include CardParserHelpers
+  include_context "two player game"
+
+  it "parses an optional blight into the kicker plumbing" do
+    rule = described_class.parse("As an additional cost to cast ~, you may blight 2.")
+
+    expect(rule).to eq(described_class.new(amount: 2))
+    expect(rule.body_source).to include("def kicker_cost")
+    expect(rule.body_source).to include("Costs::BlightKicker.new(amount: 2)")
+  end
+
+  it "ignores required blights and other costs" do
+    expect(described_class.parse("As an additional cost to cast ~, blight 1 or pay {3}.")).to be_nil
+    expect(described_class.parse("As an additional cost to cast ~, blight X.")).to be_nil
+    expect(described_class.parse("As an additional cost to cast ~, you may behold a Dragon.")).to be_nil
+  end
+
+  describe "\"If this spell's additional cost was paid, ...\"" do
+    let(:text) do
+      "Parsed Blight Hex {B}\nInstant\nAs an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\n" \
+        "Destroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.\n"
+    end
+
+    before do
+      expect(Magic::CardParser::Coverage.check(text)).to be_supported
+      load_card(text)
+      go_to_main_phase!
+    end
+
+    let(:spell) { Card("Parsed Blight Hex", owner: p1) }
+    let!(:victim) { ResolvePermanent("Grizzly Bears", owner: p2) }
+
+    it "does the base effect without blighting" do
+      p1.add_mana(black: 1)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(black: 1).targeting(victim) }
+      game.stack.resolve!
+
+      expect(victim.card.zone).to be_graveyard
+      expect(p1.life).to eq(20)
+    end
+
+    it "gains life and puts a -1/-1 counter on your creature when blighted" do
+      own = ResolvePermanent("Grizzly Bears", owner: p1)
+      p1.add_mana(black: 1)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(black: 1).pay_kicker(own).targeting(victim) }
+      game.stack.resolve!
+
+      expect(own.counters.of_type(Magic::Counters::Minus1Minus1).count).to eq(1)
+      expect(victim.card.zone).to be_graveyard
+      expect(p1.life).to eq(22)
+    end
+  end
+end
