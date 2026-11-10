@@ -118,6 +118,12 @@ module Magic
                      "under_your_control? && (event.permanent == actor || #{m[:nontoken] ? "(#{typed})" : typed})"
                    },
                    PERMANENT_KINDS),
+          # "... a permanent you control of the chosen type enters, ..." (Dawn-Blessed Pennant): the type stored by
+          # `Rules::ChooseCreatureType`.
+          Kind.new(/#{WHEN} a permanent you control of the chosen type enters/, "ChosenTypeEntersTrigger",
+                   "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   "under_your_control? && actor.chosen_creature_type && event.permanent.type?(actor.chosen_creature_type)",
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} an? #{TYPES} you control enters/, "TribalEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    ->(m) { "under_your_control? && #{TYPE_CHECK.(m)}" }, PERMANENT_KINDS),
