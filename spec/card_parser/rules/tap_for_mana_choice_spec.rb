@@ -22,6 +22,13 @@ RSpec.describe Magic::CardParser::Rules::TapForManaChoice do
       .to eq("class ManaAbility < Magic::TapManaAbility\n  def choices = controller.commander.color_identity\nend\n")
   end
 
+  it "parses an energy cost alongside the tap" do
+    rule = described_class.parse("{T}, Pay {E}: Add one mana of any color.")
+    expect(rule).to eq(described_class.new(colors: [:all], extra_cost: "Pay {E}"))
+    expect(rule.class_source("ManaAbility"))
+      .to eq("class ManaAbility < Magic::TapManaAbility\n  costs \"{T}, Pay {E}\"\n  choices :all\nend\n")
+  end
+
   it "ignores single-mana and other lines" do
     expect(described_class.parse("{T}: Add {G}.")).to be_nil
     expect(described_class.parse("{T}: Add {G}{G}.")).to be_nil
