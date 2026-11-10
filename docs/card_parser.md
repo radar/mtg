@@ -198,6 +198,7 @@ isn't supported.
 - `Rules::ChooseCreatureType` ("As ~ enters, choose a creature type.", Urza's Incubator): ETB trigger adding `Choice::ChooseCreatureTypeForPermanent`; the answer lands in `permanent.chosen_creature_type`. `Rules::CostReduction` takes "spells of the chosen type cost {N} less" (`chosen_type`), which taxes/reduces every player's spells of that type and does nothing until a type is chosen.
 - `AddCounters` "each" form accepts a bare creature type without the word "creature" ("Put a +1/+1 counter on each Cat you control.", Ajani, Nacatl Pariah).
 - `Rules::NonbasicLandsAre` ("Nonbasic lands are Islands.", Harbinger of the Seas): a `LandTypeSetting` static over `battlefield.lands.reject(&:basic_land?)`.
+- `Rules::LimitUntapping` ("Players can't untap more than one nonbasic land during their untap steps.", Winter Moon): static `cannot_untap_during_untap_step` returning all tapped nonbasic lands but the first.
 - `DealDamage` also has untargeted recipients (`UNTARGETED`): each opponent, you, each player, each creature, each creature and each player, each creature and planeswalker your opponents control (Ral and the Implicit Maze I).
 - "It" / "that creature" ("Untap it.", "It gains haste until end of turn.") is
   `PermanentTarget::PRONOUN`: the effect's `earlier_target?` is true and it acts on
