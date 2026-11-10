@@ -201,6 +201,7 @@ isn't supported.
 - `Rules::LimitUntapping` ("Players can't untap more than one nonbasic land during their untap steps.", Winter Moon): static `cannot_untap_during_untap_step` returning all tapped nonbasic lands but the first.
 - `Rules::CastFromTop` ("You may cast [creature] spells from the top of your library.", Eladamri, Korvecdal): static `permits_casting_from_top?` for the controller's top card, with an optional card-type filter.
 - `Rules::KeepUnspentMana` ("You don't lose unspent red mana as steps and phases end.", Ashling, Flame Dancer): generates nothing, because the engine never empties the mana pool.
+- `Rules::EnergyBonus` ("If you would get one or more {E}, you get that many plus one {E} instead.", Izzet Generatorium): an inline `ReplacementEffect::CounterAmountChange` on `Effects::AddCounterToPlayer` for energy, written in `body_source` like `TokenDoubler`.
 - `DealDamage` also has untargeted recipients (`UNTARGETED`): each opponent, you, each player, each creature, each creature and each player, each creature and planeswalker your opponents control (Ral and the Implicit Maze I).
 - "It" / "that creature" ("Untap it.", "It gains haste until end of turn.") is
   `PermanentTarget::PRONOUN`: the effect's `earlier_target?` is true and it acts on
