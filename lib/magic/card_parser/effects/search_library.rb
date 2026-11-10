@@ -15,13 +15,13 @@ module Magic
       # may carry a mana value limit ("a creature card with mana value 6 or greater").
       # "..., reveal it, then shuffle and put that card on top" puts it on top of the library
       # (`to_zone: :top`).
-      class SearchLibrary < Data.define(:card, :amount, :tapped, :to_zone, :reveal, :mana_value, :or_flash)
+      class SearchLibrary < Data.define(:card, :amount, :tapped, :to_zone, :reveal, :mana_value, :or_flash, :toughness)
         include Effect
 
         FILTERS = { "basic land" => "Filter[:basic_lands]", "land" => "Filter[:lands]", "creature" => "Filter[:creatures]" }.freeze
         WORD = "basic land|land|creature|artifact|enchantment|instant|sorcery|planeswalker|(?-i:[A-Z][a-z]+)"
         COMPARISONS = { "or greater" => ">=", "or less" => "<=" }.freeze
-        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: or an? card with (?<flash>flash))?(?: with mana value (?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?)?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
+        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: or an? card with (?<flash>flash))?(?: with mana value (?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?)?(?: with toughness (?<tough>\d+) (?<tcmp>or greater|or less))?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -29,11 +29,12 @@ module Magic
 
           to_zone = m[:top] ? :top : (m[:hand] ? m[:hand].downcase.to_sym : :battlefield)
           mana_value = "#{COMPARISONS.fetch(m[:cmp]&.downcase, '==')} #{Number.parse(m[:mv])}" if m[:mv]
+          toughness = "#{COMPARISONS.fetch(m[:tcmp].downcase)} #{m[:tough]}" if m[:tough]
           new(card: m[:card]&.downcase, amount: Number.parse(m[:amount]), tapped: !m[:tapped].nil?,
-              to_zone:, reveal: !m[:reveal].nil?, mana_value:, or_flash: !m[:flash].nil?)
+              to_zone:, reveal: !m[:reveal].nil?, mana_value:, or_flash: !m[:flash].nil?, toughness:)
         end
 
-        def initialize(card:, amount:, tapped:, to_zone: :battlefield, reveal: false, mana_value: nil, or_flash: false) = super
+        def initialize(card:, amount:, tapped:, to_zone: :battlefield, reveal: false, mana_value: nil, or_flash: false, toughness: nil) = super
 
         def choice_base = "Magic::Choice::SearchLibrary"
         def choice_class_name = "SearchChoice"
@@ -47,11 +48,12 @@ module Magic
         private
 
         def filter
-          return FILTERS[card] if mana_value.nil? && !or_flash && FILTERS.key?(card)
+          return FILTERS[card] if mana_value.nil? && toughness.nil? && !or_flash && FILTERS.key?(card)
 
           conditions = []
           conditions << (or_flash ? "(#{type_check} || card.flash?)" : type_check) if card
           conditions << "card.mana_value #{mana_value}" if mana_value
+          conditions << "card.respond_to?(:base_toughness) && card.base_toughness #{toughness}" if toughness
           "->(card) { #{conditions.empty? ? 'true' : conditions.join(' && ')} }"
         end
 
