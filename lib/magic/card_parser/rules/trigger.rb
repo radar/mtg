@@ -288,7 +288,9 @@ module Magic
           Kind.new(/#{WHEN} an opponent casts an? (?:(?<color>#{COLORS.join('|')})(?: or (?<color2>#{COLORS.join('|')}))? )?(?:(?<type>instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?<type2>instant|sorcery|creature|artifact|enchantment|planeswalker))? )?spell/,
                    "OpponentSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast", OPPONENT_SPELL, PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast a spell during an opponent's turn/, "OpponentsTurnSpellCastTrigger", "TriggeredAbility::SpellCast",
-                   :event_handlers, "Events::SpellCast", "you? && !controllers_turn?", PERMANENT_KINDS)
+                   :event_handlers, "Events::SpellCast", "you? && !controllers_turn?", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you cast a spell from anywhere other than your hand/, "NonHandSpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast", "you? && !event.cast_from_hand?", PERMANENT_KINDS)
         ].freeze
 
         # An italic ability word ("Landfall — ") is flavour; the rest is the trigger.
