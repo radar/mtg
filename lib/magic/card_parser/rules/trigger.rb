@@ -110,6 +110,13 @@ module Magic
           Kind.new(/#{WHEN} an? #{TYPES} you control enters/, "TribalEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    ->(m) { "under_your_control? && #{TYPE_CHECK.(m)}" }, PERMANENT_KINDS),
+          Kind.new(/#{WHEN} (?<who>another|an?) (?<ctype>artifact|enchantment) you control enters/, "CardTypeEntersTrigger",
+                   "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   lambda { |m|
+                     other = "event.permanent != actor && " if m[:who].downcase == "another"
+                     "under_your_control? && #{other}event.permanent.type?(#{m[:ctype].capitalize.inspect})"
+                   },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ becomes tapped/, "BecomesTappedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTapped", "event.permanent == actor", PERMANENT_KINDS),
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL}/, "CreatureEntersTrigger",

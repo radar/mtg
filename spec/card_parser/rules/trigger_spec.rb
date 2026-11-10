@@ -227,6 +227,14 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
       .to eq('under_your_control? && (event.permanent == actor || event.permanent.type?("Kithkin"))')
   end
 
+  it "parses artifact and enchantment enters triggers" do
+    another = parse("Whenever another artifact you control enters, draw a card.")
+    expect([another.class_base_name, another.handled_event, another.condition])
+      .to eq(["CardTypeEntersTrigger", "Events::EnteredTheBattlefield", 'under_your_control? && event.permanent != actor && event.permanent.type?("Artifact")'])
+    expect(parse("Whenever an enchantment you control enters, draw a card.").condition)
+      .to eq('under_your_control? && event.permanent.type?("Enchantment")')
+  end
+
   it "parses becoming tapped" do
     rule = parse("Whenever ~ becomes tapped, draw a card.")
     expect([rule.class_base_name, rule.handled_event, rule.condition]).to eq(["BecomesTappedTrigger", "Events::PermanentTapped", "event.permanent == actor"])
