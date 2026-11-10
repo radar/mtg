@@ -353,7 +353,7 @@ module Magic
             # "Whenever another nontoken creature you control enters, it endures X": "it" is the creature that entered.
             effects = effects.gsub(/\bit endures\b/, "that creature endures") if kind.name == "NontokenCreatureEntersTrigger"
             # "Whenever ~ deals combat damage to a player, put a +1/+1 counter on it": "it" is ~ (no target).
-            effects = effects.gsub(/\bon it\b/, "on ~") if %w[CombatDamageTrigger AttacksTrigger].include?(kind.name) && !effects.include?("target")
+            effects = effects.gsub(/\bon it\b/, "on ~") if %w[CombatDamageTrigger AttacksTrigger].include?(kind.name) && (!effects.include?("target") || effects.match?(/\Aput [^.]* on it\. When you do,/))
             # "Whenever ~ attacks, you may pay {E}{E}. If you do, it gains first strike": "it" is ~ (no target).
             effects = effects.gsub(/\bit (gains?|gets?) /, '~ \1 ') if %w[AttacksTrigger EntersTrigger CountersPutOnThisTrigger].include?(kind.name) && !effects.include?("target")
             # "... target artifact or enchantment that player controls": the player damaged is the opponent (two-player games only).

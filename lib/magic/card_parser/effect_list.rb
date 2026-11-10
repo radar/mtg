@@ -21,6 +21,7 @@ module Magic
       MAY_MULTI_SENTENCE =/\Ayou may (?<rest>[^.]+\.\s.+)\z/i
       IF_YOU_DO = /\A(?:If|When) you do, /i
       IF_YOU_DONT = /\AIf you don't, /i
+      WHEN_YOU_DO = /\AWhen you do, /i
       # "If a Dragon was beheld, ..." is the same check: Rules::BeholdCost's optional cost is the card's kicker_cost.
       KICKED = /\AIf (?:(?:this spell|~) was kicked|an? [A-Z][\w-]* was beheld), /i
       # What follows "If this spell was kicked, ": "<effects> instead." or "instead <effects>."
@@ -97,6 +98,11 @@ module Magic
         end
         may_open = false
         clauses.each do |sentence|
+          # "put a +1/+1 counter on ~. When you do, you may ...": nothing optional came before, so the
+          # reflexive trigger just follows on (Etched Slith).
+          if WHEN_YOU_DO.match?(sentence) && effects.any? && !may_open && !effects.last.is_a?(OptionalEffect) && !(effects.last.respond_to?(:may_choice?) && effects.last.may_choice?)
+            sentence = sentence.sub(WHEN_YOU_DO, "").sub(/\A./, &:upcase)
+          end
           if KICKED.match?(sentence)
             rest = sentence.sub(KICKED, "")
             if (instead = INSTEAD.match(rest))
