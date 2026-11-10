@@ -69,6 +69,8 @@ module Magic
             Blight.new(source, amount: $~[:amount].to_i)
           when /\ATap an untapped creature you control\z/
             MultiTap.new(1) { source.controller.creatures.untapped }
+          when /\ATap another untapped creature you control\z/
+            MultiTap.new(1) { source.controller.creatures.untapped.reject { _1 == source } }
           when /\APay (?<amount>\d+) life\z/i
             PayLife.new(source, amount: $~[:amount].to_i)
           when /\APay (?<energy>(?:\{E\})+)\z/
