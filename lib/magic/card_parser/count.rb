@@ -51,7 +51,16 @@ module Magic
       # "the mana value of that spell" (a spell-cast trigger, where `event.spell` is the spell).
       MANA_VALUE_OF_SPELL = /\Athe mana value of that spell\z/
 
+      # "half the number of artifacts you control, rounded down" (or up).
+      HALF = /\Ahalf (?<what>.+?), rounded (?<direction>down|up)\z/
+
       def self.parse(text, this: "source")
+        if (m = HALF.match(text))
+          return unless (count = parse(m[:what], this:))
+
+          return m[:direction] == "down" ? "(#{count} / 2)" : "((#{count} + 1) / 2)"
+        end
+
         return "event.spell.mana_value" if MANA_VALUE_OF_SPELL.match?(text)
         return "game.current_turn.events.select { |e| e.is_a?(Events::LifeGain) && e.player == controller }.sum(&:life)" if LIFE_GAINED_THIS_TURN.match?(text)
         return "controller.creatures.count { _1 != #{this} && _1.name == #{this}.name }" if OTHER_NAMED_THIS.match?(text)
