@@ -268,7 +268,7 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
   it "ignores other lines and unknown effects" do
     expect(parse("Whenever ~ becomes blocked, draw a card.")).to be_nil
     expect(parse("Whenever you cast a creature spell, if you do, draw a card.")).to be_nil
-    expect(parse("When ~ enters, support 2.")).to be_nil
+    expect(parse("When ~ enters, exploit.")).to be_nil
   end
 
   it "renders an untargeted trigger" do
