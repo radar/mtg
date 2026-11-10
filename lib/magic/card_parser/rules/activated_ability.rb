@@ -18,7 +18,9 @@ module Magic
         # "Remove a counter from ~" (no type named) means -1/-1: the only cards that
         # phrase it this way ("enters with N -1/-1 counters on it", then this ability)
         # have no other counter type to be ambiguous with.
-        COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice a creature|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Exile ~|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?/
+        COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice a creature|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Sacrifice an? (?:artifact|enchantment)|Sacrifice an? (?!Mountain|Island|Swamp|Forest|Plains|Room|Snail)[A-Z][\w-]*|Exile ~|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?/
+        # "Sacrifice two artifacts" is "Sacrifice an artifact" paid twice.
+        TWO = /Sacrifice two (?<type>[a-zA-Z-]+)/
         LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
@@ -28,6 +30,11 @@ module Magic
 
         def self.parse(line)
           line = "#{$~[:cost]}, {T}: Put a +1/+1 counter on ~. Activate only as a sorcery." if OUTLAST.match(line)
+          line = line.sub(TWO) do
+            type = $~[:type].delete_suffix("s")
+            single = "Sacrifice #{type.match?(/\A[aeiouAEIOU]/) ? 'an' : 'a'} #{type}"
+            "#{single}, #{single}"
+          end
           return unless (m = LINE.match(line))
 
           only_if = Condition.parse(m[:only_if]) if m[:only_if]

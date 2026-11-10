@@ -36,6 +36,10 @@ module Magic
           when /Sacrifice a creature/
             # TODO: Make this target only creatures controlled by player
             Sacrifice.new(source, source.controller.creatures)
+          when /\ASacrifice an artifact\z/
+            Sacrifice.new(source, source.controller.permanents.select(&:artifact?))
+          when /\ASacrifice an enchantment\z/
+            Sacrifice.new(source, source.controller.permanents.select(&:enchantment?))
           when /\ASacrifice a land\z/
             Sacrifice.new(source, source.controller.lands)
           when /\AReturn two lands you control to their owner's hand\z/
