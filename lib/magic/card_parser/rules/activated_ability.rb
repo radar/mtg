@@ -28,14 +28,20 @@ module Magic
         # "Outlast {W}" is "{W}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery."
         OUTLAST = /\AOutlast (?<cost>(?:\{[^}]+\})+)\z/
 
-        def self.parse(line)
+        # LINE matched against the line, after Outlast and "Sacrifice two X" are rewritten.
+        def self.match(line)
           line = "#{$~[:cost]}, {T}: Put a +1/+1 counter on ~. Activate only as a sorcery." if OUTLAST.match(line)
           line = line.sub(TWO) do
             type = $~[:type].delete_suffix("s")
             single = "Sacrifice #{type.match?(/\A[aeiouAEIOU]/) ? 'an' : 'a'} #{type}"
             "#{single}, #{single}"
           end
-          return unless (m = LINE.match(line))
+          LINE.match(line)
+        end
+
+        def self.parse(line)
+          return unless (m = match(line))
+          return if GraveyardActivatedAbility::EFFECT.match?(m[:effects]) # works from the graveyard: that rule's
 
           only_if = Condition.parse(m[:only_if]) if m[:only_if]
           return if m[:only_if] && !only_if

@@ -30,6 +30,13 @@ module Magic
       end
     end
 
+    # As above, at instant speed (Eldrazi Ravager: "Sacrifice two Eldrazi: Return ~ from your graveyard to your hand.").
+    def self.activate_from_graveyard
+      define_method(:requirements_met?) do
+        (source.zone&.graveyard? || source.zone&.exile?) && source.owner == controller
+      end
+    end
+
     def name
       self.class.name
     end
