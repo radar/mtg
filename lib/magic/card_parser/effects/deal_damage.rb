@@ -29,7 +29,13 @@ module Magic
           "each creature and each player" => "(battlefield.creatures + game.players)"
         }.freeze
 
+        # "~ deals damage equal to twice the number of creatures you control to target creature."
+        EQUAL_TO = /\A(?:~|[Ii]t) deals damage equal to (?<what>.+?) to (?<targets>[\w ]+?)\.?\z/
+
         def self.parse(text)
+          if (m = EQUAL_TO.match(text)) && !m[:what].match?(/\Aits power\z/) && TARGETS.key?(m[:targets]) && (count = Count.parse(m[:what], this: Effect::THIS))
+            return new(amount: "(#{count})", targets: m[:targets])
+          end
           return unless (m = LINE.match(text)) && (TARGETS.key?(m[:targets]) || UNTARGETED.key?(m[:targets]) || m[:targets] == PLAYER_CREATURES || creature_target(m[:targets]))
 
           new(amount: Number.parse(m[:amount]), targets: m[:targets])

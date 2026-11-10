@@ -60,11 +60,20 @@ module Magic
       # "half the number of artifacts you control, rounded down" (or up).
       HALF = /\Ahalf (?<what>.+?), rounded (?<direction>down|up)\z/
 
+      # "twice the number of creatures you control".
+      TWICE = /\Atwice (?<what>.+)\z/
+
       def self.parse(text, this: "source")
         if (m = HALF.match(text))
           return unless (count = parse(m[:what], this:))
 
           return m[:direction] == "down" ? "(#{count} / 2)" : "((#{count} + 1) / 2)"
+        end
+
+        if (m = TWICE.match(text))
+          return unless (count = parse(m[:what], this:))
+
+          return "(#{count} * 2)"
         end
 
         return "event.spell.mana_value" if MANA_VALUE_OF_SPELL.match?(text)
