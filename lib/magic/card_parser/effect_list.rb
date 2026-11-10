@@ -330,14 +330,18 @@ module Magic
 
       # A scry: its own Choice class, subclassed when effects follow it.
       def effect_choice(point, rest, context)
-        args = expand(["actor: #{context.this}", *point.choice_args].join(", "), context.this)
+        # Later effects on the spell's target ("that much damage to that permanent") read it from the choice.
+        passes_target = context.targets_in_scope && rest.any?(&:earlier_target?)
+        args = expand(["actor: #{context.this}", *point.choice_args, ("target: target" if passes_target)].compact.join(", "), context.this)
         # An effect whose choice can be impossible (blight with no creature) has a choice_guard.
         guard = point.respond_to?(:choice_guard) ? " if #{expand(point.choice_guard, context.this)}" : ""
-        return [nil, ["game.choices.add(#{point.choice_base}.new(#{args}))#{guard}"]] if rest.empty?
+        # Something done before the choice is asked (gaining the energy that is then paid).
+        prelude = point.respond_to?(:choice_prelude) ? [expand(point.choice_prelude, context.this)] : []
+        return [nil, [*prelude, "game.choices.add(#{point.choice_base}.new(#{args}))#{guard}"]] if rest.empty?
 
         classes, after = render(rest, INSIDE_CHOICE)
         [class_source(point.choice_class_name, point.choice_base, classes + [method("resolve!(**args)", ["super(**args)", *after])]),
-         ["game.choices.add(#{point.choice_class_name}.new(#{args}))#{guard}"]]
+         [*prelude, "game.choices.add(#{point.choice_class_name}.new(#{args}))#{guard}"]]
       end
 
       # A target chosen on resolution (triggered abilities).
