@@ -12,7 +12,7 @@ module Magic
       # `requirements_met?`.
       #
       # "Activate only once." (ever, per permanent) becomes `activate_only_once`.
-      class ActivatedAbility < Data.define(:costs, :effect_list, :sorcery_speed, :once_each_turn, :only_if, :once_ever)
+      class ActivatedAbility < Data.define(:costs, :effect_list, :sorcery_speed, :once_each_turn, :only_if, :once_ever, :less, :less_if)
         include Rule
 
         # "Remove a counter from ~" (no type named) means -1/-1: the only cards that
@@ -21,7 +21,7 @@ module Magic
         COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice a creature|Sacrifice another artifact or creature|Sacrifice another creature or enchantment|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Sacrifice an? (?:artifact|enchantment)|Sacrifice an? (?:Mountain|Island|Swamp|Forest|Plains)|Sacrifice an? (?!Mountain|Island|Swamp|Forest|Plains|Room|Snail)[A-Z][\w-]*|Discard another card named ~|Return an? [A-Z][\w-]* you control to its owner's hand|Exile ~|Exile \w+ cards from your graveyard|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?/
         # "Sacrifice two artifacts" is "Sacrifice an artifact" paid twice.
         TWO = /Sacrifice two (?<type>[a-zA-Z-]+)/
-        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
+        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate if (?<less_if>[^.]+)\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
 
@@ -46,6 +46,12 @@ module Magic
           only_if = Condition.parse(m[:only_if]) if m[:only_if]
           return if m[:only_if] && !only_if
 
+          # "This ability costs {4}{B} less to activate if you've drawn three or more cards this turn."
+          if m[:less]
+            less_if = Condition.parse(m[:less_if]) or return
+            less = Costs::Parsers::Mana.parse(m[:less]).transform_values(&:-@)
+          end
+
           effects = m[:effects]
           if (becomes = BECOMES_THEN_IT.match(effects)) && !effects.include?("target")
             effects = becomes[:becomes] + becomes[:rest].gsub(/\bon it\b/, "on ~")
@@ -54,7 +60,7 @@ module Magic
           effects = effects.gsub(/\bTap it\b/, "Tap ~") if !effects.include?("target") && effects.start_with?("~")
           effect_list = EffectList.parse(effects) or return
           m[:costs].scan(/Remove \w+ (?:([\w+\/-]+) )?counters? from/) { Magic::Counters[($1 || "-1/-1").downcase] } # raises for an unknown counter type
-          new(costs: costs(m[:costs]), effect_list:, sorcery_speed: !m[:sorcery].nil?, once_each_turn: !m[:once].nil?, only_if:, once_ever: !m[:ever].nil?)
+          new(costs: costs(m[:costs]), effect_list:, sorcery_speed: !m[:sorcery].nil?, once_each_turn: !m[:once].nil?, only_if:, once_ever: !m[:ever].nil?, less:, less_if:)
         rescue RuntimeError => e
           raise unless e.message.start_with?("Unknown counter type")
         end
@@ -67,7 +73,7 @@ module Magic
               .gsub("~", "{this}")
         end
 
-        def initialize(costs:, effect_list:, sorcery_speed:, once_each_turn: false, only_if: nil, once_ever: false) = super
+        def initialize(costs:, effect_list:, sorcery_speed:, once_each_turn: false, only_if: nil, once_ever: false, less: nil, less_if: nil) = super
 
         def kinds = PERMANENT_KINDS
         def hook = :activated_abilities
@@ -75,6 +81,7 @@ module Magic
 
         def class_source(name)
           body = ["costs #{costs.inspect}\n"]
+          body << "costs_less(#{less.inspect[1..-2]}) { #{less_if} }\n" if less
           body << "once_each_turn\n" if once_each_turn
           body << "activate_only_once\n" if once_ever
           body << "activate_only_as_sorcery\n" if sorcery_speed

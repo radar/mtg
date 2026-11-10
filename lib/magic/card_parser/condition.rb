@@ -20,6 +20,8 @@ module Magic
       GRAVEYARD = /\Athere are (?<amount>\d+|\w+) or more (?:(?<type>creature|land|enchantment|#{Count::INSTANT_OR_SORCERY}) )?cards in your graveyard\z/
       # "you've gained 3 or more life this turn".
       GAINED_LIFE = /\Ayou've gained (?<amount>\d+|\w+) or more life this turn\z/
+      # "you've drawn three or more cards this turn" (Kami of Jealous Thirst).
+      DRAWN_CARDS = /\Ayou've drawn (?<amount>\d+|\w+) or more cards this turn\z/
       # "you've paid or lost four or more {E} this turn" (Izzet Generatorium).
       ENERGY_PAID = /\Ayou've paid or lost (?<amount>\d+|\w+) or more \{E\} this turn\z/
       # "~ has three or more time counters on it" / "~ has a divinity counter on it" (one or more).
@@ -58,6 +60,8 @@ module Magic
           "#{Count.graveyard_cards(m[:type])}.count >= #{Number.parse(m[:amount])}"
         elsif (m = GAINED_LIFE.match(text))
           "game.current_turn.events.select { |e| e.is_a?(Events::LifeGain) && e.player == controller }.sum(&:life) >= #{Number.parse(m[:amount])}"
+        elsif (m = DRAWN_CARDS.match(text))
+          "game.current_turn.events.count { |e| e.is_a?(Events::CardDraw) && e.player == controller } >= #{Number.parse(m[:amount])}"
         elsif (m = ENERGY_PAID.match(text))
           "game.current_turn.energy_paid_by_player(controller) >= #{Number.parse(m[:amount])}"
         elsif (m = COUNTERS.match(text))

@@ -6,6 +6,19 @@ module Magic
       end
     end
 
+    # "This ability costs {4}{B} less to activate if <condition>." Wrap the `costs` defined so far: when the block is
+    # true, `reduction` (e.g. `generic: -4, black: -1`) is added to each mana cost.
+    def self.costs_less(reduction, &condition)
+      base = instance_method(:costs)
+      define_method :costs do
+        list = base.bind_call(self)
+        if instance_exec(&condition)
+          list.each { |cost| cost.adjusted_by(reduction) if cost.is_a?(Costs::Mana) }
+        end
+        list
+      end
+    end
+
     # "Activate only once each turn."
     def self.once_each_turn
       define_method(:once_each_turn?) { true }
