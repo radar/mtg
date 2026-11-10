@@ -23,6 +23,7 @@ module Magic
       # "~ has three or more time counters on it" / "~ has a divinity counter on it" (one or more).
       COUNTERS = %r{\A(?:~|it) has (?:(?<amount>\d+|\w+) or more|an?) (?<counter>[\w+/-]+) counters? on it\z}
       SELF = {
+        "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is tapped" => "source.tapped?",
         "~ is untapped" => "source.untapped?",
         "an opponent lost life this turn" => "opponent_lost_life_this_turn?",
