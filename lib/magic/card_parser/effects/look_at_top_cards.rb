@@ -10,14 +10,18 @@ module Magic
       class LookAtTopCards < Data.define(:amount, :types)
         include Effect
 
-        TYPE = /[A-Z][a-z]+/
+        TYPE = /[A-Za-z]+/
+        # "historic" is not a type: it means artifact, legendary or Saga (rule 700.6).
+        HISTORIC = %w[Artifact Legendary Saga].freeze
         LINE = /\A[Ll]ook at the top (?<amount>\d+|\w+) cards? of your library\. You may reveal an? (?<types>#{TYPE}(?:, #{TYPE})*,? or #{TYPE}|#{TYPE}) card from among them and put it into your hand\. Put the rest on the bottom of your library in a random order\.?\z/
 
         def self.parse(text)
           return unless (m = LINE.match(text))
 
-          new(amount: Number.parse(m[:amount]), types: m[:types].split(/,? or |, /))
+          new(amount: Number.parse(m[:amount]), types: m[:types].split(/,? or |, /).flat_map { historic_or_type(_1) })
         end
+
+        def self.historic_or_type(word) = word.casecmp?("historic") ? HISTORIC : [word.capitalize]
 
         def choice_base = "Magic::Choice::LookAtTopCards"
         def choice_class_name = "LookChoice"
