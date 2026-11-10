@@ -30,6 +30,13 @@ RSpec.describe "target multicolored permanent" do
     expect(p2.creatures).to include(bears)
   end
 
+  it "parses \"that's one or more colors\" as excluding colorless permanents" do
+    source = Magic::CardGenerator.generate(Magic::CardParser.parse(
+      "Parsed Hue Purge {1}{R}\nInstant\nExile target permanent that's one or more colors.\n"
+    ))
+    expect(source).to include("battlefield.permanents.reject(&:colorless?)")
+  end
+
   it "cannot target a monocoloured permanent" do
     p1.hand.add(purge)
     p1.add_mana(red: 2)
