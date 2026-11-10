@@ -12,6 +12,8 @@ module Magic
     # nest (a MayChoice holding a TargetChoice).
     class EffectList < Data.define(:effects)
       SENTENCE = /(?<=\.)\s+/
+
+      MULTI_SENTENCE_SPANS = [Effects::EachPlayerMayWheelForEnergyPaid::SPAN, Effects::OpponentExilesTopThreeYouMayPlay::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
@@ -102,8 +104,8 @@ module Magic
         effects = []
         # Effects that span several sentences keep them together as one fragment (Malevolent Rumble's reveal).
         multi = Effects::RevealTopPickRestToGraveyard::PREFIX.match(text)
-        # Wheel of Potential's two-sentence effect comes after "You get {E}{E}{E}, then you may pay any amount of {E}."
-        span = Effects::EachPlayerMayWheelForEnergyPaid::SPAN.match(text)
+        # Effects whose `SPAN` covers several sentences anywhere in the text (Wheel of Potential's, Bloodsoaked Insight's).
+        span = MULTI_SENTENCE_SPANS.lazy.filter_map { _1.match(text) }.first
         sentences = if multi
                       [multi[0], *text[multi[0].length..].strip.split(SENTENCE)]
                     elsif span
