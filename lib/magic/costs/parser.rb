@@ -21,6 +21,8 @@ module Magic
             Mana.new(Costs::Parsers::Mana.parse(cost))
           when /\ASacrifice (?<amount>ten) nonland permanents\z/
             SacrificeNonlandPermanents.new(source, amount: 10)
+          when /\ASacrifice six (?<name>Blood) tokens\z/
+            SacrificeNamedPermanents.new(source, amount: 6, name: Regexp.last_match(:name))
           when /Sacrifice a creature with defender/
             Sacrifice.new(source, source.controller.creatures.select(&:defender?))
           when /\ASacrifice another creature or enchantment\z/
