@@ -1,7 +1,7 @@
 module Magic
-  # Resolves a copy of a spell or ability's effect directly, without going
-  # through the stack or moving any card between zones -- a copy isn't a real
-  # object, it just reproduces the resolution.
+  # Copies of spells and abilities. `put_copies_on_stack!` puts each copy on the stack as a
+  # Stack::SpellCopy (rule 707.10); `resolve!` is the low-level "run the effect" that a
+  # SpellCopy calls when it resolves. No card moves between zones.
   module CopyEffect
     def self.resolve!(receiver, targets: [])
       resolver = receiver.method(:resolve!)
@@ -17,9 +17,16 @@ module Magic
       copies.times { game.notify!(Events::SpellCopied.new(spell: spell, player: player)) }
     end
 
-    # Resolves `copies` copies of `receiver`, offering the "may choose new
+    # Puts `copies` copies of `receiver` on the stack (rule 707.10), above whatever is there now, each with `targets`.
+    def self.put_copies_on_stack!(game, receiver:, targets:, controller:, copies: 1)
+      copies.times do
+        game.stack.add(Magic::Stack::SpellCopy.new(receiver: receiver, targets: targets, controller: controller))
+      end
+    end
+
+    # Puts `copies` copies of `receiver` on the stack, offering the "may choose new
     # targets" choice when it had targets to begin with; otherwise (no
-    # targets, or nothing to retarget onto) just resolves the copies directly.
+    # targets, or nothing to retarget onto) the copies go on with no targets.
     #
     # `spell` is the spell card being copied, when the receiver is a spell (it is the receiver itself for a card). It is
     # what `Events::SpellCopied` carries; pass it when the receiver is a stand-in object (Grapeshot's storm copies).
@@ -31,7 +38,7 @@ module Magic
       if targets.any?
         actor.game.add_choice(Magic::Choice::MayCopyTargets.new(actor: actor, receiver: receiver, original_targets: targets, copies: copies))
       else
-        copies.times { resolve!(receiver, targets: []) }
+        put_copies_on_stack!(actor.game, receiver: receiver, targets: [], controller: actor.controller, copies: copies)
       end
     end
   end

@@ -20,7 +20,7 @@ module Magic
       end
 
       def resolve!(target:)
-        @copies.times { Magic::CopyEffect.resolve!(@receiver, targets: [target]) }
+        Magic::CopyEffect.put_copies_on_stack!(game, receiver: @receiver, targets: [target], controller: actor.controller, copies: @copies)
       end
     end
   end

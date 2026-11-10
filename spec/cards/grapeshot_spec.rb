@@ -34,6 +34,10 @@ RSpec.describe Magic::Cards::Grapeshot do
     game.stack.resolve!
     game.skip_choice!
 
+    expect(game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }.count).to eq(2)
+    expect(p2.life).to eq(15)
+
+    game.stack.resolve!
     expect(p2.life).to eq(13)
   end
 
@@ -50,6 +54,10 @@ RSpec.describe Magic::Cards::Grapeshot do
     game.resolve_choice!
     game.resolve_choice!(target: p1)
 
+    expect(game.stack.first).to be_a(Magic::Stack::SpellCopy)
+    expect(p1.life).to eq(20)
+
+    game.stack.resolve!
     expect(p1.life).to eq(19)
     expect(p2.life).to eq(17)
   end

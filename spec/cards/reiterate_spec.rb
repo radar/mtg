@@ -23,7 +23,8 @@ RSpec.describe Magic::Cards::Reiterate do
     expect(game.choices).not_to be_empty
 
     game.skip_choice!
-    expect(p2.life).to eq(18)
+    expect(game.stack.first).to be_a(Magic::Stack::SpellCopy)
+    expect(p2.life).to eq(20)
 
     game.stack.resolve!
     expect(p2.life).to eq(16)
@@ -54,10 +55,11 @@ RSpec.describe Magic::Cards::Reiterate do
     game.resolve_choice!
     game.resolve_choice!(target: bear)
 
-    expect(bear.damage).to eq(2)
-    expect(p2.life).to eq(20)
+    expect(game.stack.first).to be_a(Magic::Stack::SpellCopy)
+    expect(bear.damage).to eq(0)
 
     game.stack.resolve!
+    expect(bear.damage).to eq(2)
     expect(p2.life).to eq(18)
   end
 

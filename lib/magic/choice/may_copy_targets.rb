@@ -15,7 +15,7 @@ module Magic
       end
 
       def decline!
-        @copies.times { Magic::CopyEffect.resolve!(@receiver, targets: @original_targets) }
+        Magic::CopyEffect.put_copies_on_stack!(game, receiver: @receiver, targets: @original_targets, controller: actor.controller, copies: @copies)
       end
     end
   end

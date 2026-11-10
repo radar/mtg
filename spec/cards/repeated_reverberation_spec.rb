@@ -24,7 +24,8 @@ RSpec.describe Magic::Cards::RepeatedReverberation do
       .perform
 
     game.skip_choice!
-    expect(p2.life).to eq(16)
+    expect(game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }.count).to eq(2)
+    expect(p2.life).to eq(20)
 
     game.stack.resolve!
     expect(p2.life).to eq(14)
@@ -86,7 +87,8 @@ RSpec.describe Magic::Cards::RepeatedReverberation do
     p1.activate_loyalty_ability(ability: ability)
 
     expect(game.choices).to be_empty
-    expect(p1.hand.count).to eq(starting_hand_size + 2)
+    expect(game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }.count).to eq(2)
+    expect(p1.hand.count).to eq(starting_hand_size)
 
     game.stack.resolve!
     expect(p1.hand.count).to eq(starting_hand_size + 3)
