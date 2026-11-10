@@ -319,6 +319,10 @@ module Magic
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
+        # "When you cast ~, if {C} was spent to cast it, ...": the mana the spell was paid with
+        # (`CastThisSpell#spent`).
+        MANA_SPENT = /\Aif (?<mana>(?:\{[WUBRGC]\})+) (?<was>was|wasn't) spent to cast (?:it|~), /
+        MANA_SYMBOL_COLORS = { "W" => :white, "U" => :blue, "B" => :black, "R" => :red, "G" => :green, "C" => :colorless }.freeze
         INTERVENING_IF = /\Aif (?<condition>[^,]+), (?<rest>.+)\z/
 
         # "Mobilize N" / "Mobilize X, where X is <count>" is a keyword for this attack trigger.
@@ -359,6 +363,10 @@ module Magic
               # "When you cast ~, if it was kicked, ...": the kicker was paid as part of casting.
               effects = kicked.post_match
               condition = "spell.kicker_cost.paid?"
+            elsif kind.name == "CastTrigger" && (spent = MANA_SPENT.match(effects))
+              effects = spent.post_match
+              needed = spent[:mana].scan(/[WUBRGC]/).tally.map { |symbol, n| "spent(#{MANA_SYMBOL_COLORS.fetch(symbol).inspect}) >= #{n}" }.join(" && ")
+              condition = spent[:was] == "was" ? needed : "!(#{needed})"
             end
 
             # "At the beginning of your upkeep, if you have 5 or less life, ..." (rule 603.4,
