@@ -205,7 +205,13 @@ module Magic
         raise UnsupportedCard, "multiple targets are only supported in instants and sorceries" if single_multi && this != "self"
         choices, statements = render(effects, Context.new(this:, targets_in_scope: true))
         sections = definitions + choices
-        if single_multi
+        divided = targeted.one? && targeted.first.respond_to?(:divided?) && targeted.first.divided?
+        raise UnsupportedCard, "divided damage is only supported in activated abilities" if divided && this != "source"
+
+        if divided
+          sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"
+          sections << method("resolve!(distribution:)", statements)
+        elsif single_multi
           sections << "def multi_target? = true\n"
           sections << "def distinct_targets? = true\n" if targeted.first.distinct_targets?
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"
