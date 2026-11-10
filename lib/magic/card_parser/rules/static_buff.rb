@@ -21,6 +21,8 @@ module Magic
                                             PERMANENT_KINDS],
           "other colorless creatures you control" => ["ColorlessCreaturesYouControl",
                                                      "applicable_targets { source.controller.creatures.select(&:colorless?) - [source] }", PERMANENT_KINDS],
+          "other tapped creatures you control" => ["TappedCreaturesYouControl",
+                                                  "applicable_targets { source.controller.creatures.select(&:tapped?) - [source] }", PERMANENT_KINDS],
           "modified creatures you control" => ["ModifiedCreaturesYouControl",
                                                "applicable_targets { source.controller.creatures.select(&:modified?) }", PERMANENT_KINDS],
           "each other nontoken creature you control" => ["NontokenCreaturesYouControl", "applicable_targets { source.controller.creatures.reject(&:token?) - [source] }",
