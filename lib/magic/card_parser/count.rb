@@ -37,7 +37,8 @@ module Magic
       COLORS_AMONG = /\A(?:the number of colors|each color|color) among permanents you control\z/
 
       # "the greatest power among other creatures you control" (Prime Speaker Zegana), and "its power".
-      GREATEST_POWER = /\Athe greatest power among (?<other>other )?creatures you control\z/
+      # "the greatest power among Giants you control" (Pummeler for Hire) counts only that creature type.
+      GREATEST_POWER = /\Athe greatest power among (?<other>other )?(?:creatures|(?<type>[A-Z][\w-]*)s) you control\z/
       ITS_POWER = /\A(?:its|~'s) power\z/
 
       # "the greatest mana value among cards in exile" (Ulamog, the Defiler): every card in exile, whoever owns it.
@@ -106,7 +107,10 @@ module Magic
         return "controller.permanents.reject(&:land?).map(&:mana_value).uniq.count" if DIFFERENT_MANA_VALUES.match?(text)
         return "event.attacks.count { _1.attacker.controller == controller }" if ATTACKING_CREATURES.match?(text)
 
-        return "(controller.creatures#{".except(#{this})" if $~[:other]}.map(&:power).max || 0)" if GREATEST_POWER.match(text)
+        if GREATEST_POWER.match(text)
+          by_type = ".by_type(#{CreatureType.singular($~[:type]).inspect})" if $~[:type]
+          return "(controller.creatures#{by_type}#{".except(#{this})" if $~[:other]}.map(&:power).max || 0)"
+        end
         return "controller.permanents.sum { _1.counters.count }" if COUNTERS_ON_YOUR_PERMANENTS.match?(text)
         return "#{this}.power" if ITS_POWER.match?(text)
         return "(game.exile.cards.map(&:mana_value).max || 0)" if GREATEST_MANA_VALUE_IN_EXILE.match?(text)
