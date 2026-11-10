@@ -12,9 +12,13 @@ module Magic
 
         LINE = /\A~ can't (?:(?<be>be blocked)(?: by (?:creatures with power (?<power>\d+) or less|(?<type>[A-Z][a-z]+(?:-[A-Z][a-z]+)?s)))?|block)(?: as long as (?<condition>[^.]+?))?\.?\z/
 
+        # "~ can block only creatures with flying."
+        ONLY_FLYING = /\A~ can block only creatures with flying\.?\z/
+
         def initialize(method:, creature_type: nil, condition: nil, max_power: nil) = super
 
         def self.parse(line)
+          return new(method: "can_block?", condition: "only_flying") if ONLY_FLYING.match?(line)
           return unless (m = LINE.match(line))
           return if m[:condition] && (m[:type] || m[:power])
 
@@ -28,6 +32,7 @@ module Magic
         def kinds = %i[creature]
 
         def body_source
+          return "def can_block?(attacker) = attacker.flying?\n" if condition == "only_flying"
           return "def #{method}(blocker) = !blocker.type?(#{creature_type.inspect})\n" if creature_type
           return "def #{method}(blocker) = blocker.power > #{max_power}\n" if max_power
           return "def #{method}(_) = !(#{condition})\n" if condition
