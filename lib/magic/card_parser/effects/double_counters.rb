@@ -5,10 +5,12 @@ module Magic
     module Effects
       # "Double the number of +1/+1 counters on ~." / "... on enchanted creature." /
       # "... on each creature you control." Adds as many counters as it already has.
+      # "... on each creature that had a +1/+1 counter put on it this way" (Fangs of Kalonia) is the one target
+      # of the "Put a +1/+1 counter on target creature" before it.
       class DoubleCounters < Data.define(:counter_type, :who, :targets)
         include Effect
 
-        LINE = %r{\ADouble the number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?:(?<self>~)|(?<attached>enchanted|equipped) creature|(?<that>that creature|it)|(?<each>#{AddCounters::EACH}))\.?\z}i
+        LINE = %r{\ADouble the number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?:(?<self>~)|(?<attached>enchanted|equipped) creature|(?<that>that creature|it|each creature that had an? [+-]1/[+-]1 counter put on it this way)|(?<each>#{AddCounters::EACH}))\.?\z}i
 
         def self.parse(text)
           return unless (m = LINE.match(text))

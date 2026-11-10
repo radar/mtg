@@ -176,7 +176,9 @@ sacrifices a [type or type] (`EachOpponentSacrifices`; its `SacrificeChoice` cla
 `definitions`; "with the greatest mana value among ... they control" limits each player's choices
 to the permanents tied for the highest mana value), "[Then] discard a card at random unless you pay
 {E}{E}" (`DiscardAtRandomUnlessPayEnergy`: a `Choice::PayEnergyOrDiscardAtRandom` where declining
-discards; with too little energy it discards at once via `choice_prelude`), search your library for a basic land / <Type> card(s) onto the battlefield
+discards; with too little energy it discards at once via `choice_prelude`), "double the number of +1/+1
+counters on each creature that had a +1/+1 counter put on it this way" (`DoubleCounters`, same as "that
+creature": the earlier effect's one target), search your library for a basic land / <Type> card(s) onto the battlefield
 [tapped], then shuffle (`SearchLibrary`, a choice effect), put a <type> counter on ~
 (`AddCounters`; named counter types only on ~), remove N <type> counters
 from ~ (skipped if it has too few), sacrifice ~ / it, creature tokens ("with changeling" gives the token the `changeling` keyword), copy tokens,
