@@ -302,6 +302,10 @@ module Magic
             if kind.name == "EntersTrigger" && (kicked = KICKED.match(effects))
               effects = kicked.post_match
               condition = [condition, "actor.kicked?"].compact.join(" && ")
+            elsif kind.name == "CastTrigger" && (kicked = KICKED.match(effects))
+              # "When you cast ~, if it was kicked, ...": the kicker was paid as part of casting.
+              effects = kicked.post_match
+              condition = "spell.kicker_cost.paid?"
             end
 
             # "At the beginning of your upkeep, if you have 5 or less life, ..." (rule 603.4,
