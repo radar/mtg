@@ -189,6 +189,7 @@ isn't supported.
 - `AddCounters` also reads "each [other] [<Type>] creature [you control / an opponent controls / each opponent controls]" (`EACH`, shared with `DoubleCounters`), "... for each <Count>" (amount `N * <count>`), and a named (not +1/+1 or -1/-1) counter on any target permanent, artifact, land, ...; `RemoveCounters` reads "Remove all <type> counters from ~"; `DoubleCounters` reads "Double the number of <type> counters on ~ / enchanted creature / each [other] creature you control."
 - `CounterAbilityOrColorlessSpell`: "Counter target triggered ability or colorless spell." targets `game.stack.abilities.grep(TriggeredAbility)` plus colorless spells other than itself, and renders `counter_spell` or `counter_ability` by target kind.
 - `EachOpponentDiscardsOrYouDraw`: "Each opponent discards a card. For each opponent who can't, you draw a card." (one two-sentence effect): a `Choice::Discard` per opponent with cards, a draw for each with an empty hand.
+- `SearchBasicLandsSplit`: "Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle." is two `game.search_library` calls (the choices are asked last-search-first).
 - `DealDamage` also has untargeted recipients (`UNTARGETED`): each opponent, you, each player, each creature, each creature and each player.
 - "It" / "that creature" ("Untap it.", "It gains haste until end of turn.") is
   `PermanentTarget::PRONOUN`: the effect's `earlier_target?` is true and it acts on
