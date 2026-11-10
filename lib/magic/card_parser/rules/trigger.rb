@@ -280,6 +280,10 @@ module Magic
                      ["you?", ("spell.type?(\"Creature\")" if m[:type]), test].compact.join(" && ")
                    },
                    PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you cast a creature spell with power (?<power>\d+) or greater/, "PowerSpellCastTrigger",
+                   "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
+                   ->(m) { "you? && spell.creature? && spell.base_power.to_i >= #{m[:power].to_i}" },
+                   PERMANENT_KINDS),
           # "Whenever you cast a spell that targets ~" / "an Aura spell that targets ~" / "a player casts a spell that targets ~".
           Kind.new(/#{WHEN} (?<who>you cast|a player casts) an? (?:(?<type>[\w-]+) )?spell that targets ~/, "TargetedSpellCastTrigger",
                    "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
