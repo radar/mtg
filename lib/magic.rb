@@ -2,6 +2,7 @@
 
 require_relative "magic/version"
 
+require "forwardable"
 require "state_machines"
 require "logger"
 require "zeitwerk"
