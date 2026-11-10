@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+module Magic
+  class CardParser
+    module Rules
+      # A mana ability with a cost beyond a bare "{T}": "{1}, {T}: Add one mana of any color.",
+      # "{T}, Sacrifice ~: Add {G}{G}.", "Sacrifice ~: Add {B}{B}.", "{G}: Add {B}.", "{2}, {T}: Add {B} or {G}."
+      #
+      # The costs are any ActivatedAbility::COST. The mana is a fixed amount ("Add {G}{W}."), a choice of
+      # colours ("Add {B} or {G}.", "Add one mana of any color.") or nothing else. Optional tails:
+      # "~ deals N damage to you." and "Activate only once each turn.". A bare "{T}:" cost is left to the
+      # TapForMana* rules.
+      class CostedManaAbility < Data.define(:costs, :mana, :colors, :damage, :once_each_turn)
+        include Rule
+
+        SYMBOL = /\{[WUBRGC]\}/
+        COST = ActivatedAbility::COST
+        HEAD = /(?<fixed>(?:#{SYMBOL})+)|(?<choice>#{SYMBOL}(?:, #{SYMBOL})*,? or #{SYMBOL})|(?<any>one mana of any color)/
+        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): Add (?:#{HEAD})\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?(?<once> Activate only once each turn\.)?\z/
+
+        def self.parse(line)
+          return unless (m = LINE.match(line))
+          return if m[:costs] == "{T}"
+          return if TapForMana.parse(line) || TapForManaChoice.parse(line) # those rules handle their own forms
+
+          mana = ManaCost.parse(m[:fixed]) if m[:fixed]
+          colors = if m[:any] then [:all]
+                   elsif m[:choice] then m[:choice].scan(SYMBOL).flat_map { ManaCost.parse(_1).keys }
+                   end
+          new(costs: ActivatedAbility.costs(m[:costs]), mana:, colors:, damage: m[:damage]&.to_i, once_each_turn: !m[:once].nil?)
+        end
+
+        def initialize(costs:, mana: nil, colors: nil, damage: nil, once_each_turn: false) = super
+
+        def hook = :activated_abilities
+        def class_base_name = "ManaAbility"
+
+        def class_source(name)
+          body = ["costs #{costs.inspect}"]
+          body << "once_each_turn" if once_each_turn
+          body << (mana ? "def mana_produced = { #{mana.map { |color, amount| "#{color}: #{amount}" }.join(', ')} }" : "choices #{colors.map(&:inspect).join(', ')}")
+          body << "def resolve!\n  super\n  deal_damage #{damage}, to: source.controller\nend" if damage
+          "class #{name} < Magic::ManaAbility\n#{body.join("\n").gsub(/^(?=.)/, '  ')}\nend\n"
+        end
+      end
+    end
+  end
+end
