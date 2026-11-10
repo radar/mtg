@@ -18,6 +18,9 @@ module Magic
       MAY = /\Ayou may /i
       # "exile the top card of your library. You may play that card this turn." -> one sentence (ExileTopPlayThisTurn).
       EXILE_TOP_PLAY = /(exile the top card of your library)\. You may play that card this turn\./i
+      # "exile the top two cards of your library, then choose one of them. You may play that card this turn." -> one
+      # sentence (ExileTopChooseOnePlayThisTurn); the ", then" would otherwise split it.
+      EXILE_TOP_CHOOSE_PLAY = /(exile the top \w+ cards of your library), then choose one of them\. You may play that card this turn\./i
       MAY_MULTI_SENTENCE =/\Ayou may (?<rest>[^.]+\.\s.+)\z/i
       IF_YOU_DO = /\A(?:If|When) you do, /i
       IF_YOU_DONT = /\AIf you don't, /i
@@ -55,6 +58,7 @@ module Magic
       # failing that, every clause of it) as an effect; nil unless all of them parse.
       def self.parse(text)
         text = text.gsub(EXILE_TOP_PLAY, '\1, playable this turn')
+                   .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
         if (m = FOR_EACH.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           times = Number.parse(m[:n])
           rewritten = text.sub(FOR_EACH) { "#{m[:verb]} X #{m[:noun] == 'life' ? 'life' : 'cards'}" }
