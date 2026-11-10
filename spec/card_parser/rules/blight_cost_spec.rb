@@ -59,6 +59,45 @@ RSpec.describe Magic::CardParser::Rules::BlightCost do
     end
   end
 
+  describe "\"If this spell's additional cost was paid, exile the top three cards instead\"" do
+    let(:text) do
+      "Parsed Blight Curiosity {2}{R}\nSorcery\nAs an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\n" \
+        "Exile the top two cards of your library. If this spell's additional cost was paid, exile the top three cards instead. Until the end of your next turn, you may play those cards.\n"
+    end
+
+    before do
+      expect(Magic::CardParser::Coverage.check(text)).to be_supported
+      load_card(text)
+      go_to_main_phase!
+    end
+
+    let(:spell) { Card("Parsed Blight Curiosity", owner: p1) }
+
+    it "exiles two playable cards without blighting" do
+      top = p1.library.first(3)
+      p1.add_mana(red: 3)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(generic: { red: 2 }, red: 1) }
+      game.stack.resolve!
+
+      expect(top.first(2).map { |c| c.zone.exile? }).to all(be(true))
+      expect(top.first(2).map { |c| game.play_permissions.permits?(c, p1) }).to all(be_truthy)
+      expect(top.last.zone).not_to be_exile
+    end
+
+    it "exiles three playable cards when blighted" do
+      top = p1.library.first(3)
+      own = ResolvePermanent("Grizzly Bears", owner: p1)
+      p1.add_mana(red: 3)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(generic: { red: 2 }, red: 1).pay_kicker(own) }
+      game.stack.resolve!
+
+      expect(top.map { |c| c.zone.exile? }).to all(be(true))
+      expect(top.map { |c| game.play_permissions.permits?(c, p1) }).to all(be_truthy)
+    end
+  end
+
   describe "\"... instead if this spell's additional cost was paid\"" do
     let(:text) do
       "Parsed Blight Strike {R}\nSorcery\nAs an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\n" \

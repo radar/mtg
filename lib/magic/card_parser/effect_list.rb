@@ -37,6 +37,9 @@ module Magic
       # -> "Mill three cards, then you may pay {1} and 3 life to return a card from among them to your hand." (MillThenReturn)
       MILL_PAY_RETURN = /(Mill \w+ cards?)\. Then you may pay ([^.]+?)\. If you do, put a card from among those cards into your hand\./i
       EXILE_TOP_PLAY_NEXT =/(exile the top \w+ cards of your library)\. You may play them until the end of your next turn\./i
+      # "Exile the top two cards of your library. If <cond>, exile the top three cards instead. Until the end of your
+      # next turn, you may play those cards." (Burning Curiosity): both exiles are playable, so each says so.
+      EXILE_TOP_INSTEAD_PLAY = /(exile the top \w+ cards of your library)\. (If [^,]+, )exile the top (\w+) cards instead\. Until the end of your next turn, you may play those cards\./i
       MAY_MULTI_SENTENCE =/\Ayou may (?<rest>[^.]+\.\s.+)\z/i
       IF_YOU_DO = /\A(?:If|When) you do, /i
       IF_YOU_DONT = /\AIf you don't, /i
@@ -77,7 +80,8 @@ module Magic
       # `text` as one effect (some span two sentences), else every sentence (or,
       # failing that, every clause of it) as an effect; nil unless all of them parse.
       def self.parse(text)
-        text = text.gsub(EXILE_TOP_PLAY, '\1, playable this turn')
+        text = text.gsub(EXILE_TOP_INSTEAD_PLAY, '\1, playable until the end of your next turn. \2exile the top \3 cards of your library, playable until the end of your next turn instead.')
+                   .gsub(EXILE_TOP_PLAY, '\1, playable this turn')
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
                    .gsub(EXILE_TOP_PLAY_NEXT, '\1, playable until the end of your next turn')
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
