@@ -37,4 +37,36 @@ RSpec.describe "storm keyword" do
 
     expect(p1.life - life_before).to eq(3)
   end
+
+  describe "as a triggered ability" do
+    before do
+      2.times { cast_tonic }
+      p1.add_mana(white: 1)
+      p1.cast(card: Card("Parsed Storm Tonic", owner: p1)) { |a| a.pay_mana(white: 1) }
+    end
+
+    def copies = game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }
+
+    it "puts the storm trigger on the stack above the spell, with no copies yet" do
+      expect(game.stack.count).to eq(2)
+      expect(game.stack.first).to be_a(Magic::TriggeredAbility::Storm)
+      expect(copies).to be_empty
+    end
+
+    it "puts the copies on the stack above the original when the trigger resolves" do
+      game.stack.resolve_top!
+
+      expect(game.stack.map(&:class)).to eq([Magic::Stack::SpellCopy, Magic::Stack::SpellCopy, Magic::Actions::Cast])
+      expect(p1.life).to eq(23)
+    end
+
+    it "makes no copies when the trigger is countered" do
+      game.stack.counter!(game.stack.first)
+      game.stack.resolve!
+      game.settle!
+
+      expect(copies).to be_empty
+      expect(p1.life).to eq(24)
+    end
+  end
 end

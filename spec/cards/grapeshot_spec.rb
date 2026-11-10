@@ -31,11 +31,16 @@ RSpec.describe Magic::Cards::Grapeshot do
     game.stack.resolve!
 
     p1.cast(card: grapeshot) { |a| a.pay_mana(generic: { red: 1 }, red: 1); a.targeting(p2) }
+
+    # Storm is a trigger on the stack above Grapeshot; the copies don't exist until it resolves.
+    expect(game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }).to be_empty
+    expect(game.stack.count).to eq(2)
+
     game.stack.resolve!
     game.skip_choice!
 
     expect(game.stack.select { _1.is_a?(Magic::Stack::SpellCopy) }.count).to eq(2)
-    expect(p2.life).to eq(15)
+    expect(p2.life).to eq(16)
 
     game.stack.resolve!
     expect(p2.life).to eq(13)

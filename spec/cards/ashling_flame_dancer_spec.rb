@@ -69,6 +69,8 @@ RSpec.describe Magic::Cards::AshlingFlameDancer do
     p1.cast(card: Card("Grapeshot", owner: p1)) { |a| a.pay_mana(generic: { red: 1 }, red: 1); a.targeting(p2) }
     game.settle!
     game.stack.resolve!
+    game.skip_choice! if game.choices.first.is_a?(Magic::Choice::MayCopyTargets)
+    game.settle!
     game.resolve_choice!(card: p1.hand.cards.first) if game.choices.any?
     game.stack.resolve!
     game.settle!

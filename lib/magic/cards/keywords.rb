@@ -56,7 +56,7 @@ module Magic
       SKULK = Class.new(Keyword)
       # Split second: while a spell with it is on the stack, nobody can cast spells or activate non-mana abilities.
       SPLIT_SECOND = Class.new(Keyword)
-      # Storm: `Actions::Cast#copy_for_storm` makes the copies when the spell is cast.
+      # Storm: `Actions::Cast#queue_cast_triggers` queues `TriggeredAbility::Storm`, which puts the copies on the stack.
       STORM = Class.new(Keyword)
       TRAMPLE = Class.new(Keyword)
       # Undying: the death trigger is `TriggeredAbility::Undying`, added by `Permanent` for a dying creature with it.

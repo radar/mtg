@@ -675,7 +675,6 @@ module Magic
 
         copy_for_conspire if @conspired
         copy_for_replicate if @replicated
-        copy_for_storm if card.has_keyword?(Keywords::STORM) && !card.permanent?
       end
 
       # Every permanent this spell targets (including through its modes) became a target.
@@ -858,15 +857,6 @@ module Magic
         Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies: @replicated)
       end
 
-      # Storm (rule 702.40): a copy for each spell cast before this one this turn. Like replicate, the copies resolve
-      # at once rather than as separate stack objects.
-      def copy_for_storm
-        copies = game.current_turn.spells_cast.count - 1
-        return unless copies.positive?
-
-        Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies:)
-      end
-
       private
 
       # "When you cast this spell, ...": the card's own `cast_triggers` (it hears no event from hand or the stack).
@@ -880,7 +870,10 @@ module Magic
           .select { _1.doubles_spell_trigger_for?(card, cast_event) }
         doublers.each { game.notify!(Events::TriggerDoubled.new(source: _1.source, permanent: card)) }
 
-        card.cast_triggers.each do |trigger_class|
+        trigger_classes = card.cast_triggers
+        trigger_classes += [TriggeredAbility::Storm] if card.has_keyword?(Keywords::STORM) && !card.permanent?
+
+        trigger_classes.each do |trigger_class|
           (1 + doublers.size).times do
             ability = trigger_class.new(actor: card, event: cast_event)
             next unless ability.trigger!
