@@ -41,7 +41,18 @@ module Magic
         # "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them."
         ESCAPE_CARD_TYPES = /\AEscape[—-](?<cost>#{MANA}), Exile any number of other cards from your graveyard with (?<n>\w+) or more card types among them\.?\z/i
 
+        # "Bestow—{R}, Collect evidence 6."
+        BESTOW_COLLECT_EVIDENCE = /\ABestow[—-](?<cost>#{MANA}), Collect evidence (?<n>\d+)\.?\z/i
+        BESTOW_FROM_GRAVEYARD = /\AYou may cast ~ from your graveyard using its bestow ability\.?\z/i
+
         def self.parse(line)
+          if (m = BESTOW_COLLECT_EVIDENCE.match(line))
+            return new(keywords: [], extras: [Extra.new("bestow Costs::Mana.new(#{cost_hash(m[:cost])})"),
+                                              Extra.new("bestow_collect_evidence #{m[:n]}")])
+          end
+
+          return new(keywords: [], extras: [Extra.new("bestow_from_graveyard")]) if BESTOW_FROM_GRAVEYARD.match?(line)
+
           if (m = ESCAPE_CARD_TYPES.match(line))
             types = Number.parse(m[:n])
             return new(keywords: [], extras: [Extra.new("escape Costs::Mana.new(#{cost_hash(m[:cost])}), card_types: #{types}")])

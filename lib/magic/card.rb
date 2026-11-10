@@ -144,6 +144,16 @@ module Magic
         define_method(:bestow_cost) { cost }
       end
 
+      # "Bestow—{R}, Collect evidence 6": the bestow cost also collects evidence N (`Actions::Cast::Bestowed#collect_evidence`).
+      def bestow_collect_evidence(amount)
+        define_method(:bestow_collect_evidence) { amount }
+      end
+
+      # "You may cast ~ from your graveyard using its bestow ability."
+      def bestow_from_graveyard
+        define_method(:bestow_from_graveyard?) { true }
+      end
+
       # "Spectacle {cost}": an alternative cost, castable only if an opponent lost life this turn
       # (`Actions::Cast::Spectacle`).
       #

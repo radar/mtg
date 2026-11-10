@@ -25,7 +25,7 @@ RSpec.describe Magic::CardParser::Rules::StaticBuff do
 
   it "limits each subject to the cards it makes sense on" do
     expect(described_class.parse("Equipped creature gets +2/+0.").kinds).to eq(%i[equipment])
-    expect(described_class.parse("Enchanted creature gets +2/+0.").kinds).to eq(%i[aura])
+    expect(described_class.parse("Enchanted creature gets +2/+0.").kinds).to eq(%i[aura creature])
     expect(described_class.parse("Creatures you control get +1/+1.").kinds).to include(:enchantment, :creature)
   end
 

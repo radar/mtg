@@ -26,7 +26,7 @@ module Magic
           "each other nontoken creature you control" => ["NontokenCreaturesYouControl", "applicable_targets { source.controller.creatures.reject(&:token?) - [source] }",
                                                          PERMANENT_KINDS],
           "equipped creature" => ["EquippedCreature", "applies_to_target", %i[equipment]],
-          "enchanted creature" => ["EnchantedCreature", "applies_to_target", %i[aura]],
+          "enchanted creature" => ["EnchantedCreature", "applies_to_target", %i[aura creature]],
           "~" => ["Self", "applicable_targets { [source] }", %i[creature]]
         }.freeze
         KEYWORDS = /[\w ,]+?/
