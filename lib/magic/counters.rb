@@ -24,6 +24,7 @@ module Magic
       when "reach" then Reach
       when "trample" then Trample
       when "deathtouch" then Deathtouch
+      when "vigilance" then Vigilance
       else
         named(counter_type)
       end
