@@ -17,6 +17,10 @@ module Magic
     attr_accessor :front_face
     attr_accessor :tapped
 
+    # Scratch values a spell remembers while it is cast and resolves (`Costs::Sacrifice` stores the creature it
+    # sacrificed as `state[:last_sacrificed]`), as on a Permanent.
+    def state = (@state ||= {})
+
     attr_reader :zone
     # True while this card sits in exile as an adventure, from where its owner may cast it later.
     attr_accessor :on_adventure

@@ -11,8 +11,12 @@ module Magic
 
         TYPES = %w[creature artifact land enchantment].freeze
         LINE = /\AAs an additional cost to cast ~, (?:(?<discard>discard a card)|sacrifice an? (?<type>(?:#{TYPES.join('|')})(?: or (?:#{TYPES.join('|')}))?))\.?\z/
+        # "sacrifice a creature or sacrifice a modified creature" (Lethal Throwdown) is just "sacrifice a creature":
+        # the modified one is a subset. Whether it was modified is remembered by Costs::Sacrifice.
+        MODIFIED = /\AAs an additional cost to cast ~, sacrifice a creature or sacrifice a modified creature\.?\z/
 
         def self.parse(line)
+          line = "As an additional cost to cast ~, sacrifice a creature." if MODIFIED.match?(line)
           return unless (m = LINE.match(line))
 
           m[:discard] ? new(verb: :discard, type: nil) : new(verb: :sacrifice, type: m[:type])
