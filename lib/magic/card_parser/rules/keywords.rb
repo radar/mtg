@@ -19,7 +19,7 @@ module Magic
         include Rule
 
         KNOWN = %w[changeling deathtouch defender devoid double_strike exalted fear first_strike flash flying haste hexproof horsemanship
-                   indestructible infect intimidate lifelink menace partner persist prowess reach shadow shroud skulk split_second trample
+                   indestructible infect intimidate lifelink menace partner persist prowess reach shadow shroud skulk split_second storm trample
                    undying vigilance wither].freeze
         LAND_TYPES = %w[Plains Island Swamp Mountain Forest].freeze
         # Keywords that can be granted ("has mentor") but whose printed form is its own rule or `keyword` case.

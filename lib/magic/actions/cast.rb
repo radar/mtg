@@ -675,6 +675,7 @@ module Magic
 
         copy_for_conspire if @conspired
         copy_for_replicate if @replicated
+        copy_for_storm if card.has_keyword?(Keywords::STORM) && !card.permanent?
       end
 
       # Every permanent this spell targets (including through its modes) became a target.
@@ -855,6 +856,15 @@ module Magic
 
       def copy_for_replicate
         Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies: @replicated)
+      end
+
+      # Storm (rule 702.40): a copy for each spell cast before this one this turn. Like replicate, the copies resolve
+      # at once rather than as separate stack objects.
+      def copy_for_storm
+        copies = game.current_turn.spells_cast.count - 1
+        return unless copies.positive?
+
+        Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies:)
       end
 
       private
