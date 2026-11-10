@@ -8,12 +8,14 @@ module Magic
       # "{T}: Add {R}. ~ deals 1 damage to you." (a pain land) also hurts the controller.
       #
       # "{T}: Add {G}{G}{G}{G}. Activate only if <condition>." adds a requirement (a `Condition`).
-      class TapForMana < Data.define(:mana, :damage, :extra_cost, :only_if)
+      #
+      # "{T}: Add {G} for each Elf on the battlefield." multiplies the mana by a `Count`.
+      class TapForMana < Data.define(:mana, :damage, :extra_cost, :only_if, :per)
         include Rule
 
-        LINE = /\A\{T\}(?:, (?<extra>Sacrifice an? (?:creature|artifact|land|enchantment)))?: Add (?<mana>(?:\{[WUBRGC]\})+)\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
+        LINE = /\A\{T\}(?:, (?<extra>Sacrifice an? (?:creature|artifact|land|enchantment)))?: Add (?<mana>(?:\{[WUBRGC]\})+)(?: for each (?<per>[^.]+))?\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
 
-        def initialize(mana:, damage: nil, extra_cost: nil, only_if: nil) = super
+        def initialize(mana:, damage: nil, extra_cost: nil, only_if: nil, per: nil) = super
 
         def self.parse(line)
           return unless (m = LINE.match(line))
@@ -21,14 +23,17 @@ module Magic
           only_if = Condition.parse(m[:only_if]) if m[:only_if]
           return if m[:only_if] && !only_if
 
-          new(mana: ManaCost.parse(m[:mana]), damage: m[:damage]&.to_i, extra_cost: m[:extra], only_if:)
+          per = Count.parse(m[:per]) if m[:per]
+          return if m[:per] && !per
+
+          new(mana: ManaCost.parse(m[:mana]), damage: m[:damage]&.to_i, extra_cost: m[:extra], only_if:, per:)
         end
 
         def hook = :activated_abilities
         def class_base_name = "ManaAbility"
 
         def class_source(name)
-          args = mana.map { |color, amount| "#{color}: #{amount}" }.join(", ")
+          args = mana.map { |color, amount| "#{color}: #{per ? "#{amount} * (#{per})" : amount}" }.join(", ")
           base = extra_cost ? "Magic::ManaAbility\n  costs #{"{T}, #{extra_cost}".inspect}\n" : "Magic::TapManaAbility"
           <<~RUBY
             class #{name} < #{base}#{"\n  def requirements_met? = super && (#{only_if})\n" if only_if}

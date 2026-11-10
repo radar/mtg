@@ -21,6 +21,9 @@ module Magic
       # "colorless permanent you control" / "other colorless creature you control".
       COLORLESS = /\A(?<other>other )?colorless (?<kind>permanent|creature) you control\z/
 
+      # "Elf on the battlefield": every permanent of the type, whoever controls it.
+      ON_BATTLEFIELD = /\A(?<type>#{TYPE}) on the battlefield\z/
+
       # Card types with a named collection on Player (and so on its permanents).
       YOUR_PERMANENTS = { "creature" => "creatures", "land" => "lands", "artifact" => "artifacts", "enchantment" => "enchantments",
                           "planeswalker" => "planeswalkers", "equipment" => "equipment" }.freeze
@@ -81,6 +84,8 @@ module Magic
         elsif (m = PERMANENTS.match(text))
           permanents = collection("controller", YOUR_PERMANENTS, Condition.singular(m[:type]), all: "controller.permanents")
           "#{permanents}#{".except(#{this})" if m[:other]}.count"
+        elsif (m = ON_BATTLEFIELD.match(text))
+          "game.battlefield.permanents.by_type(#{Condition.singular(m[:type]).then { _1[0].upcase + _1[1..] }.inspect}).count"
         elsif text.match?(COUNTERS_ON_THIS)
           "#{this}.counters.count"
         elsif (m = TYPED_COUNTERS_ON_THIS.match(text))
