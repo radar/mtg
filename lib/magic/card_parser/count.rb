@@ -37,6 +37,9 @@ module Magic
       # "the number of counters on ~" (Warden of the Grove).
       COUNTERS_ON_THIS = /\A(?:the number of )?counters on ~\z/
 
+      # "+1/+1 counter on ~" / "oil counter on it": counters of one type on the object itself.
+      TYPED_COUNTERS_ON_THIS = %r{\A(?<counter>[\w+/-]+) counters? on (?:~|it)\z}
+
       # "different mana value among nonland permanents you control" (Lunar Insight).
       DIFFERENT_MANA_VALUES = /\Adifferent mana values? among nonland permanents you control\z/
       # "attacking creature": the creatures declared as attackers (a trigger on `Events::FinalAttackersDeclared`).
@@ -80,6 +83,13 @@ module Magic
           "#{permanents}#{".except(#{this})" if m[:other]}.count"
         elsif text.match?(COUNTERS_ON_THIS)
           "#{this}.counters.count"
+        elsif (m = TYPED_COUNTERS_ON_THIS.match(text))
+          begin
+            counter = Magic::Counters[m[:counter].downcase].name.split("::").last
+            "#{this}.counters.of_type(Counters::#{counter}).count"
+          rescue RuntimeError => e
+            raise unless e.message.start_with?("Unknown counter type")
+          end
         elsif text == "card in your hand"
           "controller.hand.count"
         elsif (m = GRAVEYARD.match(text))
