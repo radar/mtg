@@ -27,6 +27,8 @@ module Magic
 
             return new(amount: count, counter_type: type)
           end
+          return new(amount: :x, counter_type: type) if m[:amount] == "X"
+
           new(amount: Number.parse(m[:amount]), counter_type: type, cast_from_hand: !m[:hand].nil?)
         rescue RuntimeError => e
           raise unless e.message.start_with?("Unknown counter type")
@@ -36,6 +38,7 @@ module Magic
         def kinds = counter_type == "+1/+1" ? %i[creature] : PERMANENT_KINDS
 
         def body_source
+          return "def entering_counters_for_x(x) = { #{counter_type.inspect} => x }\n" if amount == :x
           return "enters_with_counters #{counter_type.inspect}, #{amount}#{', if_cast_from_hand: true' if cast_from_hand}\n" if amount.is_a?(Integer)
 
           # A card in hand has no controller yet; the one casting it is the owner (or its controller on the stack).
