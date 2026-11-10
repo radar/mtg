@@ -335,6 +335,8 @@ module Magic
 
         def self.parse(line)
           text = line.sub(ABILITY_WORD, "")
+          # "You may exert ~ as it attacks. When you do, ..." is an attack trigger that offers to exert (Hydra Trainer).
+          text = "Whenever ~ attacks, you may exert ~. #{$~[:rest]}" if /\AYou may exert ~ as it attacks\. (?<rest>When you do, .+)\z/.match(text)
           if (m = MOBILIZE.match(text))
             text = "Whenever ~ mobilizes, create #{m[:amount]} tapped and attacking 1/1 red Warrior creature tokens#{m[:where]}. " \
                    "Sacrifice them at the beginning of the next end step."

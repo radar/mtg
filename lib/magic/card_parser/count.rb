@@ -46,6 +46,9 @@ module Magic
       # "the number of counters on ~" (Warden of the Grove).
       COUNTERS_ON_THIS = /\A(?:the number of )?counters on ~\z/
 
+      # "the number of counters on permanents you control" (Hydra Trainer): every counter on your permanents.
+      COUNTERS_ON_YOUR_PERMANENTS = /\A(?:the number of )?counters on permanents you control\z/
+
       # "+1/+1 counter on ~" / "oil counter on it": counters of one type on the object itself.
       TYPED_COUNTERS_ON_THIS = %r{\A(?<counter>[\w+/-]+) counters? on (?:~|it)\z}
 
@@ -100,6 +103,7 @@ module Magic
         return "event.attacks.count { _1.attacker.controller == controller }" if ATTACKING_CREATURES.match?(text)
 
         return "(controller.creatures#{".except(#{this})" if $~[:other]}.map(&:power).max || 0)" if GREATEST_POWER.match(text)
+        return "controller.permanents.sum { _1.counters.count }" if COUNTERS_ON_YOUR_PERMANENTS.match?(text)
         return "#{this}.power" if ITS_POWER.match?(text)
         return "(game.exile.cards.map(&:mana_value).max || 0)" if GREATEST_MANA_VALUE_IN_EXILE.match?(text)
 
