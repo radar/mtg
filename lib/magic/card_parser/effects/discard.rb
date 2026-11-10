@@ -25,6 +25,10 @@ module Magic
         def choice_base
           "Magic::Choice::Discard" if who == "you" && amount == 1
         end
+        # "Discard a card. If you do, draw a card.": a mandatory discard still lets "If you do" nest in
+        # its choice (it only counts when a card was discarded). Not may_choice?: "You may discard a card"
+        # must stay wrapped in an OptionalEffect.
+        def if_you_do_choice? = !choice_base.nil?
         def choice_class_name = "DiscardChoice"
         def choice_args = "player: controller"
 

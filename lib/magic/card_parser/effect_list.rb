@@ -158,7 +158,7 @@ module Magic
             return unless effects.last.is_a?(OptionalEffect) && (effect = parse_sentence(sentence.sub(IF_YOU_DONT, "")))
 
             effects[-1] = effects.last.with(if_you_dont: effects.last.if_you_dont + [effect])
-          elsif IF_YOU_DO.match?(sentence) && (may_open || (effects.last.respond_to?(:may_choice?) && effects.last.may_choice?))
+          elsif IF_YOU_DO.match?(sentence) && (may_open || (effects.last.respond_to?(:may_choice?) && effects.last.may_choice?) || (effects.last.respond_to?(:if_you_do_choice?) && effects.last.if_you_do_choice?))
             # "you may pay {M}. If you do, ...": the pay choice is the "may"; what follows runs once it's paid
             # (every "If you do" clause after it, however many).
             may_open = true
