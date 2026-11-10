@@ -20,6 +20,15 @@ module Magic
       colors :black
     end
 
+    ZombieArmyToken = Token.create "Zombie Army" do
+      creature_type "Zombie Army"
+      power 0
+      toughness 0
+      colors :black
+    end
+
+    TOKENS = { "Goblin" => GoblinArmyToken, "Orc" => OrcArmyToken, "Zombie" => ZombieArmyToken }.freeze
+
     def self.call(source:, controller:, amount:, subtype: "Goblin")
       army = controller.creatures.by_type("Army").first
       army ||= create_army(source: source, controller: controller, subtype: subtype)
@@ -31,7 +40,7 @@ module Magic
     end
 
     def self.create_army(source:, controller:, subtype:)
-      token_class = subtype == "Orc" ? OrcArmyToken : GoblinArmyToken
+      token_class = TOKENS.fetch(subtype, GoblinArmyToken)
       created = source.create_token(token: token_class, controller: controller)
       Array(created).flatten.first
     end
