@@ -26,7 +26,9 @@ module Magic
           "each creature" => "battlefield.creatures",
           "each creature without flying" => "battlefield.creatures.reject(&:flying?)",
           "each creature with flying" => "battlefield.creatures.select(&:flying?)",
-          "each creature and each player" => "(battlefield.creatures + game.players)"
+          "each creature and each player" => "(battlefield.creatures + game.players)",
+          "each creature and planeswalker your opponents control" =>
+            "game.opponents(controller).flat_map { |o| o.creatures.to_a + o.planeswalkers.to_a }"
         }.freeze
 
         # "~ deals damage equal to twice the number of creatures you control to target creature."
