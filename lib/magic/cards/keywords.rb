@@ -12,6 +12,8 @@ module Magic
       DEFENDER = Class.new(Keyword)
       DEVOID = Class.new(Keyword)
       DOUBLE_STRIKE = Class.new(Keyword)
+      # Exalted: the trigger is `Counters::Exalted::Trigger`, which `Permanent` adds on FinalAttackersDeclared.
+      EXALTED = Class.new(Keyword)
       FEAR = Class.new(Keyword)
       FIRST_STRIKE = Class.new(Keyword)
       FLASH = Class.new(Keyword)

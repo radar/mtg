@@ -11,7 +11,7 @@ module Magic
         end
 
         def call
-          amount = actor.counters.of_type(Exalted).count
+          amount = actor.counters.of_type(Exalted).count + actor.keywords.count(Cards::Keywords::EXALTED)
           pump(event.attacks.first.attacker, amount, amount)
         end
       end
