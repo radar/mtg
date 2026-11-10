@@ -17,7 +17,8 @@ module Magic
                                Effects::GainControlBecomesVampire::SPAN, Effects::OpponentExilesThreeZonesCastFree::SPAN,
                                Effects::TokenThenDamageForCreaturesIfRed::SPAN,
                                Effects::TokenThenMillDeathtouchIfBlack::SPAN,
-                               Effects::ExchangeControlThenEnergyOrSacrifice::SPAN].freeze
+                               Effects::ExchangeControlThenEnergyOrSacrifice::SPAN,
+                               Effects::SacrificeAnyCreaturesThenSearchForCreature::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
