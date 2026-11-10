@@ -20,6 +20,8 @@ module Magic
 
         KNOWN = %w[changeling deathtouch defender devoid double_strike first_strike flash flying haste hexproof indestructible
                    infect lifelink menace persist prowess reach shroud skulk split_second trample vigilance wither].freeze
+        # Keywords that can be granted ("has mentor") but whose printed form is its own rule or `keyword` case.
+        GRANTABLE = %w[mentor afterlife].freeze
         COLORS = %w[white blue black red green].freeze
         CARD_TYPES = { "artifacts" => "Artifact", "creatures" => "Creature", "enchantments" => "Enchantment",
                        "instants" => "Instant", "sorceries" => "Sorcery", "planeswalkers" => "Planeswalker",
@@ -127,8 +129,8 @@ module Magic
         # "flying", "flying and first strike", "flying, trample, and haste" =>
         # [:flying, ...], or nil unless every word is a known keyword.
         def self.phrase(text)
-          words = text.split(/,\s*(?:and\s+)?|\s+and\s+/).map { _1.strip.downcase.tr(" ", "_") }
-          words.map(&:to_sym) if words.any? && words.all? { KNOWN.include?(_1) }
+          words = text.split(/,\s*(?:and\s+)?|\s+and\s+/).map { _1.strip.downcase.sub(/\Aafterlife 1\z/, "afterlife").tr(" ", "_") }
+          words.map(&:to_sym) if words.any? && words.all? { KNOWN.include?(_1) || GRANTABLE.include?(_1) }
         end
 
         def self.merge(rules)
