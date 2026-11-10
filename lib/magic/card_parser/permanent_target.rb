@@ -14,16 +14,24 @@ module Magic
         nil => "battlefield",
         "you control" => "battlefield.controlled_by(controller)",
         "an opponent controls" => "battlefield.not_controlled_by(controller)",
-        "you don't control" => "battlefield.not_controlled_by(controller)"
+        "you don't control" => "battlefield.not_controlled_by(controller)",
+        "defending player controls" => "battlefield.not_controlled_by(controller)"
       }.freeze
       # "artifact or creature" etc.: a target that may be any of several kinds.
       UNIONS = { "artifact or enchantment" => %w[artifacts enchantments], "artifact or creature" => %w[artifacts creatures],
-                 "creature or enchantment" => %w[creatures enchantments], "creature or planeswalker" => %w[creatures planeswalkers] }.freeze
-      # "with flying", "with mana value 3 or greater": a filter on the candidates.
-      WITH = /(?<qualifier>flying|mana value \d+ or (?:greater|less))/i
+                 "creature or enchantment" => %w[creatures enchantments], "creature or planeswalker" => %w[creatures planeswalkers],
+                 "artifact or land" => %w[artifacts lands], "creature or land" => %w[creatures lands],
+                 "artifact, enchantment, or land" => %w[artifacts enchantments lands],
+                 "artifact, creature, or enchantment" => %w[artifacts creatures enchantments] }.freeze
+      COLORS = %w[white blue black red green].freeze
+      # "nonblack", "non-Human"-free: a color, "basic" or card type the candidates must not be.
+      NEGATIONS = (COLORS + %w[basic creature artifact enchantment]).freeze
+      # "with flying", "with mana value 3 or greater", "with power 4 or greater": a filter on the candidates.
+      KEYWORDS = %w[flying reach defender haste trample deathtouch lifelink menace vigilance first\ strike double\ strike indestructible hexproof shroud].freeze
+      WITH = /(?<qualifier>#{KEYWORDS.join('|')}|(?:mana value|power|toughness) \d+ or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
-      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?/i
+      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLORS.join('|')}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?/i
 
       # Whether the match names creatures ("target creature", "target Elf"), not another card type.
       def self.creature?(match) = match[:kind].downcase == "creature" || creature_type?(match)
@@ -61,10 +69,10 @@ module Magic
 
       # "with flying" / "with mana value N or greater|less" -> a `.select` over the candidates.
       def self.with_filter(with)
-        if (m = /mana value (\d+) or (greater|less)/i.match(with))
-          ".select { _1.mana_value #{m[2].downcase == 'greater' ? '>=' : '<='} #{m[1]} }"
+        if (m = /(mana value|power|toughness) (\d+) or (greater|less)/i.match(with))
+          ".select { _1.#{m[1].downcase.tr(' ', '_')} #{m[3].downcase == 'greater' ? '>=' : '<='} #{m[2]} }"
         else
-          ".select { _1.has_keyword?(Keywords::#{with.upcase}) }"
+          ".select { _1.has_keyword?(Keywords::#{with.upcase.tr(' ', '_')}) }"
         end
       end
 
@@ -79,6 +87,13 @@ module Magic
                      end
         if match[:attacking]
           permanents += match[:or_blocking] ? ".select { game.current_turn.attacking?(_1) || game.current_turn.blocking?(_1) }" : ".attacking"
+        end
+        permanents += ".select { _1.colors.include?(:#{match[:color].downcase}) }" if match[:color]
+        if match[:negated]
+          permanents += if COLORS.include?(match[:negated].downcase) then ".reject { _1.colors.include?(:#{match[:negated].downcase}) }"
+                        elsif match[:negated].casecmp?("basic") then ".reject(&:basic_land?)"
+                        else ".reject(&:#{match[:negated].downcase}?)"
+                        end
         end
         permanents += ".select(&:tapped?)" if match[:tapped]
         permanents += ".select(&:modified?)" if match[:modified]
