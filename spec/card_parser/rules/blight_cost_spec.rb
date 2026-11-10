@@ -58,4 +58,40 @@ RSpec.describe Magic::CardParser::Rules::BlightCost do
       expect(p1.life).to eq(22)
     end
   end
+
+  describe "\"... instead if this spell's additional cost was paid\"" do
+    let(:text) do
+      "Parsed Blight Strike {R}\nSorcery\nAs an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\n" \
+        "~ deals 2 damage to target creature. It deals 4 damage to that creature instead if this spell's additional cost was paid.\n"
+    end
+
+    before do
+      expect(Magic::CardParser::Coverage.check(text)).to be_supported
+      load_card(text)
+      go_to_main_phase!
+    end
+
+    let(:spell) { Card("Parsed Blight Strike", owner: p1) }
+    let!(:victim) { ResolvePermanent("Serra Angel", owner: p2) }
+
+    it "deals 2 damage without blighting" do
+      p1.add_mana(red: 1)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(red: 1).targeting(victim) }
+      game.stack.resolve!
+
+      expect(victim.damage).to eq(2)
+    end
+
+    it "deals 4 damage when blighted" do
+      own = ResolvePermanent("Grizzly Bears", owner: p1)
+      p1.add_mana(red: 1)
+      p1.hand.add(spell)
+      p1.cast(card: spell) { |a| a.pay_mana(red: 1).pay_kicker(own).targeting(victim) }
+      game.stack.resolve!
+
+      expect(own.counters.of_type(Magic::Counters::Minus1Minus1).count).to eq(1)
+      expect(victim.damage).to eq(4)
+    end
+  end
 end

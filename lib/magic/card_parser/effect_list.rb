@@ -47,7 +47,10 @@ module Magic
       # What follows "If this spell was kicked, ": "<effects> instead." or "instead <effects>."
       INSTEAD = /\A(?:instead,? (?<before>.+?)|(?<after>.+?),? instead)\.?\z/i
       # "it deals 4 damage instead": the same recipients as the damage it replaces.
-      SAME_RECIPIENTS = /\A(?:~|it) deals (?<amount>\d+|\w+) damage\z/i
+      SAME_RECIPIENTS = /\A(?:~|it) deals (?<amount>\d+|\w+) damage(?: to that (?:creature|permanent|player))?\z/i
+      # "It deals 4 damage to that creature instead if this spell's additional cost was paid." is
+      # "If this spell's additional cost was paid, it deals 4 damage to that creature instead."
+      TRAILING_KICKED = /\A(?<effect>.+) instead if (?<cond>(?:this spell|~)'s additional cost was paid)\.?\z/i
 
       # Where effects are rendered: `this` is Ruby for the card or permanent the
       # effects belong to (and the actor of any Choice they add); a spell has its
@@ -119,6 +122,9 @@ module Magic
                     else
                       text.split(SENTENCE)
                     end
+        sentences = sentences.map do |sentence|
+          (m = TRAILING_KICKED.match(sentence)) ? "If #{m[:cond]}, #{m[:effect][0].downcase}#{m[:effect][1..]} instead." : sentence
+        end
         clauses = sentences.flat_map do |sentence|
           next [sentence] if KICKED.match?(sentence)
           next [sentence] if parse_sentence(sentence.sub(IF_YOU_DO, "").sub(IF_YOU_DONT, "").sub(MAY, ""))
