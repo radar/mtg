@@ -40,6 +40,9 @@ module Magic
       GREATEST_POWER = /\Athe greatest power among (?<other>other )?creatures you control\z/
       ITS_POWER = /\A(?:its|~'s) power\z/
 
+      # "the greatest mana value among cards in exile" (Ulamog, the Defiler): every card in exile, whoever owns it.
+      GREATEST_MANA_VALUE_IN_EXILE = /\Athe greatest mana value among cards in exile\z/
+
       # "the number of counters on ~" (Warden of the Grove).
       COUNTERS_ON_THIS = /\A(?:the number of )?counters on ~\z/
 
@@ -98,6 +101,7 @@ module Magic
 
         return "(controller.creatures#{".except(#{this})" if $~[:other]}.map(&:power).max || 0)" if GREATEST_POWER.match(text)
         return "#{this}.power" if ITS_POWER.match?(text)
+        return "(game.exile.cards.map(&:mana_value).max || 0)" if GREATEST_MANA_VALUE_IN_EXILE.match?(text)
 
         text = text.delete_prefix("the number of ")
         if (m = COLORLESS.match(text))

@@ -13,7 +13,7 @@ module Magic
       class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand)
         include Rule
 
-        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+))?(?<hand> if you cast it from your hand)?\.?\z}
+        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?<hand> if you cast it from your hand)?\.?\z}
 
         def initialize(amount:, counter_type:, cast_from_hand: false) = super
 
@@ -28,6 +28,11 @@ module Magic
             return new(amount: count, counter_type: type)
           end
           return new(amount: :x, counter_type: type) if m[:amount] == "X"
+          if m[:equal]
+            return unless m[:amount] == "a number of" && (count = Count.parse(m[:equal], this: "self"))
+
+            return new(amount: count, counter_type: type)
+          end
 
           new(amount: Number.parse(m[:amount]), counter_type: type, cast_from_hand: !m[:hand].nil?)
         rescue RuntimeError => e
