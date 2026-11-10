@@ -75,6 +75,12 @@ RSpec.describe Magic::CardParser::Rules::StaticBuff do
     expect(rules.last.class_source("CreaturesYouControlKeywords")).to include("keyword_grants Keywords::TRAMPLE")
   end
 
+  it "reads 'it' as ~ after a leading condition about ~" do
+    rule = described_class.parse("As long as ~ is a creature, it has prowess.")
+
+    expect(rule.class_source("SelfKeywords")).to include("keyword_grants Keywords::PROWESS", "conditions { source.creature? }")
+  end
+
   it "applies attached buffs to the attached creature" do
     rules = described_class.merge([described_class.parse("Equipped creature gets +1/+1 and has first strike.")])
     expect(rules.map(&:class_base_name)).to eq(%w[EquippedCreatureBuff EquippedCreatureKeywords])

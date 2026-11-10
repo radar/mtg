@@ -36,7 +36,10 @@ module Magic
         LEADING_CONDITION = /\AAs long as (?<condition>[^,]+), (?<buff>.+?)\.?\z/i
 
         def self.parse(line)
-          line = "#{$~[:buff]} as long as #{$~[:condition]}" if LEADING_CONDITION.match(line)
+          # "As long as ~ is tapped, it has flying": "it" is ~ when the condition is about ~.
+          if (leading = LEADING_CONDITION.match(line))
+            line = "#{leading[:buff].sub(/\Ait /i, '~ ')} as long as #{leading[:condition]}"
+          end
           return unless (m = LINE.match(line))
           return if m[:all_types] && !%w[equipped enchanted].include?(m[:subject].downcase.split.first)
 
