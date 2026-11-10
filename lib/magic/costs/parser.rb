@@ -82,6 +82,8 @@ module Magic
             Discard.new(source.controller)
           when "Forage"
             Forage.new(source)
+          when /\AExile (?<count>\w+) cards from your graveyard\z/
+            ExileFromGraveyard.new(source, count: %w[zero one two three four five six seven eight nine ten].index($~[:count]))
           else
             raise "Unknown cost: #{cost}"
           end
