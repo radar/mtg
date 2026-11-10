@@ -74,6 +74,9 @@ module Magic
       # A legendary "Name, Title" card calls itself by its first name ("Anafenza endures 2").
       @short_names += [@name.split(",").first] if @name.include?(",") && !@short_names.include?(@name.split(",").first)
       @lines = text.strip.lines.map { |line| line.gsub(/\s*\([^)]*\)/, "").strip }.reject(&:empty?)
+      # A legendary card with a title and no comma ("Imskir Iron-Eater") may still call itself "Imskir".
+      first_word = @name.split.first
+      @short_names += [first_word] if @name.include?(" ") && !@name.include?(",") && @lines[1].to_s.start_with?("Legendary") && !@short_names.include?(first_word)
     end
 
     def parse
