@@ -21,8 +21,11 @@ module Magic
         TYPES = /(?<types>(?:instant|sorcery|creature|artifact|enchantment|land|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|land|planeswalker))*)/
         EXILE = /\AIf an? #{TYPES} card would be put into a graveyard from anywhere, exile it instead\.?\z/
 
+        YOUR_GRAVEYARD = /\AIf a card or token would be put into your graveyard from anywhere, exile it instead\.?\z/
+
         def self.parse(line)
           return new(kind: :shuffle, types: nil) if SELF.match?(line)
+          return new(kind: :exile_yours, types: nil) if YOUR_GRAVEYARD.match?(line)
 
           new(kind: :exile, types: $~[:types].split(" or ").map(&:capitalize)) if EXILE.match(line)
         end
@@ -32,10 +35,36 @@ module Magic
         def kinds = kind == :shuffle ? %i[creature artifact enchantment] : PERMANENT_KINDS
 
         def body_source
-          kind == :shuffle ? shuffle_source : exile_source
+          case kind
+          when :shuffle then shuffle_source
+          when :exile_yours then exile_yours_source
+          else exile_source
+          end
         end
 
         private
+
+        def exile_yours_source
+          <<~RUBY
+            class ExileInsteadOfYourGraveyard < ReplacementEffect
+              def applies?(effect)
+                effect.to.graveyard? && effect.to.owner == receiver.controller
+              end
+
+              def call(effect)
+                if effect.target.is_a?(Permanent)
+                  Effects::ExilePermanent.new(source: receiver, target: effect.target)
+                else
+                  Effects::ExileCard.new(source: receiver, target: effect.target)
+                end
+              end
+            end
+
+            def replacement_effects
+              { Effects::MoveCardZone => ExileInsteadOfYourGraveyard, Effects::MovePermanentZone => ExileInsteadOfYourGraveyard }
+            end
+          RUBY
+        end
 
         def shuffle_source
           <<~RUBY
