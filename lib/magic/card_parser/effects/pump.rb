@@ -11,10 +11,10 @@ module Magic
       class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn)
         include Effect
 
-        WHO = /(?:(?<self>~)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
+        WHO = /(?:(?<self>~)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
         KEYWORDS = /[\w ,]+?/
         PER = /[^.]+?/
-        LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?\.?\z}i
+        LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|(?:also )?gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?\.?\z}i
 
         def initialize(who:, reference:, power:, toughness:, per:, keywords:, until_next_turn: false) = super
 
@@ -38,7 +38,7 @@ module Magic
           if (phrase = m[:per] || m[:per_after])
             return unless m[:power] && (per = Count.parse(phrase, this: THIS))
           end
-          who = m[:self] ? :self : m[:each]&.downcase || (:player_creatures if m[:player_creatures]) || (:opponent_creatures if m[:opponent_creatures]) || :target
+          who = m[:self] ? :self : m[:each]&.downcase || (m[:typed] && "typed:#{m[:typed]}") || (:player_creatures if m[:player_creatures]) || (:opponent_creatures if m[:opponent_creatures]) || :target
           reference = PermanentTarget.reference(m) if who == :target
           new(who:, reference:, power: stat(m[:power]), toughness: stat(m[:toughness]), per:,
               keywords:, until_next_turn:)
@@ -64,6 +64,7 @@ module Magic
           when "modified creatures you control" then each("battlefield.controlled_by(controller).creatures.select(&:modified?)")
           when "other modified creatures you control"
             each("(battlefield.controlled_by(controller).creatures - [#{THIS}]).select(&:modified?)")
+          when /\Atyped:(?<type>.+)\z/ then each("controller.creatures.by_type(#{$~[:type].inspect})")
           else each("(battlefield.controlled_by(controller).creatures - [#{THIS}])")
           end
         end
