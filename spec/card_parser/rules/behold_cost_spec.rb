@@ -6,7 +6,7 @@ RSpec.describe Magic::CardParser::Rules::BeholdCost do
   it "parses a required behold, with an alternative mana payment" do
     rule = described_class.parse("As an additional cost to cast ~, behold a Dragon or pay {1}.")
 
-    expect(rule).to eq(described_class.new(type: "Dragon", mana: { generic: 1 }, optional: false, flash: false))
+    expect(rule).to eq(described_class.new(type: "Dragon", mana: { generic: 1 }, optional: false, flash: false, exile: false))
     expect(rule.body_source).to include("def additional_costs")
     # Hash#inspect changed in Ruby 3.4 ({:generic=>1} became {generic: 1}).
     expect(rule.body_source).to match(/Costs::Behold\.new\(self, type: "Dragon", or_mana: \{(:generic=>|generic: )1\}\)/)
@@ -34,8 +34,15 @@ RSpec.describe Magic::CardParser::Rules::BeholdCost do
     expect(rule.body_source).to include('type: "Dragon", grants_flash: true')
   end
 
+  it "parses 'behold a Goblin and exile it' with the return-on-leaving trigger" do
+    rule = described_class.parse("As an additional cost to cast ~, behold a Goblin and exile it.")
+
+    expect(rule.body_source).to include('Costs::Behold.new(self, type: "Goblin", exile: true)')
+    expect(rule.hook).to eq(:ltb_triggers)
+    expect(rule.class_reference).to eq("Behold::ReturnExiledCardTrigger")
+  end
+
   it "ignores other lines, other costs and unknown types" do
-    expect(described_class.parse("As an additional cost to cast ~, behold a Dragon and exile it.")).to be_nil
     expect(described_class.parse("As an additional cost to cast ~, discard a card.")).to be_nil
     expect(described_class.parse("As an additional cost to cast ~, behold a Wibble.")).to be_nil
   end

@@ -181,6 +181,26 @@ RSpec.describe "CardParser generated behold in play" do
     end
   end
 
+  describe "\"behold a Dragon and exile it\" as an additional cost" do
+    before { load_card("Parsed Champion {3}{R}\nCreature — Dragon\nAs an additional cost to cast ~, behold a Dragon and exile it.\n5/5\n") }
+
+    let(:champion) { Card("Parsed Champion", owner: p1) }
+
+    it "exiles the beheld card and returns it to hand when the champion leaves" do
+      card = hand_wyrm
+      p1.hand.add(champion)
+      p1.add_mana(red: 4)
+      p1.cast(card: champion) { |a| a.pay_mana(generic: { red: 3 }, red: 1).pay_behold(card) }
+      game.stack.resolve!
+      game.settle!
+      expect(game.exile.cards).to include(card)
+
+      p1.permanents.find { _1.name == "Parsed Champion" }.destroy!
+      game.settle!
+      expect(p1.hand.cards).to include(card)
+    end
+  end
+
   describe "\"Target creature you control deals damage equal to its power to target creature or planeswalker\"" do
     before { load_card("Parsed Bite {1}{G}\nInstant\nTarget creature you control deals damage equal to its power to target creature or planeswalker.\n") }
 

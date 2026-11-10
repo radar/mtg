@@ -14,26 +14,30 @@ module Magic
       #
       # The optional forms use the kicker plumbing (`Cast#pay_kicker(permanent_or_card)`), so "If a Dragon was
       # beheld, <effects>" is an ordinary "if this spell was kicked" effect (see EffectList). The "and exile it"
-      # form (Champion of the Weird) isn't parsed.
-      class BeholdCost < Data.define(:type, :mana, :optional, :flash)
+      # form (Champion of the Weird: "behold a Goblin and exile it") sets `exile:` on the cost and lists
+      # `Behold::ReturnExiledCardTrigger` as the card's leaves-the-battlefield trigger.
+      class BeholdCost < Data.define(:type, :mana, :optional, :flash, :exile)
         include Rule
 
         COST = "As an additional cost to cast ~, "
         TYPE = /(?<type>[A-Z][\w-]*)/
-        REQUIRED = /\A#{COST}behold an? #{TYPE}(?: or pay (?<mana>(?:\{[^}]+\})+))?\.?\z/
+        REQUIRED = /\A#{COST}behold an? #{TYPE}(?: or pay (?<mana>(?:\{[^}]+\})+)| (?<exile>and exile it))?\.?\z/
         OPTIONAL = /\A#{COST}you may behold an? #{TYPE}\.?\z/
         FLASH = /\AYou may cast ~ as though it had flash if you behold an? #{TYPE} as an additional cost to cast it\.?\z/
 
         def self.parse(line)
-          if (m = REQUIRED.match(line)) then build(m, mana: m[:mana] && ManaCost.parse(m[:mana]), optional: false, flash: false)
-          elsif (m = OPTIONAL.match(line)) then build(m, mana: nil, optional: true, flash: false)
-          elsif (m = FLASH.match(line)) then build(m, mana: nil, optional: true, flash: true)
+          if (m = REQUIRED.match(line)) then build(m, mana: m[:mana] && ManaCost.parse(m[:mana]), optional: false, flash: false, exile: !!m[:exile])
+          elsif (m = OPTIONAL.match(line)) then build(m, mana: nil, optional: true, flash: false, exile: false)
+          elsif (m = FLASH.match(line)) then build(m, mana: nil, optional: true, flash: true, exile: false)
           end
         end
 
         def self.build(match, **fields)
           new(type: match[:type], **fields) if Types::Creatures.values.include?(match[:type])
         end
+
+        def hook = (:ltb_triggers if exile)
+        def class_reference = ("Behold::ReturnExiledCardTrigger" if exile)
 
         def body_source
           if optional
@@ -45,10 +49,11 @@ module Magic
             RUBY
           else
             or_mana = ", or_mana: #{mana.inspect}" if mana
+            exiling = ", exile: true" if exile
             <<~RUBY
-              # As an additional cost to cast this spell, behold a #{type}#{' or pay mana' if mana}.
+              # As an additional cost to cast this spell, behold a #{type}#{' or pay mana' if mana}#{' and exile it' if exile}.
               def additional_costs
-                [Costs::Behold.new(self, type: #{type.inspect}#{or_mana})]
+                [Costs::Behold.new(self, type: #{type.inspect}#{or_mana}#{exiling})]
               end
             RUBY
           end
