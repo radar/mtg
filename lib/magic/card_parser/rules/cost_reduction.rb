@@ -10,12 +10,15 @@ module Magic
       # "Noncreature spells cost {1} more to cast." (no "you cast") taxes every player's spells.
       #
       # "Colorless spells you cast with mana value 7 or greater cost {1} less to cast."
-      class CostReduction < Data.define(:types, :amount, :tax, :min_mana_value)
+      #
+      # "Creature spells of the chosen type cost {2} less to cast." (Urza's Incubator): every player's
+      # spells of the creature type chosen as the permanent entered (`ChooseCreatureType`).
+      class CostReduction < Data.define(:types, :amount, :tax, :min_mana_value, :chosen_type)
         include Rule
 
-        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?:you cast )?(?:with mana value (?<min>\d+) or greater )?cost \{(?<amount>\d+|X)\} (?<direction>less|more) to cast(?:, where X is ~'s power)?\.?\z/i
+        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?<chosen>of the chosen type )?(?:you cast )?(?:with mana value (?<min>\d+) or greater )?cost \{(?<amount>\d+|X)\} (?<direction>less|more) to cast(?:, where X is ~'s power)?\.?\z/i
 
-        def initialize(types:, amount:, tax: false, min_mana_value: nil) = super
+        def initialize(types:, amount:, tax: false, min_mana_value: nil, chosen_type: false) = super
 
         # "...cost {X} less to cast, where X is ~'s power" has `amount: :power`.
         def self.parse(line)
@@ -26,7 +29,7 @@ module Magic
           return if m[:amount].upcase == "X" && !line.end_with?("where X is ~'s power.", "where X is ~'s power")
 
           new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].upcase == "X" ? :power : m[:amount].to_i, tax:,
-                  min_mana_value: m[:min]&.to_i)
+                  min_mana_value: m[:min]&.to_i, chosen_type: !m[:chosen].nil?)
         end
 
         def kinds = PERMANENT_KINDS
@@ -43,13 +46,16 @@ module Magic
               end
 
               def applies_to?(card)
-                #{'(card.controller || card.owner) == source.controller && ' unless tax}(#{condition})
+                #{controller_check}(#{condition})
               end
             end
           RUBY
         end
 
         private
+
+        # "spells you cast" only counts the source's controller; taxes and "of the chosen type" count everyone's.
+        def controller_check = tax || chosen_type ? "" : "(card.controller || card.owner) == source.controller && "
 
         # The reduction is the source's current power, so `adjustment` is computed when asked.
         def power_class_source(name)
@@ -62,7 +68,7 @@ module Magic
               def adjustment = { generic: #{tax ? '' : '-'}source.power }
 
               def applies_to?(card)
-                #{'(card.controller || card.owner) == source.controller && ' unless tax}(#{condition})
+                #{controller_check}(#{condition})
               end
             end
           RUBY
@@ -70,6 +76,7 @@ module Magic
 
         def condition
           base = types.empty? ? "true" : types.map { type_condition(_1) }.join(" || ")
+          base = "(#{base}) && source.chosen_creature_type && card.type?(source.chosen_creature_type)" if chosen_type
           min_mana_value ? "(#{base}) && card.mana_value >= #{min_mana_value}" : base
         end
 
