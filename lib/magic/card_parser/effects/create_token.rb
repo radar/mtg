@@ -18,7 +18,7 @@ module Magic
         def initialize(changeling: false, who: nil, tapped: false, legendary: false, token_name: nil, haste_until_eot: false, cant_block: false, **fields) = super
 
         COLORS = %w[white blue black red green].freeze
-        LINE = %r{\A(?:(?<who>Target player|Target opponent) creates|[Cc]reate) (?:(?<given_name>[A-Z][\w' ]*?), an?|(?<amount>a number of|\w+)) (?<tapped>tapped )?(?<legendary>legendary )?(?<power>\d+)/(?<toughness>\d+) (?<colors>colorless|[a-z]+(?: and [a-z]+)?) (?<subtypes>(?:[A-Z][\w-]* )+)(?<artifact>artifact )?creature tokens?(?: named (?<name>[^.]+?))?(?: with (?<keywords>[\w ,]+?))?(?: with "(?<ability>This token can't block\.)")?(?<tail> for each [^.]+| equal to [^.]+)?(?<haste>\. They gain haste until end of turn)?\.?\z}
+        LINE = %r{\A(?:(?<who>Target player|Target opponent|Its controller) creates|[Cc]reate) (?:(?<given_name>[A-Z][\w' ]*?), an?|(?<amount>a number of|\w+)) (?<tapped>tapped )?(?<legendary>legendary )?(?<power>\d+)/(?<toughness>\d+) (?<colors>colorless|[a-z]+(?: and [a-z]+)?) (?<subtypes>(?:[A-Z][\w-]* )+)(?<artifact>artifact )?creature tokens?(?: named (?<name>[^.]+?))?(?: with (?<keywords>[\w ,]+?))?(?: with "(?<ability>This token can't block\.)")?(?<tail> for each [^.]+| equal to [^.]+)?(?<haste>\. They gain haste until end of turn)?\.?\z}
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -55,12 +55,15 @@ module Magic
 
         def target_choices = { "target player" => "game.players", "target opponent" => "game.opponents(controller)" }[who]
 
+        # "Its controller creates ..." after "Counter target spell.": the spell's controller, from the earlier target.
+        def earlier_target? = who == "its controller"
+
         def token_const = "#{CardGenerator.const_name(token_name || subtypes)}Token"
 
         def resolve_call
           args = ["token: #{token_const}"]
           args << "amount: #{amount}" unless amount == 1
-          args << "controller: target" if who
+          args << (who == "its controller" ? "controller: target.player" : "controller: target") if who
           args << "enters_tapped: true" if tapped
           call = "create_token(#{args.join(', ')})"
           return call unless haste_until_eot

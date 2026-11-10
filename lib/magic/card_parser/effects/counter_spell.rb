@@ -11,12 +11,12 @@ module Magic
 
         # "red spell" is a colour check, not a card type.
         COLORS = %w[white blue black red green].freeze
-        LINE = /\ACounter target (?:(?<types>[\w-]+(?: or [\w-]+)?) )?spell(?: with mana value (?<mana_value>\d+))?\.?\z/i
+        LINE = /\ACounter target (?:(?<types>[\w-]+(?:, [\w-]+)*,? or [\w-]+|[\w-]+) )?spell(?: with mana value (?<mana_value>\d+))?\.?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
 
-          new(types: m[:types]&.downcase&.split(" or ") || [], mana_value: m[:mana_value]&.to_i)
+          new(types: m[:types]&.downcase&.split(/,? or |, /) || [], mana_value: m[:mana_value]&.to_i)
         end
 
         def target_choices
