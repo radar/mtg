@@ -359,7 +359,7 @@ module Magic
         body = [method("choices", [expand(point.target_choices, "actor")]), "def choice_amount = 1\n", *classes,
                 method("resolve!(target:)", [expand(point.resolve_call, "actor"), *after])]
         [class_source(name, "Magic::Choice::Targeted", body),
-         ["choice = #{name}.new(actor: #{context.this})", "game.add_choice(choice) if choice.choices.any?"]]
+         ["choice = #{name}.new(actor: #{context.this}#{', event:' if body.join.include?('event.')})", "game.add_choice(choice) if choice.choices.any?"]]
       end
 
       # "up to one target": choosing none (skip_choice! -> decline!), or having

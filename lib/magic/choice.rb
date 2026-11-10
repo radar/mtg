@@ -4,8 +4,13 @@ module Magic
     include EffectShortcuts
 
     attr_reader :actor
-    def initialize(actor:)
+
+    # The event that triggered the ability asking this choice, for effects that read it ("that much damage").
+    attr_reader :event
+
+    def initialize(actor:, event: nil)
       @actor = actor
+      @event = event
     end
 
     def trigger_effect(effect, **args)

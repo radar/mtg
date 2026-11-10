@@ -14,8 +14,7 @@ module Magic
       class CastTrigger < TriggeredAbility::SpellCast
         class MayCopy < Magic::Choice::May
           def initialize(actor:, event:)
-            @event = event
-            super(actor: actor)
+            super(actor: actor, event: event)
           end
 
           def resolve!

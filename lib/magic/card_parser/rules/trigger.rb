@@ -290,6 +290,9 @@ module Magic
           Kind.new(/#{WHEN} a player casts a spell, if no mana was spent to cast it/, "FreeSpellTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "!mana_cost.respond_to?(:mana_spent) || mana_cost.mana_spent.values.sum.zero?",
                    PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you get one or more \{E\}/, "EnergyGainedTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::CounterAddedToPlayer", "event.player == controller && Counters[event.counter_type] == Counters::Energy",
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast a spell during an opponent's turn/, "OpponentsTurnSpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "you? && !controllers_turn?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast a spell from anywhere other than your hand/, "NonHandSpellCastTrigger", "TriggeredAbility::SpellCast",
@@ -363,6 +366,12 @@ module Magic
             # "put that many incubation counters on it" / "you draw that many cards": the damage dealt.
             if DAMAGE_KINDS.include?(kind.name) && effects.match?(/\bthat many\b/)
               effect_list = Number.with_x("event.damage") { EffectList.parse(effects.gsub(/\bthat many\b/, "X")) } or return
+              return new(kind:, condition:, effect_list:)
+            end
+
+            # "~ deals that much damage to any target": the energy gained.
+            if kind.name == "EnergyGainedTrigger" && effects.match?(/\bthat much\b/)
+              effect_list = Number.with_x("event.amount") { EffectList.parse(effects.gsub(/\bthat much\b/, "X")) } or return
               return new(kind:, condition:, effect_list:)
             end
 
