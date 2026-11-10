@@ -42,6 +42,8 @@ module Magic
         # "two" / "X" / "a number of ... equal to <count>" / "a ... for each <count>" -> an Integer or Ruby.
         def self.amount_of(m)
           tail = m[:tail].to_s.strip
+          # A spell's own X (Decree of Justice): see EffectList#spell_source.
+          return "value_for_x" if tail.empty? && m[:amount] == "X" && !Number.x_bound?
           return Number.parse(m[:amount] || "a") if tail.empty?
 
           count = Count.parse(tail.sub(/\A(?:for each|equal to) /, ""), this: Effect::THIS) or return
@@ -52,6 +54,8 @@ module Magic
             count
           end
         end
+
+        def uses_x? = amount == "value_for_x"
 
         def target_choices = { "target player" => "game.players", "target opponent" => "game.opponents(controller)" }[who]
 
