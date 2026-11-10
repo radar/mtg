@@ -17,6 +17,9 @@ module Magic
       # "If you control an Eldrazi, you gain 3 life." (any condition `Condition` knows; the "you control" ones).
       CONTROL = /\A(?:Then )?[Ii]f (?<condition>you control [^,]+), (?<rest>.+)\z/
 
+      # "If a creature entered the battlefield under your control this turn, draw a card." (Thoughtweft Charge).
+      THIS_TURN = /\A(?:Then )?[Ii]f (?<condition>a creature (?:died|entered the battlefield under your control) this turn|an opponent lost life this turn), (?<rest>.+)\z/
+
       # "Draw a card if you control a blue permanent other than ~." (Ral, Monsoon Mage's -2): the condition trails the
       # effect. It names the source, so it is not a `Condition` (those also run in static abilities, where THIS is unset).
       OTHER_COLORED = /\A(?<rest>[^,]+?),? if you control an? (?<color>white|blue|black|red|green) permanent other than ~\.?\z/
@@ -27,6 +30,8 @@ module Magic
         if (m = LINE.match(sentence))
           condition = "controller.graveyard.cards.any? { |card| card.type?(#{m[:type].inspect}) }"
         elsif (m = CONTROL.match(sentence))
+          condition = Condition.parse(m[:condition]) or return
+        elsif (m = THIS_TURN.match(sentence))
           condition = Condition.parse(m[:condition]) or return
         elsif (m = OTHER_COLORED.match(sentence))
           condition = "battlefield.controlled_by(controller).any? { _1 != #{THIS} && _1.colors.include?(:#{m[:color]}) }"
