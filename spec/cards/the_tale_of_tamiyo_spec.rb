@@ -84,6 +84,10 @@ RSpec.describe Magic::Cards::TheTaleOfTamiyo do
       game.resolve_choice!
       game.resolve_choice!(target: p2)
 
+      expect(game.stack.first).to be_a(Magic::Stack::SpellCopy)
+      expect(p2.life).to eq(20)
+
+      game.stack.resolve!
       expect(p2.life).to eq(17)
     end
 

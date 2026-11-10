@@ -2,7 +2,7 @@ module Magic
   class Choice
     # "Copy it. You may cast the copy" for a card that isn't on the stack (exiled with Arcane Bombardment, The Tale of
     # Tamiyo's chapter IV): declining does nothing; accepting asks for the copy's target if it needs one, then resolves the
-    # copy directly (`CopyEffect.resolve!`), without paying its cost. `game.resolve_choice!` accepts, `game.skip_choice!`
+    # copy on the stack (`CopyEffect.put_copies_on_stack!`), without paying its cost. `game.resolve_choice!` accepts, `game.skip_choice!`
     # declines.
     class MayCastCopy < May
       # The target of the copy, for a card that has one.
@@ -20,7 +20,7 @@ module Magic
         end
 
         def resolve!(target:)
-          CopyEffect.resolve!(@card, targets: [target])
+          CopyEffect.put_copies_on_stack!(game, receiver: @card, targets: [target], controller: controller)
         end
       end
 
@@ -35,13 +35,11 @@ module Magic
 
       def resolve!
         CopyEffect.notify_copied!(game, spell: card, player: controller)
-        return CopyEffect.resolve!(card, targets: []) unless card.respond_to?(:target_choices)
-
-        choice = TargetChoice.new(actor: actor, card: card)
-        if choice.choices.any?
+        choice = TargetChoice.new(actor: actor, card: card) if card.respond_to?(:target_choices)
+        if choice&.choices&.any?
           game.add_choice(choice)
         else
-          CopyEffect.resolve!(card, targets: [])
+          CopyEffect.put_copies_on_stack!(game, receiver: card, targets: [], controller: controller)
         end
       end
     end
