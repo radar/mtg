@@ -240,6 +240,8 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ becomes tapped/, "BecomesTappedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTapped", "event.permanent == actor", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} ~ attacks an opponent/, "AttacksOpponentTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::AttackDeclared", "event.attack.attacker == actor && event.attack.target.is_a?(Magic::Player)", %i[creature]),
           Kind.new(/#{WHEN} ~ attacks/, "AttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.attacks.any? { _1.attacker == actor }", %i[creature]),
           # "Mobilize N" is rewritten to this by `parse`; it fires like an attack trigger.
