@@ -698,9 +698,14 @@ module Magic
 
       return if attachments.any?(&:does_not_untap_during_untap_step?)
       return if card.respond_to?(:skips_untap_step?) && card.skips_untap_step?(self)
+      return if choose_not_to_untap && card.respond_to?(:may_choose_not_to_untap?) && card.may_choose_not_to_untap?
 
       untap!
     end
+
+    # "You may choose not to untap ~ during your untap step": the controller sets this before the untap step; it
+    # applies only to a card that defines `may_choose_not_to_untap?`.
+    attr_accessor :choose_not_to_untap
 
     # An untap that happens in another player's untap step (Prop Room). A stun counter is removed instead.
     def untap_during_other_players_untap_step
