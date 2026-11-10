@@ -29,6 +29,9 @@ module Magic
           @color = color
         end
       end
+
+      # "Hexproof from activated and triggered abilities": opponents' abilities can't target it (spells still can).
+      class HexproofFromAbilities < Keyword; end
       INDESTRUCTIBLE = Class.new(Keyword)
       INFECT = Class.new(Keyword)
       INTIMIDATE = Class.new(Keyword)

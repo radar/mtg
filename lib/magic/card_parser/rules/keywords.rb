@@ -69,6 +69,8 @@ module Magic
             "Keywords::PartnerWith.new(#{$~[:name].inspect})"
           when /\AToxic (?<amount>\d+)\z/i
             "Keywords::Toxic.new(#{$~[:amount]})"
+          when /\AHexproof from activated and triggered abilities\z/i
+            "Keywords::HexproofFromAbilities.new"
           when /\AHexproof from each color\z/i
             COLORS.map { "Keywords::HexproofFrom.new(:#{_1})" }.join(", ")
           when /\AHexproof from (?<color>#{COLORS.join('|')})\z/i

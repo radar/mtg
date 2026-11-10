@@ -853,7 +853,7 @@ module Magic
 
     # "Hexproof from activated and triggered abilities" (Volatile Stormdrake): opponents' abilities can't target it.
     def hexproof_from_abilities?
-      false
+      keywords.any? { _1.is_a?(Keywords::HexproofFromAbilities) }
     end
 
     def prowess_trigger
