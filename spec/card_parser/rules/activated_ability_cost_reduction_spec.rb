@@ -83,3 +83,35 @@ RSpec.describe "This ability costs {1} less to activate for each other artifact 
     expect(cost).to include(generic: 6, black: 1)
   end
 end
+
+RSpec.describe "This ability costs {1} less to activate for each quest counter on ~." do
+  include_context "two player game"
+
+  let(:text) do
+    "Parsed Quest Reviver {B}\nEnchantment\n{5}{B}, Sacrifice ~: Put target creature card from a graveyard onto the battlefield under your control. This ability costs {1} less to activate for each quest counter on ~. Activate only as a sorcery.\n"
+  end
+
+  before do
+    unless Magic::Cards.const_defined?(:ParsedQuestReviver)
+      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(text)))
+    end
+    go_to_main_phase!
+  end
+
+  let!(:quest) { ResolvePermanent("Parsed Quest Reviver", owner: p1) }
+
+  def mana_cost = quest.activated_abilities.first.costs.find { _1.is_a?(Magic::Costs::Mana) }.cost
+
+  it "is supported" do
+    expect(Magic::CardParser::Coverage.check(text)).to be_supported
+  end
+
+  it "costs {5}{B} with no quest counters" do
+    expect(mana_cost).to include(generic: 5, black: 1)
+  end
+
+  it "costs {1} less for each quest counter" do
+    quest.add_counter(Magic::Counters::Quest, amount: 3)
+    expect(mana_cost).to include(generic: 2, black: 1)
+  end
+end
