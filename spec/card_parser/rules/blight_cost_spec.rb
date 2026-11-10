@@ -10,13 +10,58 @@ RSpec.describe Magic::CardParser::Rules::BlightCost do
   it "parses an optional blight into the kicker plumbing" do
     rule = described_class.parse("As an additional cost to cast ~, you may blight 2.")
 
-    expect(rule).to eq(described_class.new(amount: 2))
+    expect(rule).to eq(described_class.new(amount: 2, mana: nil))
     expect(rule.body_source).to include("def kicker_cost")
     expect(rule.body_source).to include("Costs::BlightKicker.new(amount: 2)")
   end
 
-  it "ignores required blights and other costs" do
-    expect(described_class.parse("As an additional cost to cast ~, blight 1 or pay {3}.")).to be_nil
+  it "parses a required blight with a mana alternative" do
+    rule = described_class.parse("As an additional cost to cast ~, blight 1 or pay {3}.")
+
+    expect(rule).to eq(described_class.new(amount: 1, mana: { generic: 3 }))
+    expect(rule.body_source).to include("def additional_costs")
+    expect(rule.body_source).to match(/Costs::BlightOrMana\.new\(self, blight_amount: 1, mana_cost: \{(:generic=>|generic: )3\}\)/)
+  end
+
+  describe "\"blight 1 or pay {3}\" as an additional cost" do
+    let(:text) do
+      "Parsed Blight Pay {1}{B}\nInstant\nAs an additional cost to cast this spell, blight 1 or pay {3}.\nTarget creature gets -2/-2 until end of turn.\n"
+    end
+
+    before do
+      expect(Magic::CardParser::Coverage.check(text)).to be_supported
+      load_card(text)
+      go_to_main_phase!
+    end
+
+    let(:spell) { Card("Parsed Blight Pay", owner: p1) }
+    let!(:victim) { ResolvePermanent("Grizzly Bears", owner: p2) }
+
+    it "is paid by blighting a creature" do
+      own = ResolvePermanent("Serra Angel", owner: p1)
+      p1.add_mana(black: 2)
+      p1.cast(card: spell) { |a| a.pay_mana(generic: { black: 1 }, black: 1).pay_blight_or_mana(own).targeting(victim) }
+      game.stack.resolve!
+      game.tick!
+
+      expect(own.counters.of_type(Magic::Counters::Minus1Minus1).count).to eq(1)
+      expect(victim.toughness).to eq(0)
+    end
+
+    it "is paid with {3} instead" do
+      p1.add_mana(black: 5)
+      p1.cast(card: spell) { |a| a.pay_mana(generic: { black: 1 }, black: 1).pay_blight_or_mana(generic: { black: 3 }).targeting(victim) }
+
+      expect(p1.mana_pool.values.sum).to eq(0)
+    end
+
+    it "can't be cast without paying it" do
+      p1.add_mana(black: 2)
+      expect { p1.cast(card: spell) { |a| a.pay_mana(generic: { black: 1 }, black: 1).targeting(victim) } }.to raise_error(/Additional costs have not been paid/)
+    end
+  end
+
+  it "ignores other forms and other costs" do
     expect(described_class.parse("As an additional cost to cast ~, blight X.")).to be_nil
     expect(described_class.parse("As an additional cost to cast ~, you may behold a Dragon.")).to be_nil
   end
