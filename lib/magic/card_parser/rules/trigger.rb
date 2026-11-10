@@ -94,6 +94,10 @@ module Magic
           Kind.new(/#{WHEN} a nontoken, non-(?<type>#{PermanentTarget::CREATURE_TYPES}) creature you control dies/, "NontokenNonTribalDiesTrigger",
                    "TriggeredAbility", :event_handlers, "Events::CreatureDied",
                    ->(m) { "you? && !event.permanent.token? && !event.permanent.type?(#{m[:type].inspect})" }, PERMANENT_KINDS),
+          Kind.new(/#{WHEN} another creature or artifact you control is put into a graveyard from the battlefield/,
+                   "CreatureOrArtifactToGraveyardTrigger", "TriggeredAbility", :event_handlers, "Events::LeftTheBattlefield",
+                   "event.to.graveyard? && event.permanent != actor && event.permanent.controller == controller && " \
+                   "(event.permanent.creature? || event.permanent.artifact?)", PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>a|another) creature is exiled from the battlefield/, "CreatureExiledTrigger", "TriggeredAbility",
                    :event_handlers, "Events::LeftTheBattlefield",
                    ->(m) { "event.permanent.creature? && event.to.exile?#{' && event.permanent != actor' if m[:who] == 'another'}" },
