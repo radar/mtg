@@ -50,6 +50,9 @@ module Magic
             Sacrifice.new(source, source.controller.permanents.select { _1.type?("Treasure") })
           when /\ASacrifice a Food\z/
             Sacrifice.new(source, source.controller.permanents.select { _1.type?("Food") })
+          when /\ASacrifice an? (?<type>Plains|Island|Swamp|Mountain|Forest)\z/
+            land_type = $~[:type]
+            Sacrifice.new(source, source.controller.lands.select { _1.type?(land_type) })
           when /\ASacrifice a Room\z/
             Sacrifice.new(source, source.controller.rooms)
           when /\ASacrifice another (?<type>[A-Z][\w-]*)\z/
@@ -76,6 +79,8 @@ module Magic
             SelfExile.new(source)
           when /\ADiscard {this}\z/
             SelfDiscard.new(source)
+          when /\ADiscard another card named {this}\z/
+            Discard.new(source.controller, ->(card) { card.name == source.name })
           when /\ADiscard your hand\z/
             DiscardHand.new(source)
           when /Discard a card/
