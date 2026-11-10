@@ -366,7 +366,10 @@ module Magic
           body << method(resolve, [expand(point.resolve_call, "actor")])
           adds = ["choice = #{name}.new(actor: #{context.this})", "game.add_choice(choice) if choice.choices.any?"]
         else
-          body << method(resolve, [expand(point.resolve_call, "actor"), "finish"])
+          # Later effects ("... on each of them") read `targets`, so keep what was chosen for `finish`.
+          resolved = maximum > 1 ? ["@targets = targets", expand(point.resolve_call, "actor"), "finish"] : [expand(point.resolve_call, "actor"), "finish"]
+          body << "def targets = @targets || []\n" if maximum > 1
+          body << method(resolve, resolved)
           body << "def decline! = finish\n"
           body << method("finish", after)
           adds = ["choice = #{name}.new(actor: #{context.this})", "choice.choices.any? ? game.add_choice(choice) : choice.finish"]

@@ -35,7 +35,7 @@ module Magic
         LIST = /#{ITEM}(?:, #{ITEM})*(?:,? and #{ITEM})?/
         # "the entering creature" is what Rules::Trigger rewrites "that creature" to for "Whenever
         # another creature you control enters": `event.permanent`.
-        LINE = %r{\APut (?<list>#{LIST}) on (?:(?<self>~)|(?<entering>the entering creature)|(?<each>#{EACH})|#{PermanentTarget::REFERENCE})(?: for each (?<per>[^.]+?))?\.?\z}i
+        LINE = %r{\APut (?<list>#{LIST}) on (?:(?<self>~)|(?<entering>the entering creature)|(?<each>#{EACH})|(?<them>each of them)|#{PermanentTarget::REFERENCE})(?: for each (?<per>[^.]+?))?\.?\z}i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -56,6 +56,7 @@ module Magic
 
           who, targets, optional, earlier = if m[:self] then [:self, nil, false, false]
                                              elsif m[:entering] then [:entering, nil, false, false]
+                                             elsif m[:them] then [:them, nil, false, true]
                                              elsif m[:each] then [:each, each_targets(m), false, false]
                                              else
                                                reference = PermanentTarget.reference(m)
@@ -82,6 +83,7 @@ module Magic
           when :self then add(THIS)
           when :entering then add("event.permanent")
           when :each then "#{targets}.each { #{add('_1')} }"
+          when :them then "targets.each { #{add('_1')} }" # every target of an earlier "up to N target" effect
           else add("target")
           end
         end
