@@ -35,6 +35,17 @@ module Magic
       # Mentor has no handler of its own: a card that has or grants it supplies the attack trigger (see NyxbornUnicorn).
       MENTOR = Class.new(Keyword)
       AFTERLIFE = Class.new(Keyword)
+      # Partner is a deck-building keyword (Commander): it has no effect in a game, so it is a marker only.
+      PARTNER = Class.new(Keyword)
+
+      # "Partner with <name>": also a marker only (the tutor trigger is not modelled).
+      class PartnerWith < Keyword
+        attr_reader :partner_name
+
+        def initialize(partner_name)
+          @partner_name = partner_name
+        end
+      end
       PERSIST = Class.new(Keyword)
       PROWESS = Class.new(Keyword)
       REACH = Class.new(Keyword)
