@@ -18,8 +18,10 @@ module Magic
       class Keywords < Data.define(:keywords, :extras)
         include Rule
 
-        KNOWN = %w[changeling deathtouch defender devoid double_strike first_strike flash flying haste hexproof indestructible
-                   infect lifelink menace persist prowess reach shroud skulk split_second trample vigilance wither].freeze
+        KNOWN = %w[changeling deathtouch defender devoid double_strike fear first_strike flash flying haste hexproof horsemanship
+                   indestructible infect intimidate lifelink menace persist prowess reach shadow shroud skulk split_second trample
+                   vigilance wither].freeze
+        LAND_TYPES = %w[Plains Island Swamp Mountain Forest].freeze
         # Keywords that can be granted ("has mentor") but whose printed form is its own rule or `keyword` case.
         GRANTABLE = %w[mentor afterlife].freeze
         COLORS = %w[white blue black red green].freeze
@@ -53,6 +55,8 @@ module Magic
           return simple.to_sym if KNOWN.include?(simple)
 
           case text
+          when /\A(?<land>#{LAND_TYPES.join('|')})walk\z/i
+            "Keywords::Landwalk.new(#{LAND_TYPES.find { _1.casecmp?($~[:land]) }.inspect})"
           when /\AToxic (?<amount>\d+)\z/i
             "Keywords::Toxic.new(#{$~[:amount]})"
           when /\AHexproof from each color\z/i
