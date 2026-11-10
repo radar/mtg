@@ -46,6 +46,8 @@ module Magic
       def body_source = nil
       def class_base_name = nil
       def handled_event = nil
+      # Events the one trigger class is listed under; a rule that answers several (cast or copy) overrides this.
+      def handled_events = [handled_event]
       def class_source(_name) = nil
       # Names listed in the hook's `def`; a rule that generates several classes lists them all.
       def hook_names(name) = [name]

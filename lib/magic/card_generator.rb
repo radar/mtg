@@ -284,7 +284,7 @@ module Magic
       return "def #{hook} = super + [#{named.map(&:last).join(', ')}]\n" if hook == :activated_abilities && kind == :vehicle
       return "def #{hook} = [#{named.flat_map { |rule, name| rule.hook_names(name) }.join(', ')}]\n" unless hook == :event_handlers
 
-      pairs = named.group_by { |rule, _| rule.handled_event }.map do |event, handlers|
+      pairs = named.flat_map { |rule, name| rule.handled_events.map { [_1, name] } }.group_by(&:first).map do |event, handlers|
         names = handlers.map(&:last)
         "#{event} => #{names.size == 1 ? names.first : "[#{names.join(', ')}]"}"
       end
