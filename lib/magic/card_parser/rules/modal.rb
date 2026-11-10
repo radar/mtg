@@ -35,7 +35,8 @@ module Magic
           elsif (m = COMBAT_HEADER.match(line))
             new(choose: "one", modes: [], trigger: true, cast: false, kind: Trigger.kind_named("BeginningOfCombatTrigger"),
                 energy: m[:energy]&.scan("{E}")&.size)
-          elsif (m = BULLET.match(line)) && (effect_list = EffectList.parse(m[:text]))
+          # A spell's {X} is the mode's `x_value` (Kozilek's Command).
+          elsif (m = BULLET.match(line)) && (effect_list = Number.with_x("x_value.to_i") { EffectList.parse(m[:text]) })
             new(choose: nil, modes: [effect_list], trigger: false, cast: false, kind: nil, energy: nil)
           end
         end
