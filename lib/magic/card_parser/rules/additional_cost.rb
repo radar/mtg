@@ -10,7 +10,7 @@ module Magic
         include Rule
 
         TYPES = %w[creature artifact land enchantment].freeze
-        LINE = /\AAs an additional cost to cast ~, (?:(?<discard>discard a card)|sacrifice an? (?<type>#{TYPES.join('|')}))\.?\z/
+        LINE = /\AAs an additional cost to cast ~, (?:(?<discard>discard a card)|sacrifice an? (?<type>(?:#{TYPES.join('|')})(?: or (?:#{TYPES.join('|')}))?))\.?\z/
 
         def self.parse(line)
           return unless (m = LINE.match(line))
@@ -22,10 +22,14 @@ module Magic
           # A card in hand has no controller yet; whoever casts it is its owner.
           cost = if verb == :discard
                    "Costs::Discard.new(controller || owner)"
+                 elsif type.include?(" or ")
+                   # "an artifact or creature": any permanent of either type.
+                   tests = type.split(" or ").map { "_1.type?(#{_1.capitalize.inspect})" }.join(" || ")
+                   "Costs::Sacrifice.new(self, (controller || owner).permanents.select { #{tests} })"
                  else
                    "Costs::Sacrifice.new(self, (controller || owner).#{Count::YOUR_PERMANENTS.fetch(type)})"
                  end
-          "# #{verb == :discard ? 'Discard a card' : "Sacrifice a #{type}"} as an additional cost to cast this card.\ndef additional_costs\n  [#{cost}]\nend\n"
+          "# #{verb == :discard ? 'Discard a card' : "Sacrifice #{type.match?(/\A[aeiou]/) ? 'an' : 'a'} #{type}"} as an additional cost to cast this card.\ndef additional_costs\n  [#{cost}]\nend\n"
         end
       end
     end

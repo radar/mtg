@@ -11,6 +11,12 @@ RSpec.describe Magic::CardParser::Rules::AdditionalCost do
     expect(described_class.parse("As an additional cost to cast ~, sacrifice an artifact.").body_source).to include("artifacts")
   end
 
+  it "parses sacrificing an artifact or creature" do
+    rule = described_class.parse("As an additional cost to cast ~, sacrifice an artifact or creature.")
+
+    expect(rule.body_source).to include('_1.type?("Artifact") || _1.type?("Creature")', "# Sacrifice an artifact or creature")
+  end
+
   it "parses discarding a card" do
     rule = described_class.parse("As an additional cost to cast ~, discard a card.")
 
