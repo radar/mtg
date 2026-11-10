@@ -199,6 +199,7 @@ isn't supported.
 - `AddCounters` "each" form accepts a bare creature type without the word "creature" ("Put a +1/+1 counter on each Cat you control.", Ajani, Nacatl Pariah).
 - `Rules::NonbasicLandsAre` ("Nonbasic lands are Islands.", Harbinger of the Seas): a `LandTypeSetting` static over `battlefield.lands.reject(&:basic_land?)`.
 - `Rules::LimitUntapping` ("Players can't untap more than one nonbasic land during their untap steps.", Winter Moon): static `cannot_untap_during_untap_step` returning all tapped nonbasic lands but the first.
+- `Rules::CastFromTop` ("You may cast [creature] spells from the top of your library.", Eladamri, Korvecdal): static `permits_casting_from_top?` for the controller's top card, with an optional card-type filter.
 - `DealDamage` also has untargeted recipients (`UNTARGETED`): each opponent, you, each player, each creature, each creature and each player, each creature and planeswalker your opponents control (Ral and the Implicit Maze I).
 - "It" / "that creature" ("Untap it.", "It gains haste until end of turn.") is
   `PermanentTarget::PRONOUN`: the effect's `earlier_target?` is true and it acts on
