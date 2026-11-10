@@ -91,6 +91,8 @@ module Magic
         plural = word.downcase.delete_suffix("s")
         return plural if Count::YOUR_PERMANENTS.key?(plural)
         return Magic::Types::Lands::Gate if plural.capitalize == Magic::Types::Lands::Gate
+        return plural.capitalize if %w[plains island swamp mountain forest].include?(plural)
+        return word.capitalize if word.downcase == "plains"
 
         CreatureType.singular(word)
       end
