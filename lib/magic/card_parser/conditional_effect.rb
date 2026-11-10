@@ -5,13 +5,19 @@ module Magic
     # "If there is an Elf card in your graveyard, each opponent loses 2 life and you gain 2 life."
     # (also "Then if ..."): plain effects that run only when the condition holds when the
     # sentence resolves. The effects can't be choice points or targeted; anything else is not parsed.
-    class ConditionalEffect < Data.define(:condition, :effects)
+    #
+    # "Create a 0/1 Plant token. If you control seven or more lands with different names, create a 2/2 Zombie token
+    # instead." (The Necrobloom): the second sentence parses on its own with `instead` set; EffectList then folds it
+    # into the effect before it, which becomes `otherwise` (it runs when the condition does not hold).
+    class ConditionalEffect < Data.define(:condition, :effects, :otherwise, :instead)
       include Effect
 
       LINE = /\A(?:Then )?[Ii]f there is an? (?<type>[A-Z][a-z]+) card in your graveyard, (?<rest>.+)\z/
 
       # "If you control an Eldrazi, you gain 3 life." (any condition `Condition` knows; the "you control" ones).
       CONTROL = /\A(?:Then )?[Ii]f (?<condition>you control [^,]+), (?<rest>.+)\z/
+
+      INSTEAD = /,? instead\.?\z/
 
       def self.parse(sentence)
         if (m = LINE.match(sentence))
@@ -22,21 +28,29 @@ module Magic
           return
         end
 
-        list = EffectList.parse(m[:rest]) or return
+        instead = m[:rest].match?(INSTEAD)
+        list = EffectList.parse(m[:rest].sub(INSTEAD, "")) or return
         return unless list.effects.all? { plain?(_1) }
 
-        new(condition:, effects: list.effects)
+        new(condition:, effects: list.effects, instead:)
       end
+
+      def initialize(condition:, effects:, otherwise: [], instead: false) = super
+
+      # This conditional replaces `replaced` (the plain effect before it) when the condition holds.
+      def replacing(replaced) = with(otherwise: [replaced], instead: false)
 
       def self.plain?(effect)
         !effect.is_a?(OptionalEffect) && !effect.is_a?(self) && effect.choice_base.nil? && effect.target_choices.nil?
       end
 
-      def definitions = effects.filter_map(&:definitions).uniq.join("\n").then { _1.empty? ? nil : _1 }
+      def definitions = (effects + otherwise).filter_map(&:definitions).uniq.join("\n").then { _1.empty? ? nil : _1 }
 
       def resolve_call
-        body = effects.map(&:resolve_call).join("\n").lines.map { "  #{_1.chomp}\n" }.join
-        "if #{condition}\n#{body}end"
+        body = ->(list) { list.map(&:resolve_call).join("\n").lines.map { "  #{_1.chomp}\n" }.join }
+        return "if #{condition}\n#{body.(effects)}end" if otherwise.empty?
+
+        "if #{condition}\n#{body.(effects)}else\n#{body.(otherwise)}end"
       end
     end
   end

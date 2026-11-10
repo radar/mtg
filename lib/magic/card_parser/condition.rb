@@ -26,6 +26,8 @@ module Magic
       ENERGY_PAID = /\Ayou've paid or lost (?<amount>\d+|\w+) or more \{E\} this turn\z/
       # "~ has three or more time counters on it" / "~ has a divinity counter on it" (one or more).
       COUNTERS = %r{\A(?:~|it) has (?:(?<amount>\d+|\w+) or more|an?) (?<counter>[\w+/-]+) counters? on it\z}
+      # "you control seven or more lands with different names" (The Necrobloom).
+      DIFFERENT_LAND_NAMES = /\Ayou control (?<amount>\d+|\w+) or more lands with different names\z/
       SELF = {
         "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is a creature" => "source.creature?",
@@ -48,6 +50,8 @@ module Magic
       def self.parse(text)
         if (m = POWER.match(text))
           "controller.creatures.any? { _1.power >= #{Number.parse(m[:amount])} }"
+        elsif (m = DIFFERENT_LAND_NAMES.match(text))
+          "controller.lands.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
         elsif (m = ONE.match(text))
           "#{permanents(m[:type])}#{'.except(source)' if m[:another]}.any?"
         elsif (m = MANY.match(text))

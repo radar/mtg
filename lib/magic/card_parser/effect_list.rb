@@ -126,7 +126,14 @@ module Magic
           else
             effect = parse_sentence(sentence) or return
             may_open = false
-            effects << effect
+            if effect.is_a?(ConditionalEffect) && effect.instead
+              # "If <condition>, <effects> instead.": replaces the plain effect before it.
+              return unless effects.last && ConditionalEffect.plain?(effects.last)
+
+              effects[-1] = effect.replacing(effects.last)
+            else
+              effects << effect
+            end
           end
         end
         new(effects:) if effects.any? && earlier_targets?(effects)
