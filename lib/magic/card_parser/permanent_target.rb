@@ -26,9 +26,10 @@ module Magic
       COLORS = %w[white blue black red green].freeze
       # "nonblack", "non-Human"-free: a color, "basic" or card type the candidates must not be.
       NEGATIONS = (COLORS + %w[basic creature artifact enchantment]).freeze
-      # "with flying", "with mana value 3 or greater", "with power 4 or greater": a filter on the candidates.
+      # "with flying", "with mana value 3 or greater", "with power 4 or greater", "with mana value X or less" (X of
+      # a spell, inside a modal bullet): a filter on the candidates.
       KEYWORDS = %w[flying reach defender haste trample deathtouch lifelink menace vigilance first\ strike double\ strike indestructible hexproof shroud].freeze
-      WITH = /(?<qualifier>#{KEYWORDS.join('|')}|(?:mana value|power|toughness) \d+ or (?:greater|less))/i
+      WITH = /(?<qualifier>#{KEYWORDS.join('|')}|(?:mana value|power|toughness) (?:\d+|X) or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
       PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLORS.join('|')}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
@@ -69,8 +70,8 @@ module Magic
 
       # "with flying" / "with mana value N or greater|less" -> a `.select` over the candidates.
       def self.with_filter(with)
-        if (m = /(mana value|power|toughness) (\d+) or (greater|less)/i.match(with))
-          ".select { _1.#{m[1].downcase.tr(' ', '_')} #{m[3].downcase == 'greater' ? '>=' : '<='} #{m[2]} }"
+        if (m = /(mana value|power|toughness) (\d+|X) or (greater|less)/i.match(with))
+          ".select { _1.#{m[1].downcase.tr(' ', '_')} #{m[3].downcase == 'greater' ? '>=' : '<='} #{Number.parse(m[2])} }"
         else
           ".select { _1.has_keyword?(Keywords::#{with.upcase.tr(' ', '_')}) }"
         end
