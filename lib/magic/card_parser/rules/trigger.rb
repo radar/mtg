@@ -280,6 +280,15 @@ module Magic
                      "you? && spell.type?(\"Creature\") && #{test}"
                    },
                    PERMANENT_KINDS),
+          # "Whenever you cast a spell that targets ~" / "an Aura spell that targets ~" / "a player casts a spell that targets ~".
+          Kind.new(/#{WHEN} (?<who>you cast|a player casts) an? (?:(?<type>[\w-]+) )?spell that targets ~/, "TargetedSpellCastTrigger",
+                   "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
+                   lambda { |m|
+                     checks = [m[:who] == "you cast" ? "you?" : nil, ("spell.type?(#{m[:type].capitalize.inspect})" if m[:type]),
+                               "event.targets.include?(actor)"]
+                     checks.compact.join(" && ")
+                   },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast an? (?<types>[\w-]+(?: or [\w-]+)?) spell/, "SpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast",
                    lambda { |m|
