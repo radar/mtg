@@ -296,7 +296,8 @@ module Magic
         index = list.index { choice_point?(_1, context) } or return statements(list, context)
 
         point, rest = list[index], list[(index + 1)..]
-        if context.targets_in_scope && leaves([point, *rest]).any?(&:target_choices)
+        # A scry's own target ("Target player scries X") is the spell's target, not a second one.
+        if context.targets_in_scope && leaves(!point.is_a?(OptionalEffect) && point.choice_base ? rest : [point, *rest]).any?(&:target_choices)
           raise UnsupportedCard, "targeted effects after a choice are not supported in spells and activated abilities"
         end
 
