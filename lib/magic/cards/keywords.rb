@@ -55,6 +55,8 @@ module Magic
       # Split second: while a spell with it is on the stack, nobody can cast spells or activate non-mana abilities.
       SPLIT_SECOND = Class.new(Keyword)
       TRAMPLE = Class.new(Keyword)
+      # Undying: the death trigger is `TriggeredAbility::Undying`, added by `Permanent` for a dying creature with it.
+      UNDYING = Class.new(Keyword)
       VIGILANCE = Class.new(Keyword)
       WITHER = Class.new(Keyword)
 
