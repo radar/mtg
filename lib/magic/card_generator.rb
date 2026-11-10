@@ -282,7 +282,7 @@ module Magic
       return "def #{hook} = [#{named.map { "#{_1.last}.new(source: self)" }.join(', ')}]\n" if hook == :graveyard_abilities
       # A Vehicle's own list holds its Crew ability; extra abilities are added to it, not put in its place.
       return "def #{hook} = super + [#{named.map(&:last).join(', ')}]\n" if hook == :activated_abilities && kind == :vehicle
-      return "def #{hook} = [#{named.map(&:last).join(', ')}]\n" unless hook == :event_handlers
+      return "def #{hook} = [#{named.flat_map { |rule, name| rule.hook_names(name) }.join(', ')}]\n" unless hook == :event_handlers
 
       pairs = named.group_by { |rule, _| rule.handled_event }.map do |event, handlers|
         names = handlers.map(&:last)

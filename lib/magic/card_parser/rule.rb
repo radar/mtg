@@ -45,6 +45,8 @@ module Magic
       def class_base_name = nil
       def handled_event = nil
       def class_source(_name) = nil
+      # Names listed in the hook's `def`; a rule that generates several classes lists them all.
+      def hook_names(name) = [name]
       def class_reference = nil
     end
   end
