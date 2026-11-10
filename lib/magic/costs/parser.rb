@@ -67,6 +67,8 @@ module Magic
             RemoveCounter.new(source, Counters[$~[:type].downcase], amount: $~[:amount].to_i)
           when /\ABlight (?<amount>\d+)\z/
             Blight.new(source, amount: $~[:amount].to_i)
+          when /\ATap an untapped creature you control\z/
+            MultiTap.new(1) { source.controller.creatures.untapped }
           when /\APay (?<amount>\d+) life\z/i
             PayLife.new(source, amount: $~[:amount].to_i)
           when /\APay (?<energy>(?:\{E\})+)\z/
