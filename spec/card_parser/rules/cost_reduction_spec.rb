@@ -24,6 +24,12 @@ RSpec.describe Magic::CardParser::Rules::CostReduction do
     expect(described_class.parse("Spells you cast cost {X} less to cast.")).to be_nil
   end
 
+  it "limits a reduction to colorless spells with a minimum mana value" do
+    rule = described_class.parse("Colorless spells you cast with mana value 7 or greater cost {1} less to cast.")
+    expect(rule).to eq(described_class.new(["colorless"], 1, false, 7))
+    expect(rule.class_source("CostReduction")).to include("(card.colorless?) && card.mana_value >= 7")
+  end
+
   it "ignores other lines" do
     expect(described_class.parse("Spells your opponents cast cost {1} more to cast.")).to be_nil
   end
