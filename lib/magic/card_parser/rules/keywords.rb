@@ -38,7 +38,15 @@ module Magic
         # "Escape—{R}{R}{W}{W}, Exile five other cards from your graveyard." also has a comma inside.
         ESCAPE = /\AEscape[—-](?<cost>#{MANA}), Exile (?<n>\w+) other cards from your graveyard\.?\z/i
 
+        # "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them."
+        ESCAPE_CARD_TYPES = /\AEscape[—-](?<cost>#{MANA}), Exile any number of other cards from your graveyard with (?<n>\w+) or more card types among them\.?\z/i
+
         def self.parse(line)
+          if (m = ESCAPE_CARD_TYPES.match(line))
+            types = Number.parse(m[:n])
+            return new(keywords: [], extras: [Extra.new("escape Costs::Mana.new(#{cost_hash(m[:cost])}), card_types: #{types}")])
+          end
+
           if (m = ESCAPE.match(line))
             exile = Number.parse(m[:n])
             return new(keywords: [], extras: [Extra.new("escape Costs::Mana.new(#{cost_hash(m[:cost])}), exile: #{exile}")])

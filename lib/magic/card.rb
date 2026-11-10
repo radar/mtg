@@ -79,9 +79,12 @@ module Magic
       end
 
       # "Escape—{cost}, Exile <count> other cards from your graveyard." (`Actions::Cast::Escape` reads these two methods).
-      def escape(cost, exile:)
+      # `card_types:` instead of `exile:` is "Exile any number of other cards ... with N or more card types among them."
+      def escape(cost, exile: nil, card_types: nil)
         define_method(:escape_cost) { cost }
-        define_method(:escape_exile_valid?) { |cards| cards.size == exile }
+        define_method(:escape_exile_valid?) do |cards|
+          card_types ? Magic::CardTypes.among(cards).count >= card_types : cards.size == exile
+        end
       end
 
       def rebound
