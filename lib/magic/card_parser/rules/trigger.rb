@@ -269,7 +269,7 @@ module Magic
                    %i[creature instant sorcery enchantment artifact equipment aura saga planeswalker]),
           Kind.new(/#{WHEN} you cast a colorless spell/, "ColorlessSpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "you? && spell.colors.empty?", PERMANENT_KINDS),
-          Kind.new(/#{WHEN} you cast an? (?<type>creature) spell with mana value (?<values>\d+(?:, \d+)*,? or \d+|\d+ or greater)/,
+          Kind.new(/#{WHEN} you cast an? (?:(?<type>creature) )?spell with mana value (?<values>\d+(?:, \d+)*,? or \d+|\d+ or greater)/,
                    "ManaValueSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
                    lambda { |m|
                      test = if m[:values].end_with?("or greater")
@@ -277,7 +277,7 @@ module Magic
                             else
                               "[#{m[:values].scan(/\d+/).join(', ')}].include?(spell.mana_value)"
                             end
-                     "you? && spell.type?(\"Creature\") && #{test}"
+                     ["you?", ("spell.type?(\"Creature\")" if m[:type]), test].compact.join(" && ")
                    },
                    PERMANENT_KINDS),
           # "Whenever you cast a spell that targets ~" / "an Aura spell that targets ~" / "a player casts a spell that targets ~".
