@@ -23,7 +23,7 @@ module Magic
       WITH = /(?<qualifier>flying|mana value \d+ or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
-      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?/i
+      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?/i
 
       # Whether the match names creatures ("target creature", "target Elf"), not another card type.
       def self.creature?(match) = match[:kind].downcase == "creature" || creature_type?(match)
@@ -82,6 +82,7 @@ module Magic
         end
         permanents += ".select(&:tapped?)" if match[:tapped]
         permanents += ".select(&:modified?)" if match[:modified]
+        permanents += ".select(&:multi_colored?)" if match[:multicolored]
         permanents += with_filter(match[:qualifier]) if match[:qualifier]
         match[:another] ? "(#{permanents} - [#{Effect::THIS}])" : permanents
       end
