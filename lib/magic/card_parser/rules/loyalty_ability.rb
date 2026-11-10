@@ -28,10 +28,19 @@ module Magic
         def body_source
           classes = abilities.each_with_index.map { |(change, effects, text), index| ability_source(index + 1, change, effects, text) }
           names = abilities.each_index.map { "LoyaltyAbility#{_1 + 1}" }
-          [*classes, "def loyalty_abilities = [#{names.join(', ')}]\n"].join("\n")
+          [*classes, *static_sources, "def loyalty_abilities = [#{names.join(', ')}]\n"].join("\n")
         end
 
         private
+
+        # An effect that needs a card-level static ability (a temporary cost reduction) supplies the class through
+        # `static_ability_source`/`static_ability_name`; the card lists it in `static_abilities`.
+        def static_sources
+          statics = abilities.flat_map { |(_, effect_list, _)| effect_list.effects.select { _1.respond_to?(:static_ability_source) } }.uniq
+          return [] if statics.empty?
+
+          [*statics.map(&:static_ability_source), "def static_abilities = super + [#{statics.map(&:static_ability_name).join(', ')}]\n"]
+        end
 
         def ability_source(number, change, effect_list, text)
           lines = ["def loyalty_change = #{change}\n"]
