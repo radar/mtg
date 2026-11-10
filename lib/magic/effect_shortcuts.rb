@@ -97,6 +97,13 @@ module Magic
       trigger_effect(:counter_spell, target:, **args)
     end
 
+    # "Counter target spell unless its controller pays {N}": `counter_spell_unless_pay target, generic: 1`.
+    # The spell's controller decides; if they can't pay, it is countered at once.
+    def counter_spell_unless_pay(target, mana)
+      choice = Magic::Choice::CounterUnlessPay.new(actor: respond_to?(:actor) ? actor : self, spell: target, mana:)
+      choice.can_pay? ? game.choices.add(choice) : counter_spell(target)
+    end
+
     # "Reveal the top card of your library": `reveal_cards [top]`; takes a list of cards.
     def reveal_cards(cards, **args)
       trigger_effect(:reveal_cards, target: cards, **args)
