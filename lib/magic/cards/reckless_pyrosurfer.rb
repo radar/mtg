@@ -18,21 +18,9 @@ module Magic
         end
       end
 
-      # Battle cry: Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn. Each
-      # instance (one per landfall this turn) triggers separately, so the bonus stacks.
-      class BattleCryTrigger < TriggeredAbility
-        def should_perform? = event.attacker == actor && actor.has_keyword?(Keywords::BATTLE_CRY)
-
-        def call
-          instances = actor.keywords.count { _1 == Keywords::BATTLE_CRY || _1.is_a?(Keywords::BATTLE_CRY) }
-          instances.times do
-            game.battlefield.creatures.attacking.reject { _1 == actor }.each { pump _1, 1, 0 }
-          end
-        end
-      end
-
+      # Battle cry itself is the engine's `TriggeredAbility::BattleCry`; each landfall this turn adds an instance.
       def event_handlers
-        super.merge(Events::Landfall => LandfallTrigger, Events::CreatureAttacked => BattleCryTrigger)
+        super.merge(Events::Landfall => LandfallTrigger)
       end
     end
   end

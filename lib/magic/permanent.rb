@@ -1201,6 +1201,7 @@ module Magic
       handler_sources = copied_card && copied_card != face ? [copied_card.event_handlers, face.copy_exception_handlers] : [face.event_handlers]
       handler_classes = handler_sources.flat_map { |handlers| Array(handlers[event.class]) }.uniq
       handler_classes += [Counters::Exalted::Trigger] if event.is_a?(Events::FinalAttackersDeclared) && (counters.of_type(Counters::Exalted).any? || has_keyword?(Keywords::EXALTED))
+      handler_classes += [TriggeredAbility::BattleCry] if event.is_a?(Events::CreatureAttacked) && has_keyword?(Keywords::BATTLE_CRY)
       handler_classes += [TriggeredAbility::Bushido] if event.is_a?(Events::CreatureBlocked) && has_keyword?(Keywords::Bushido)
       handler_classes.each do |handler_class|
         logger.debug "EVENT HANDLER: #{self} handling #{event}"
