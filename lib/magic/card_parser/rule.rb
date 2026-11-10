@@ -41,6 +41,8 @@ module Magic
       def kinds = nil
       def dsl_lines = []
       def hook = nil
+      # True for a rule that sets the card's stats when a printed "*" stands in for them (Corrupted Shapeshifter's "*/*").
+      def defines_star_stats? = false
       def body_source = nil
       def class_base_name = nil
       def handled_event = nil

@@ -39,7 +39,7 @@ module Magic
     # Current card text says "this creature" where older text used the card's name.
     THIS_OBJECT = /\b[Tt]his (?:creature|artifact|enchantment|land|permanent|Equipment|Aura|Saga|spell|card|Vehicle)\b/
     # "*/1+*": the toughness is the number plus a characteristic-defining amount, so its base is the number.
-    PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+(?:\+\*)?)\z}
+    PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+(?:\+\*)?|\*)\z}
     LOYALTY = /\ALoyalty: (?<loyalty>\d+)\z/i
 
     # Every class in lib/magic/card_parser/<dir>/, so a new file needs no registration.
@@ -94,7 +94,7 @@ module Magic
       supertypes, types, subtypes = parse_type_line(type_line)
       pt = PT.match(pt_line) if pt_line
       raise ParseError, "creature needs power/toughness" if types.include?("Creature") && pt.nil?
-      raise UnsupportedCard, "a * power needs a rule defining it" if pt && pt[:power] == "*" && rules.none?(Rules::CharacteristicPower)
+      raise UnsupportedCard, "a * power needs a rule defining it" if pt && pt[:power] == "*" && rules.none? { _1.is_a?(Rules::CharacteristicPower) || _1.defines_star_stats? }
       raise ParseError, "planeswalker needs a \"Loyalty: N\" line" if types.include?("Planeswalker") && loyalty.nil?
 
       Result.new(
