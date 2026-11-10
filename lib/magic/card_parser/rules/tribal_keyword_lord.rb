@@ -8,7 +8,7 @@ module Magic
       class TribalKeywordLord < Data.define(:creature_type, :keyword)
         include Rule
 
-        KEYWORDS = ConditionalKeyword::KEYWORDS + ["double strike", "first strike"]
+        KEYWORDS = ConditionalKeyword::KEYWORDS
         LINE = /\AOther (?<type>[A-Z][\w-]*) you control have (?<keyword>#{KEYWORDS.join("|")})\.?\z/
 
         def self.parse(line)

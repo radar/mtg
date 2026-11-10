@@ -8,10 +8,15 @@ module Magic
       class ConditionalKeyword < Data.define(:keyword, :condition)
         include Rule
 
-        KEYWORDS = %w[flying hexproof haste vigilance reach lifelink deathtouch menace trample indestructible].freeze
+        KEYWORDS = ["flying", "hexproof", "haste", "vigilance", "reach", "lifelink", "deathtouch", "menace", "trample", "indestructible", "double strike", "first strike"].freeze
         LINE = /\A~ has (?<keyword>#{KEYWORDS.join("|")}) as long as (?<condition>[^,.]+)\.?\z/
+        # "During your turn, ~ has first strike." (Feisty Spikeling)
+        DURING_TURN = /\ADuring your turn, ~ has (?<keyword>#{KEYWORDS.join("|")})\.?\z/
 
         def self.parse(line)
+          if (m = DURING_TURN.match(line))
+            return new(keyword: m[:keyword], condition: Condition.parse("it's your turn"))
+          end
           return unless (m = LINE.match(line))
 
           condition = Condition.parse(m[:condition].sub(/\Ait's /, "~ is ")) or return
@@ -23,7 +28,7 @@ module Magic
         def class_base_name = "ConditionalKeyword"
 
         def class_source(name)
-          "class #{name} < Abilities::Static::KeywordGrant\n  keyword_grants Keywords::#{keyword.upcase}\n  conditions { #{condition} }\n  def applicable_targets = [source]\nend\n"
+          "class #{name} < Abilities::Static::KeywordGrant\n  keyword_grants Keywords::#{keyword.upcase.tr(' ', '_')}\n  conditions { #{condition} }\n  def applicable_targets = [source]\nend\n"
         end
       end
     end

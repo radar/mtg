@@ -3,6 +3,30 @@
 require "spec_helper"
 require_relative "../card_parser_helpers"
 
+RSpec.describe "Parsed 'During your turn, ~ has first strike.'" do
+  include CardParserHelpers
+  include_context "two player game"
+
+  let(:text) { "Parsed Spikeling {R}\nCreature — Goblin\nDuring your turn, ~ has first strike.\n2/1\n" }
+
+  before do
+    expect(Magic::CardParser::Coverage.check(text)).to be_supported
+    load_card(text)
+    go_to_main_phase!
+  end
+
+  let!(:spikeling) { ResolvePermanent("Parsed Spikeling", owner: p1) }
+
+  it "has first strike only during its controller's turn" do
+    game.tick!
+    expect(spikeling).to be_first_strike
+
+    game.next_turn
+    game.tick!
+    expect(spikeling).not_to be_first_strike
+  end
+end
+
 RSpec.describe Magic::CardParser::Rules::ConditionalKeyword do
   include CardParserHelpers
   include_context "two player game"
