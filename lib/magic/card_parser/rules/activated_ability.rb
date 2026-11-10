@@ -31,12 +31,16 @@ module Magic
         # LINE matched against the line, after Outlast and "Sacrifice two X" are rewritten.
         def self.match(line)
           line = "#{$~[:cost]}, {T}: Put a +1/+1 counter on ~. Activate only as a sorcery." if OUTLAST.match(line)
-          line = line.sub(TWO) do
+          LINE.match(expand_sacrifice_two(line))
+        end
+
+        # "Sacrifice two artifacts" -> "Sacrifice an artifact, Sacrifice an artifact".
+        def self.expand_sacrifice_two(line)
+          line.sub(TWO) do
             type = $~[:type].delete_suffix("s")
             single = "Sacrifice #{type.match?(/\A[aeiouAEIOU]/) ? 'an' : 'a'} #{type}"
             "#{single}, #{single}"
           end
-          LINE.match(line)
         end
 
         def self.parse(line)

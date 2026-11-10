@@ -19,16 +19,25 @@ module Magic
       #
       # "At the beginning of combat on your turn, you may pay {E}{E}. When you do, choose one —" (Voltstorm Angel)
       # is a beginning-of-combat trigger (`kind`) that first offers the energy payment (`energy`), then the modes.
-      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy)
+      #
+      # "{2}, Sacrifice two artifacts: Choose one —" (Breya, Etherium Shaper) is an activated ability (`costs`): each
+      # bullet becomes an activated ability of its own sharing those costs, so the mode is chosen by which ability is
+      # activated.
+      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy, :costs)
         include Rule
+
+        def initialize(costs: nil, **rest) = super(costs:, **rest)
 
         HEADER = /\A(?:(?<trigger>When(?:ever)? ~ enters), )?[Cc]hoose (?<choose>one|one or both|one or more|two) [—-]\z/
         CAST_HEADER = /\AWhen you cast ~, choose one\. If (?:it|~) was kicked, choose both instead\.\z/
         COMBAT_HEADER = /\AAt the beginning of combat on your turn, (?:you may pay (?<energy>(?:\{E\})+)\. When you do, )?choose one [—-]\z/
         BULLET = /\A• (?<text>.+)\z/
+        ACTIVATED_HEADER = /\A(?<costs>#{ActivatedAbility::COST}(?:, #{ActivatedAbility::COST})*): [Cc]hoose one [—-]\z/
 
         def self.parse(line)
-          if (m = HEADER.match(line))
+          if (m = ACTIVATED_HEADER.match(ActivatedAbility.expand_sacrifice_two(line)))
+            new(choose: "one", modes: [], trigger: false, cast: false, kind: nil, energy: nil, costs: ActivatedAbility.costs(m[:costs]))
+          elsif (m = HEADER.match(line))
             new(choose: m[:choose], modes: [], trigger: !m[:trigger].nil?, cast: false, kind: nil, energy: nil)
           elsif CAST_HEADER.match?(line)
             new(choose: "one", modes: [], trigger: true, cast: true, kind: nil, energy: nil)
@@ -50,17 +59,20 @@ module Magic
           raise UnsupportedCard, "a modal enters trigger only supports \"choose one\"" if headers.first.trigger && headers.first.choose != "one"
 
           header = headers.first
-          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy)]
+          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy, costs: header.costs)]
         end
 
         def kinds
+          return PERMANENT_KINDS if costs
           return %i[creature instant sorcery enchantment artifact equipment aura saga planeswalker] if cast
 
           trigger ? PERMANENT_KINDS : %i[instant sorcery]
         end
 
-        def hook = kind ? kind.hook : (cast ? :cast_triggers : (:etb_triggers if trigger))
-        def class_base_name = kind ? kind.name : (cast ? "CastTrigger" : ("EntersTrigger" if trigger))
+        def hook = costs ? :activated_abilities : (kind ? kind.hook : (cast ? :cast_triggers : (:etb_triggers if trigger)))
+        def class_base_name = costs ? "ModeAbility" : (kind ? kind.name : (cast ? "CastTrigger" : ("EntersTrigger" if trigger)))
+        # One activated ability per mode.
+        def hook_names(name) = costs ? modes.each_index.map { "#{name}#{_1 + 1}" } : [name]
         def handled_event = kind&.event
         def trigger_base = kind ? kind.base : (cast ? "TriggeredAbility::CastThisSpell" : "TriggeredAbility::EnterTheBattlefield")
 
@@ -92,7 +104,7 @@ module Magic
         end
 
         def body_source
-          return if trigger
+          return if trigger || costs
 
           classes = modes.each_with_index.map do |effect_list, index|
             body = effect_list.spell_source(this: "card").gsub(/^(?=.)/, "  ")
@@ -102,6 +114,12 @@ module Magic
         end
 
         def class_source(name)
+          if costs
+            return modes.each_with_index.map do |effect_list, index|
+              body = ["costs #{costs.inspect}\n", effect_list.spell_source(this: "source")].join("\n").gsub(/^(?=.)/, "  ")
+              "class #{name}#{index + 1} < Magic::ActivatedAbility\n#{body}end\n"
+            end.join("\n")
+          end
           return unless trigger
 
           mode_classes = modes.each_with_index.map do |effect_list, index|
