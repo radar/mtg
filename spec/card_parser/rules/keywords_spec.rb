@@ -65,7 +65,7 @@ RSpec.describe Magic::CardParser::Rules::Keywords, "keywords with values" do
   end
 
   it "rejects values it can't represent" do
-    expect(described_class.parse("Ward—Discard a card.")).to be_nil
+    expect(described_class.parse("Ward—Exile a card from your graveyard.")).to be_nil
     expect(described_class.parse("Protection from the chosen player")).to be_nil
     expect(described_class.parse("Kicker—Sacrifice a creature.")).to be_nil
   end

@@ -59,6 +59,13 @@ module Magic
             Extra.new("ward generic: #{ManaCost.parse($~[:cost])[:generic]}")
           when /\AWard[—-]Pay (?<life>\d+) life\.?\z/i
             Extra.new("ward life: #{$~[:life]}")
+          when /\AWard[—-]Discard a card\.?\z/i
+            Extra.new("ward discard: true")
+          when /\AWard[—-]Sacrifice (?<n>an?|\w+) (?<nonland>nonland )?permanents?\.?\z/i
+            amount = Number.parse($~[:n])
+            Extra.new($~[:nonland] ? "ward sacrifice_nonland: #{amount}" : "ward sacrifice_any: #{amount}")
+          when /\AWard[—-]Sacrifice an? (?<type>[A-Z]\w+)\.?\z/
+            Extra.new("ward sacrifice: #{$~[:type].inspect}")
           when /\AProtection from (?<qualities>.+)\z/i
             protections($~[:qualities])
           when /\AKicker (?<cost>#{MANA})\z/i
