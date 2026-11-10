@@ -13,7 +13,8 @@ module Magic
     class EffectList < Data.define(:effects)
       SENTENCE = /(?<=\.)\s+/
 
-      MULTI_SENTENCE_SPANS = [Effects::EachPlayerMayWheelForEnergyPaid::SPAN, Effects::OpponentExilesTopThreeYouMayPlay::SPAN].freeze
+      MULTI_SENTENCE_SPANS = [Effects::EachPlayerMayWheelForEnergyPaid::SPAN, Effects::OpponentExilesTopThreeYouMayPlay::SPAN,
+                               Effects::GainControlBecomesVampire::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
