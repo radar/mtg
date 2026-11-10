@@ -21,7 +21,7 @@ RSpec.describe Magic::Cards::Lembas do
     card = Card("Lembas")
     expect(card.type?("Artifact")).to be(true)
     expect(card.type?("Food")).to be(true)
-    expect(card.cost.to_s).to include("2")
+    expect(card.mana_value).to eq(2)
   end
 
   context "when it enters" do
