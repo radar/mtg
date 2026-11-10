@@ -174,7 +174,9 @@ return target [type] card from your graveyard to your hand, put target [type or 
 from a/your graveyard onto the battlefield under your control (`Reanimate`), each opponent
 sacrifices a [type or type] (`EachOpponentSacrifices`; its `SacrificeChoice` class comes from
 `definitions`; "with the greatest mana value among ... they control" limits each player's choices
-to the permanents tied for the highest mana value), search your library for a basic land / <Type> card(s) onto the battlefield
+to the permanents tied for the highest mana value), "[Then] discard a card at random unless you pay
+{E}{E}" (`DiscardAtRandomUnlessPayEnergy`: a `Choice::PayEnergyOrDiscardAtRandom` where declining
+discards; with too little energy it discards at once via `choice_prelude`), search your library for a basic land / <Type> card(s) onto the battlefield
 [tapped], then shuffle (`SearchLibrary`, a choice effect), put a <type> counter on ~
 (`AddCounters`; named counter types only on ~), remove N <type> counters
 from ~ (skipped if it has too few), sacrifice ~ / it, creature tokens ("with changeling" gives the token the `changeling` keyword), copy tokens,
