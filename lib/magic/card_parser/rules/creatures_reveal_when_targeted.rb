@@ -10,7 +10,9 @@ module Magic
       class CreaturesRevealWhenTargeted < Data.define
         include Rule
 
-        LINE = /\ACreatures you control have "Whenever (?:~|this creature) becomes the target of a spell or ability, reveal the top card of your library\. If it's a land card, put it onto the battlefield\. Otherwise, put it into your hand\. This ability triggers only twice each turn\."\z/i
+        REVEAL = "reveal the top card of your library\\. If it's a land card, put it onto the battlefield\\. Otherwise, put it into your hand\\. This ability triggers only twice each turn\\."
+        # Nadu's granted form, and the Alchemy rebalanced form (A-Nadu) which triggers directly on any creature you control.
+        LINE = /\A(?:Creatures you control have "Whenever (?:~|this creature) becomes|Whenever a creature you control becomes) the target of a spell or ability, #{REVEAL}"?\z/i
 
         def self.parse(line)
           new if LINE.match?(line)

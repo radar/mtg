@@ -42,6 +42,12 @@ RSpec.describe %(Creatures you control have "Whenever ~ becomes the target of a 
     expect(Magic::CardParser::Coverage.check(text)).to be_supported
   end
 
+  it "also parses the non-granting Alchemy wording" do
+    line = "Whenever a creature you control becomes the target of a spell or ability, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. This ability triggers only twice each turn."
+
+    expect(Magic::CardParser::Rules::CreaturesRevealWhenTargeted.parse(line)).not_to be_nil
+  end
+
   it "puts a revealed land onto the battlefield" do
     forest = put_on_top("Forest")
     target_with_growth(seer)
