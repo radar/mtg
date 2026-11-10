@@ -35,7 +35,15 @@ module Magic
         # "Ward—{3}, Pay 3 life." has a comma inside the one keyword.
         WARD_MANA_AND_LIFE = /\AWard[—-](?<cost>\{\d+\}), Pay (?<life>\d+) life\.?\z/i
 
+        # "Escape—{R}{R}{W}{W}, Exile five other cards from your graveyard." also has a comma inside.
+        ESCAPE = /\AEscape[—-](?<cost>#{MANA}), Exile (?<n>\w+) other cards from your graveyard\.?\z/i
+
         def self.parse(line)
+          if (m = ESCAPE.match(line))
+            exile = Number.parse(m[:n])
+            return new(keywords: [], extras: [Extra.new("escape Costs::Mana.new(#{cost_hash(m[:cost])}), exile: #{exile}")])
+          end
+
           if (m = WARD_MANA_AND_LIFE.match(line))
             return new(keywords: [], extras: [Extra.new("ward generic: #{ManaCost.parse(m[:cost])[:generic]}, life: #{m[:life]}")])
           end
@@ -147,7 +155,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype].each do |call|
+          %w[ward protections kicker_cost flashback escape harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]

@@ -222,7 +222,7 @@ isn't supported.
 
 ## EffectList
 
-`ConditionalEffect` (`lib/magic/card_parser/conditional_effect.rb`, not an `Effects::` class) wraps "[Then] if there is a <Type> card in your graveyard, <effects>": the effects must be plain (no choice or target) and render inside an `if` on the graveyard. `EffectList.parse_sentence` tries it first. `Effects::SacrificeSelf` also takes "sacrifice it unless it escaped" (`unless_escaped`, renders `unless __this__.card.escaped?`; Phlage). It also takes "[Then] if you control <…>, <effects>" (`CONTROL`), using `Condition.parse` for the condition (Horrific Assault's "If you control an Eldrazi, you gain 3 life.").
+`ConditionalEffect` (`lib/magic/card_parser/conditional_effect.rb`, not an `Effects::` class) wraps "[Then] if there is a <Type> card in your graveyard, <effects>": the effects must be plain (no choice or target) and render inside an `if` on the graveyard. `EffectList.parse_sentence` tries it first. "Escape—{cost}, Exile N other cards from your graveyard." (`Keywords::ESCAPE`, comma inside the one keyword like Ward) renders the `escape cost, exile: N` DSL macro (`escape_cost`, `escape_exile_valid?`); escape costs that exile "cards with four or more card types" (Nethergoyf) stay hand-written. `Effects::SacrificeSelf` also takes "sacrifice it unless it escaped" (`unless_escaped`, renders `unless __this__.card.escaped?`; Phlage). It also takes "[Then] if you control <…>, <effects>" (`CONTROL`), using `Condition.parse` for the condition (Horrific Assault's "If you control an Eldrazi, you gain 3 life.").
 
 Turns effect text into Ruby: the whole text as one effect if that parses (`CopyTokens`
 spans two sentences), else each sentence, and a sentence that isn't one effect as a
