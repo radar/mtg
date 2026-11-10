@@ -21,7 +21,7 @@ module Magic
         FILTERS = { "basic land" => "Filter[:basic_lands]", "land" => "Filter[:lands]", "creature" => "Filter[:creatures]" }.freeze
         WORD = "basic land|land|creature|artifact|enchantment|instant|sorcery|planeswalker|(?-i:[A-Z][a-z]+)"
         COMPARISONS = { "or greater" => ">=", "or less" => "<=" }.freeze
-        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: or an? card with (?<flash>flash))?(?: with mana value (?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?)?(?: with toughness (?<tough>\d+) (?<tcmp>or greater|or less))?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
+        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: or an? card with (?<flash>flash))?(?: with mana value (?:(?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?|less than or equal to your devotion to (?<devotion>white|blue|black|red|green)))?(?: with toughness (?<tough>\d+) (?<tcmp>or greater|or less))?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -29,6 +29,7 @@ module Magic
 
           to_zone = m[:top] ? :top : (m[:hand] ? m[:hand].downcase.to_sym : :battlefield)
           mana_value = "#{COMPARISONS.fetch(m[:cmp]&.downcase, '==')} #{Number.parse(m[:mv])}" if m[:mv]
+          mana_value = "<= controller.devotion(:#{m[:devotion].downcase})" if m[:devotion]
           toughness = "#{COMPARISONS.fetch(m[:tcmp].downcase)} #{m[:tough]}" if m[:tough]
           new(card: m[:card]&.downcase, amount: Number.parse(m[:amount]), tapped: !m[:tapped].nil?,
               to_zone:, reveal: !m[:reveal].nil?, mana_value:, or_flash: !m[:flash].nil?, toughness:)
