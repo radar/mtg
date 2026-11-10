@@ -21,7 +21,7 @@ module Magic
         COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice a creature|Sacrifice another artifact or creature|Sacrifice another creature or enchantment|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Sacrifice an? (?:artifact|enchantment)|Sacrifice an? (?:Mountain|Island|Swamp|Forest|Plains)|Sacrifice an? (?!Mountain|Island|Swamp|Forest|Plains|Room|Snail)[A-Z][\w-]*|Discard another card named ~|Return an? [A-Z][\w-]* you control to its owner's hand|Exile ~|Exile \w+ cards from your graveyard|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?/
         # "Sacrifice two artifacts" is "Sacrifice an artifact" paid twice.
         TWO = /Sacrifice two (?<type>[a-zA-Z-]+)/
-        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate (?:if (?<less_if>[^.]+)|for each (?<less_each>[^.]+))\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
+        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate (?:if (?<less_if>[^.]+)|for each (?<less_each>[^.]+))\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only (?:if (?<only_if>[^.]+)|(?<during_turn>during your turn))\.)?\z/
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
 
@@ -43,8 +43,9 @@ module Magic
           return unless (m = match(line))
           return if GraveyardActivatedAbility::EFFECT.match?(m[:effects]) # works from the graveyard: that rule's
 
-          only_if = Condition.parse(m[:only_if]) if m[:only_if]
-          return if m[:only_if] && !only_if
+          only_text = m[:during_turn] ? "it's your turn" : m[:only_if]
+          only_if = Condition.parse(only_text) if only_text
+          return if only_text && !only_if
 
           # "This ability costs {4}{B} less to activate if you've drawn three or more cards this turn."
           # "... {1} less to activate for each other artifact you control." scales the reduction by that count.
