@@ -78,6 +78,10 @@ RSpec.describe Magic::Cards::ConsignToMemory do
       a.pay_mana(blue: 1, generic: { blue: 2 }).targeting(signet_spell)
     end
 
+    expect(game.stack.first).to be_a(Magic::TriggeredAbility::Replicate)
+    expect(game.choices).to be_empty
+
+    game.stack.resolve_top!
     expect(game.choices.first).to be_a(Magic::Choice::MayCopyTargets)
   end
 end

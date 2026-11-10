@@ -673,8 +673,7 @@ module Magic
         announce_targets
         queue_cast_triggers(cast_event)
 
-        copy_for_conspire if @conspired
-        copy_for_replicate if @replicated
+        queue_copy_triggers(cast_event)
       end
 
       # Every permanent this spell targets (including through its modes) became a target.
@@ -843,21 +842,17 @@ module Magic
         move_after_resolving
       end
 
-      # \"When you do, copy it\": a copy of a permanent spell becomes a token; any other copy may
-      # choose new targets.
-      def copy_for_conspire
-        if card.permanent?
-          Permanent.token_copy(game:, owner: player, card:)
-        else
-          Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies: 1)
-        end
-      end
-
-      def copy_for_replicate
-        Magic::CopyEffect.resolve_with_choice!(actor: card, receiver: card, targets:, copies: @replicated)
-      end
-
       private
+
+      # Conspire and replicate (rules 702.78, 702.56): "when you cast this spell, if its cost was paid, copy it" are
+      # triggers on the stack above the spell; the copies appear when they resolve.
+      def queue_copy_triggers(cast_event)
+        abilities = []
+        abilities << TriggeredAbility::Conspire.new(event: cast_event, actor: card) if @conspired
+        abilities << TriggeredAbility::Replicate.new(event: cast_event, actor: card, copies: @replicated) if @replicated
+
+        abilities.each { |ability| game.queue_triggers? ? game.queue_trigger!(ability) : ability.call }
+      end
 
       # "When you cast this spell, ...": the card's own `cast_triggers` (it hears no event from hand or the stack).
       # Queued after the spell is on the stack, so they go on above it and resolve first. Casting an adventure half

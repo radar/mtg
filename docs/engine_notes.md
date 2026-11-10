@@ -186,3 +186,11 @@ A Room is `Cards::Room` with two `Room::Door` half-cards (`doors LeftDoor, Right
 - **Untap hook for other players' turns**: `Turn#untap_during_other_players_untap_step!` untaps permanents a static ability names via `untaps_during_untap_step_of?(permanent, active_player)` (Prop Room); a stun counter is removed instead.
 - **Shield counters**: `add_counter "shield", to: permanent`. `Permanent#use_shield_counter!` removes one and returns true; `Permanent#destroy!` (not sacrifice) and `Effect#deal_damage_to_target!` call it first, so damage or destruction is prevented once. Combat damage that bypasses `deal_damage_to_target!` is not covered yet. Example: `ProudPackRhino`.
 - A Room that enters without being cast has no unlocked doors. Not yet handled: unlock cost reductions (Inquisitive Glimmer), "target Room" filters, counting unlocked doors across Rooms.
+
+## Spell copies are stack objects (storm, replicate, conspire, Reiterate, ...)
+
+Rule 707.10: a copy goes on the stack and resolves later, above the original. `CopyEffect.put_copies_on_stack!` adds one `Stack::SpellCopy` per copy (`receiver`, `targets`, `controller`); `SpellCopy#resolve!` runs `CopyEffect.resolve!` on the receiver. `CopyEffect.resolve_with_choice!` still offers the "may choose new targets" choice first (`Choice::MayCopyTargets` then `CopyTargets`), and still adds `CopyMultiplier` copies and fires `Events::SpellCopied`.
+
+Storm (702.40), replicate (702.56) and conspire (702.78) are `TriggeredAbility::CastThisSpell` subclasses (`Storm`, `Replicate`, `Conspire`), queued by `Actions::Cast#perform` after the spell is on the stack. The storm count is fixed when the trigger is created (`spells_cast.count - 1`). The copies only exist after the trigger resolves, so it can be responded to or countered. A card gets storm with `keywords :storm`; no hand-rolled copies.
+
+Spec consequence: after casting a storm/replicate spell, `game.stack.resolve_top!` resolves the trigger (then answer the retarget choice), and `game.stack.resolve!` resolves the copies and the original. `SpellCopy` is not an `Actions::Cast`, so `Stack#spells` (counterspell targeting, split second) does not see copies yet. `Choice::MayCastCopy` and Arcane Bombardment still call `CopyEffect.resolve!` directly (they cast a copy as part of an effect).

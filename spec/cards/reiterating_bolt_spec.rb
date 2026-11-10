@@ -42,7 +42,9 @@ RSpec.describe Magic::Cards::ReiteratingBolt do
       p1.add_counter("energy", amount: 6)
       other = ResolvePermanent("Grizzly Bears", owner: p2)
       cast_bolt(ogre, replicate: 2)
+      game.stack.resolve_top! # the replicate trigger
       game.skip_choice! # keep the target for the copies
+      game.stack.resolve!
       game.settle!
 
       expect(p1.energy).to eq(0)
@@ -54,8 +56,10 @@ RSpec.describe Magic::Cards::ReiteratingBolt do
       p1.add_counter("energy", amount: 3)
       other = ResolvePermanent("Grizzly Bears", owner: p2)
       cast_bolt(ogre, replicate: 1)
+      game.stack.resolve_top! # the replicate trigger
       game.resolve_choice! # choose new targets
       game.resolve_choice!(target: other)
+      game.stack.resolve!
       game.settle!
 
       expect(p2.graveyard.cards.map(&:name)).to eq(["Grizzly Bears", "Grizzly Bears"])
