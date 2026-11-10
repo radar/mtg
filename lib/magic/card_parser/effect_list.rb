@@ -15,7 +15,8 @@ module Magic
 
       MULTI_SENTENCE_SPANS = [Effects::EachPlayerMayWheelForEnergyPaid::SPAN, Effects::OpponentExilesTopThreeYouMayPlay::SPAN,
                                Effects::GainControlBecomesVampire::SPAN, Effects::OpponentExilesThreeZonesCastFree::SPAN,
-                               Effects::TokenThenDamageForCreaturesIfRed::SPAN].freeze
+                               Effects::TokenThenDamageForCreaturesIfRed::SPAN,
+                               Effects::TokenThenMillDeathtouchIfBlack::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
