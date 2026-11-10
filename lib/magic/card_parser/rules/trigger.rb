@@ -277,13 +277,19 @@ module Magic
         INTERVENING_IF = /\Aif (?<condition>[^,]+), (?<rest>.+)\z/
 
         # "Mobilize N" / "Mobilize X, where X is <count>" is a keyword for this attack trigger.
-        MOBILIZE = /\AMobilize (?<amount>\w+)(?<where>, where X is [^.]+)?\.?\z/
+        SUPPORT = /\A(?<lead>When ~ enters), support (?<amount>[1-4])\.?\z/
+        MOBILIZE =/\AMobilize (?<amount>\w+)(?<where>, where X is [^.]+)?\.?\z/
 
         def self.parse(line)
           text = line.sub(ABILITY_WORD, "")
           if (m = MOBILIZE.match(text))
             text = "Whenever ~ mobilizes, create #{m[:amount]} tapped and attacking 1/1 red Warrior creature tokens#{m[:where]}. " \
                    "Sacrifice them at the beginning of the next end step."
+          end
+          # "When ~ enters, support 2." = a +1/+1 counter on each of up to two other target creatures.
+          if (m = SUPPORT.match(text))
+            words = { 1 => "one", 2 => "two", 3 => "three", 4 => "four" }
+            text = "#{m[:lead]}, put a +1/+1 counter on each of up to #{words.fetch(m[:amount].to_i)} other target creatures."
           end
           KINDS.each do |kind|
             next unless (m = /\A#{kind.pattern}, (?<effects>.+)\z/.match(text))
