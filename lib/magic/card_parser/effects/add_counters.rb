@@ -23,7 +23,7 @@ module Magic
           "an opponent controls" => "battlefield.not_controlled_by(controller)",
           "each opponent controls" => "battlefield.not_controlled_by(controller)"
         }.freeze
-        EACH = /each (?<other>other )?(?<colorless>colorless )?(?:(?<etype>(?-i:#{PermanentTarget::CREATURE_TYPES})) )?creature(?: (?<ewho>#{EACH_CONTROLLERS.keys.compact.join('|')}))?/
+        EACH = /each (?<other>other )?(?<colorless>colorless )?(?:(?<etype>(?-i:#{PermanentTarget::CREATURE_TYPES}))(?: creature)?|creature)(?: (?<ewho>#{EACH_CONTROLLERS.keys.compact.join('|')}))?/
 
         # The target alternative is PermanentTarget::REFERENCE (not just PATTERN), so
         # "put a counter on it" ("it" = whatever an earlier effect in the same ability

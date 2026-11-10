@@ -196,6 +196,7 @@ isn't supported.
 - `SearchBasicLandsSplit`: "Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle." is two `game.search_library` calls (the choices are asked last-search-first).
 - `DoublePower` ("Until end of turn, double target creature's power and it gains first strike", Legion Leadership): `pump target, target.power, 0` plus `give_keyword`s, so the doubling reads power at resolution.
 - `Rules::ChooseCreatureType` ("As ~ enters, choose a creature type.", Urza's Incubator): ETB trigger adding `Choice::ChooseCreatureTypeForPermanent`; the answer lands in `permanent.chosen_creature_type`. `Rules::CostReduction` takes "spells of the chosen type cost {N} less" (`chosen_type`), which taxes/reduces every player's spells of that type and does nothing until a type is chosen.
+- `AddCounters` "each" form accepts a bare creature type without the word "creature" ("Put a +1/+1 counter on each Cat you control.", Ajani, Nacatl Pariah).
 - `DealDamage` also has untargeted recipients (`UNTARGETED`): each opponent, you, each player, each creature, each creature and each player, each creature and planeswalker your opponents control (Ral and the Implicit Maze I).
 - "It" / "that creature" ("Untap it.", "It gains haste until end of turn.") is
   `PermanentTarget::PRONOUN`: the effect's `earlier_target?` is true and it acts on
