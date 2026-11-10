@@ -330,7 +330,7 @@ RSpec.describe Magic::CardParser::Effect do
     )
     expect(described_class.parse("Remove a +2/+2 counter from ~.")).to be_nil
     expect(described_class.parse("Sacrifice ~.").resolve_call).to eq("sacrifice #{this}")
-    expect(described_class.parse("sacrifice it.".capitalize)).to eq(e.const_get(:SacrificeSelf).new)
+    expect(described_class.parse("sacrifice it.".capitalize)).to eq(e.const_get(:SacrificeSelf).new(unless_escaped: false))
   end
 
   it "puts counters on ~ itself, untargeted" do
