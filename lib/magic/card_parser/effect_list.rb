@@ -68,6 +68,8 @@ module Magic
           return Number.with_x(count) { parse(text.sub(WHERE_X, "")) }
         elsif (m = EQUAL_TO.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           rewritten = text.sub(EQUAL_TO) { m[:noun] == "cards" ? "#{m[:verb]} X cards" : "#{m[:verb]} X life" }
+          # "draw cards equal to its power. If you do, discard that many cards": the same count.
+          rewritten = rewritten.sub(/\bdiscard that many cards\b/i, "discard X cards") if m[:verb].downcase == "draw"
           return Number.with_x(count) { parse(rewritten) }
         elsif (m = LIFE_FOR_EACH.match(text)) && !Number.x_bound? && (count = Count.parse(m[:what], this: Effect::THIS))
           rewritten = text.sub(LIFE_FOR_EACH) { "#{m[:verb]} X life" }
