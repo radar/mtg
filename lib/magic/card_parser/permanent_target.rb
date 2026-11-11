@@ -23,7 +23,9 @@ module Magic
                  "creature or enchantment" => %w[creatures enchantments], "creature or planeswalker" => %w[creatures planeswalkers],
                  "artifact or land" => %w[artifacts lands], "creature or land" => %w[creatures lands],
                  "artifact, enchantment, or land" => %w[artifacts enchantments lands],
-                 "artifact, creature, or enchantment" => %w[artifacts creatures enchantments] }.freeze
+                 "artifact, creature, or enchantment" => %w[artifacts creatures enchantments],
+                 # Vivien Reid: "with flying" qualifies only the creature.
+                 "artifact, enchantment, or creature with flying" => ["artifacts", "enchantments", "creatures.select { _1.has_keyword?(Keywords::FLYING) }"] }.freeze
       COLORS = %w[white blue black red green].freeze
       # "nonblack", "non-Human"-free: a color, "basic" or card type the candidates must not be.
       NEGATIONS = (COLORS + %w[basic creature artifact enchantment]).freeze
