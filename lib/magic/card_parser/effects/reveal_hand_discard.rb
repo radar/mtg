@@ -10,12 +10,16 @@ module Magic
       class RevealHandDiscard < Data.define(:excluded_types)
         include Effect
 
-        LINE = /\ATarget opponent reveals their hand\. You choose an? (?:(?<filter>non[a-z]+(?:, non[a-z]+)*) )?card from it\. That player discards that card\.?\z/i
+        LINE = /\ATarget opponent reveals their hand\. You choose an? (?:(?<filter>non[a-z]+(?:, non[a-z]+)*) )?(?<permanent>permanent )?card from it\. That player discards that card\.?\z/i
+        NON_PERMANENT_TYPES = %w[Instant Sorcery].freeze
 
+        # "a nonland permanent card" (Auntie's Sentence): a permanent card is any card but an instant or sorcery.
         def self.parse(text)
           return unless (m = LINE.match(text))
 
-          new(excluded_types: m[:filter].to_s.split(", ").map { _1.downcase.delete_prefix("non").capitalize })
+          excluded = m[:filter].to_s.split(", ").map { _1.downcase.delete_prefix("non").capitalize }
+          excluded |= NON_PERMANENT_TYPES if m[:permanent]
+          new(excluded_types: excluded)
         end
 
         def target_choices = "game.opponents(controller)"
