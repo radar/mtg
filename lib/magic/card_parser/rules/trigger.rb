@@ -258,6 +258,9 @@ module Magic
           Kind.new(/#{WHEN} (?:equipped|enchanted) creature becomes untapped/, "AttachedCreatureUntapsTrigger", "TriggeredAbility",
                    :event_handlers, "Events::PermanentUntapped", "actor.attached_to && event.permanent == actor.attached_to",
                    %i[equipment aura]),
+          # "Whenever an opponent discards a card, ..." (Tinybones, Bauble Burglar): "it" is `event.card`.
+          Kind.new(/#{WHEN} (?<who>you|an opponent|a player) discards? a card/, "CardDiscardedTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CardDiscarded", ->(m) { LIFE_GAINERS.fetch(m[:who]) }, PERMANENT_KINDS),
           # "When you sacrifice ~, ..." (Ordeal of Nylea).
           Kind.new(/When you sacrifice ~/, "SacrificedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentSacrificed", "event.permanent == actor", PERMANENT_KINDS),

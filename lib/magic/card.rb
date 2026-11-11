@@ -27,6 +27,8 @@ module Magic
     # A dream counter (Goliath Daydreamer) on a card in exile; lost when it leaves exile.
     # `exile_with_dream_counter` marks a spell that will go to exile with one as it resolves.
     attr_accessor :dream_counter, :exile_with_dream_counter
+    # A stash counter on a card in exile (Tinybones, Bauble Burglar); gone once the card leaves exile.
+    attr_accessor :stash_counter
     # Gift: true while this spell resolves (or is a permanent entering) after its caster promised the gift.
     attr_writer :gift_promised
     # Suspend (and "exile it with three time counters on it"): the time counters on a card in exile, and how many a spell
@@ -513,6 +515,7 @@ module Magic
       @spell_keywords = nil
       @on_adventure = false unless zone&.exile?
       @dream_counter = false unless zone&.exile?
+      @stash_counter = false unless zone&.exile?
       @exile_with_dream_counter = false
       @time_counters = nil unless zone&.exile?
       @exile_with_time_counters = nil
@@ -593,12 +596,20 @@ module Magic
 
     # A discarded card with madness (`madness_cost`) is exiled and its owner may cast it for that cost
     # (`Choice::Madness`).
+    #
+    # Every discard notifies `Events::CardDiscarded` ("Whenever an opponent discards a card", Tinybones).
     def discard!(by: nil)
-      return if discarded_by_opponent!(by)
-      return move_zone!(to: zone.owner.graveyard) unless respond_to?(:madness_cost) && zone&.hand?
-
-      move_zone!(to: exile)
-      game.choices.add(Choice::Madness.new(actor: self, card: self))
+      player = zone&.owner || owner
+      if discarded_by_opponent!(by)
+        result = nil
+      elsif respond_to?(:madness_cost) && zone&.hand?
+        move_zone!(to: exile)
+        game.choices.add(Choice::Madness.new(actor: self, card: self))
+      else
+        result = move_zone!(to: zone.owner.graveyard)
+      end
+      game.notify!(Events::CardDiscarded.new(card: self, player:))
+      result
     end
 
     def exile!
