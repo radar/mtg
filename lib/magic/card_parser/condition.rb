@@ -43,6 +43,7 @@ module Magic
         "a creature died this turn" => "creature_died_this_turn?",
         "a creature entered the battlefield under your control this turn" => "creature_entered_this_turn?",
         "another creature entered the battlefield under your control this turn" => "creature_entered_this_turn?(except: source)",
+        "a creature is attacking you" => "game.current_turn.attacks.any? { _1.target == controller }",
         "~ is modified" => "source.modified?",
         "it's modified" => "source.modified?"
       }.freeze
