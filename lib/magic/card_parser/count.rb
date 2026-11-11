@@ -21,6 +21,9 @@ module Magic
       # "colorless permanent you control" / "other colorless creature you control".
       COLORLESS = /\A(?<other>other )?colorless (?<kind>permanent|creature) you control\z/
 
+      # "basic Island you control" (Tempest Djinn): basic lands of one land type.
+      BASIC_LAND_TYPE = /\Abasic (?<type>Plains|Islands?|Swamps?|Mountains?|Forests?) you control\z/
+
       # "creature and/or enchantment you control": permanents of either type.
       EITHER_TYPE = %r{\A(?<a>#{TYPE}) (?:and/or|or|and) (?<b>#{TYPE}) you control\z}
 
@@ -138,7 +141,9 @@ module Magic
         end
 
         text = text.delete_prefix("the number of ")
-        if (m = COLORLESS.match(text))
+        if (m = BASIC_LAND_TYPE.match(text))
+          "controller.lands.basic_lands.by_type(#{m[:type].delete_suffix('s').sub('Plain', 'Plains').inspect}).count"
+        elsif (m = COLORLESS.match(text))
           kind = m[:kind] == "creature" ? "creatures" : "permanents"
           "controller.#{kind}#{".except(#{this})" if m[:other]}.count(&:colorless?)"
         elsif (m = EITHER_TYPE.match(text))
