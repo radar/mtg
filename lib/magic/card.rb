@@ -348,8 +348,14 @@ module Magic
       # "~ enters with two +1/+1 counters on it."
       # "~ enters with a divinity counter on it if you cast it from your hand." (`if_cast_from_hand: true`:
       # Permanent.enter adds it only for a spell cast from the hand.)
-      def enters_with_counters(counter_type, amount, if_cast_from_hand: false)
-        define_method(if_cast_from_hand ? :entering_counters_if_cast_from_hand : :entering_counters) { { counter_type => amount } }
+      # "~ enters with eight revival counters on it if you cast it." (`if_cast: true`, Nine-Lives Familiar: cast from
+      # anywhere.)
+      def enters_with_counters(counter_type, amount, if_cast_from_hand: false, if_cast: false)
+        method = if if_cast then :entering_counters_if_cast
+                 elsif if_cast_from_hand then :entering_counters_if_cast_from_hand
+                 else :entering_counters
+                 end
+        define_method(method) { { counter_type => amount } }
       end
 
       def additional_lands_per_turn(amount)
@@ -651,6 +657,11 @@ module Magic
 
     # Counters it enters with only when cast from the hand (Myojin of Night's Reach).
     def entering_counters_if_cast_from_hand
+      {}
+    end
+
+    # Counters it enters with only when cast, from any zone (Nine-Lives Familiar).
+    def entering_counters_if_cast
       {}
     end
 

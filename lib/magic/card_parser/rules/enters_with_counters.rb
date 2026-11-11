@@ -16,8 +16,10 @@ module Magic
       class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand, :condition)
         include Rule
 
-        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?:(?<hand> if you cast it from your hand)| if (?<if>[^.]+))?\.?\z}
+        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?:(?<hand> if you cast it from your hand)|(?<cast> if you cast it)| if (?<if>[^.]+))?\.?\z}
 
+        # "~ enters with eight revival counters on it if you cast it." (Nine-Lives Familiar): `cast_from_hand: :any`
+        # renders `if_cast: true` (cast from any zone).
         def initialize(amount:, counter_type:, cast_from_hand: false, condition: nil) = super
 
         def self.parse(line)
@@ -45,7 +47,7 @@ module Magic
             return new(amount: count, counter_type: type)
           end
 
-          new(amount: Number.parse(m[:amount]), counter_type: type, cast_from_hand: !m[:hand].nil?)
+          new(amount: Number.parse(m[:amount]), counter_type: type, cast_from_hand: m[:cast] ? :any : !m[:hand].nil?)
         rescue RuntimeError => e
           raise unless e.message.start_with?("Unknown counter type")
         end
@@ -59,7 +61,10 @@ module Magic
             return "def entering_counters\n  controller = self.controller || owner\n  " \
                    "(#{condition}) ? { #{counter_type.inspect} => #{amount} } : {}\nend\n"
           end
-          return "enters_with_counters #{counter_type.inspect}, #{amount}#{', if_cast_from_hand: true' if cast_from_hand}\n" if amount.is_a?(Integer)
+          if amount.is_a?(Integer)
+            option = { any: ", if_cast: true", true => ", if_cast_from_hand: true" }[cast_from_hand]
+            return "enters_with_counters #{counter_type.inspect}, #{amount}#{option}\n"
+          end
 
           # A card in hand has no controller yet; the one casting it is the owner (or its controller on the stack).
           "def entering_counters\n  controller = self.controller || owner\n  { #{counter_type.inspect} => #{amount} }\nend\n"

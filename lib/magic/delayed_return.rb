@@ -8,8 +8,10 @@ module Magic
   # "If it entered under your control, put a +1/+1 counter on <source>": pass `reward_for: player, reward_to: permanent`
   # (and optionally `reward_counter:`). Plain data rather than a lambda, so the game stays marshalable.
   class DelayedReturn
-    def initialize(game:, cards:, counters: {}, enters_tapped: false, reward_for: nil, reward_to: nil, reward_counter: "+1/+1")
+    # `from: :graveyard`: the cards come back from the graveyard instead (Nine-Lives Familiar's dies trigger).
+    def initialize(game:, cards:, counters: {}, enters_tapped: false, reward_for: nil, reward_to: nil, reward_counter: "+1/+1", from: :exile)
       @game = game
+      @from = from
       @cards = cards
       @counters = counters
       @enters_tapped = enters_tapped
@@ -24,12 +26,15 @@ module Magic
       @game.unsubscribe(self)
       @cards.each do |card|
         # A token's "card" is the token itself, which has no zone: it ceased to exist in exile.
-        next unless card.respond_to?(:zone) && card.zone&.exile?
+        next unless card.respond_to?(:zone)
+        next unless @from == :graveyard ? card.zone&.graveyard? : card.zone&.exile?
 
-        permanent = card.resolve!(enters_tapped: @enters_tapped, controller: card.owner)
+        # Put onto the battlefield, not cast: "if you cast it" counters (Nine-Lives Familiar) don't apply, and the
+        # counters are on it as it enters.
+        permanent = Permanent.put_onto_battlefield(game: @game, card:, owner: card.owner, from_zone: card.zone,
+                                                   enters_tapped: @enters_tapped, counters: @counters)
         next unless permanent
 
-        @counters.each { |type, amount| permanent.add_counter(type, amount: amount) }
         reward! if permanent.controller == @reward_for
       end
     end

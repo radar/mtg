@@ -125,7 +125,7 @@ module Magic
       permanent.entered_from_zone = origin_zone
       permanent.tap! if enters_tapped
       permanent.attach_to!(attach_to) if attach_to
-      add_entering_counters(permanent:, card: entering, value_for_x:, cast_from_hand: cast && origin_zone&.hand?, cast_from_graveyard: cast && origin_zone&.graveyard?)
+      add_entering_counters(permanent:, card: entering, value_for_x:, cast:, cast_from_hand: cast && origin_zone&.hand?, cast_from_graveyard: cast && origin_zone&.graveyard?)
       card.extra_entering_counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) } if card.respond_to?(:extra_entering_counters)
       counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) }
       permanent.move_zone!(from: from_zone, to: game.battlefield)
@@ -137,8 +137,9 @@ module Magic
     private_class_method :enter
 
     # `card` is the permanent's face: a face-down permanent has no abilities, so none of the card's "enters with counters".
-    def self.add_entering_counters(permanent:, card:, value_for_x:, cast_from_hand:, cast_from_graveyard:)
+    def self.add_entering_counters(permanent:, card:, value_for_x:, cast:, cast_from_hand:, cast_from_graveyard:)
       counters = card.entering_counters.to_a
+      counters += card.entering_counters_if_cast.to_a if cast
       # "enters with X +1/+1 counters" (Jacked Rabbit's ravenous): the X it was cast with.
       counters += card.entering_counters_for_x(value_for_x.to_i).to_a if value_for_x
       counters += card.entering_counters_if_cast_from_hand.to_a if cast_from_hand
