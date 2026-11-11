@@ -17,7 +17,9 @@ module Magic
       MANY = /\Ayou control (?<amount>\d+|\w+) or more (?<types>#{Count::TYPE})\z/
       NONE = /\Ayou control no (?<other>other )?(?<types>#{Count::TYPE})\z/
       LIFE = /\A(?<who>you have|an opponent has) (?<amount>\d+|\w+) or (?<cmp>more|less) life\z/
-      GRAVEYARD = /\Athere are (?<amount>\d+|\w+) or more (?:(?<type>creature|land|enchantment|#{Count::INSTANT_OR_SORCERY}) )?cards in your graveyard\z/
+      # "you control seven or more lands and/or Treefolk" (Tend the Sprigs): permanents that are either, counted once.
+      MANY_EITHER = %r{\Ayou control (?<amount>\d+|\w+) or more (?<a>#{Count::TYPE}) and/or (?<b>#{Count::TYPE})\z}
+      GRAVEYARD =/\Athere are (?<amount>\d+|\w+) or more (?:(?<type>creature|land|enchantment|#{Count::INSTANT_OR_SORCERY}) )?cards in your graveyard\z/
       # "you've gained 3 or more life this turn".
       GAINED_LIFE = /\Ayou've gained (?<amount>\d+|\w+) or more life this turn\z/
       # "you've drawn three or more cards this turn" (Kami of Jealous Thirst).
@@ -72,6 +74,8 @@ module Magic
           "#{permanents(m[:type])}#{'.except(source)' if m[:another]}.any?"
         elsif (m = MANY.match(text))
           "#{permanents(singular(m[:types]))}.count >= #{Number.parse(m[:amount])}"
+        elsif (m = MANY_EITHER.match(text))
+          "(#{permanents(singular(m[:a]))}.to_a | #{permanents(singular(m[:b]))}.to_a).count >= #{Number.parse(m[:amount])}"
         elsif (m = NONE.match(text))
           "#{permanents(singular(m[:types]))}#{'.except(source)' if m[:other]}.none?"
         elsif (m = LIFE.match(text))
