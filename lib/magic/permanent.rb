@@ -996,6 +996,16 @@ module Magic
       @must_be_blocked_on_turn = game.current_turn.number
     end
 
+    # "Prevent all combat damage that would be dealt to it this turn." (Fleeting Flight); `Effects::DealCombatDamage`
+    # checks it.
+    def prevent_combat_damage_to_this_turn!
+      @combat_damage_prevented_on_turn = game.current_turn.number
+    end
+
+    def combat_damage_to_prevented_this_turn?
+      !@combat_damage_prevented_on_turn.nil? && @combat_damage_prevented_on_turn == game.current_turn.number
+    end
+
     def must_be_blocked_this_turn?
       !@must_be_blocked_on_turn.nil? && @must_be_blocked_on_turn == game.current_turn.number
     end

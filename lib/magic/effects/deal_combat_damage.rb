@@ -11,6 +11,7 @@ module Magic
       def resolve!
         return if damage_prevented?
         return if game.current_turn.combat_damage_prevented_from?(source)
+        return if target.respond_to?(:combat_damage_to_prevented_this_turn?) && target.combat_damage_to_prevented_this_turn? && !damage_cant_be_prevented?
 
         if target.player? && source.has_keyword?(Magic::Keywords::Toxic)
           source.trigger_effect(

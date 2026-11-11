@@ -12,8 +12,7 @@ module Magic
 
       # Protection: damage from a source the target is protected from is prevented.
       def damage_prevented?
-        return false if game.current_turn&.damage_cant_be_prevented?
-        return false if game.battlefield.static_abilities.any? { _1.respond_to?(:damage_cant_be_prevented?) && _1.damage_cant_be_prevented? }
+        return false if damage_cant_be_prevented?
 
         return true if target.respond_to?(:prevents_damage?) && target.prevents_damage?
         return true if damage_prevented_by_static_ability?
@@ -22,6 +21,12 @@ module Magic
 
         origin = source.respond_to?(:colors) ? source : (source.source if source.respond_to?(:source))
         !origin.nil? && target.protected_from?(origin)
+      end
+
+      def damage_cant_be_prevented?
+        return true if game.current_turn&.damage_cant_be_prevented?
+
+        game.battlefield.static_abilities.any? { _1.respond_to?(:damage_cant_be_prevented?) && _1.damage_cant_be_prevented? }
       end
 
       # A battlefield static ability may answer `prevents_damage_from?(source)` ("Prevent all damage that would be
