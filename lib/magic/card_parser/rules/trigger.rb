@@ -198,6 +198,9 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>you|an opponent|a player) gains? life/, "LifeGainTrigger", "TriggeredAbility",
                    :event_handlers, "Events::LifeGain", ->(m) { LIFE_GAINERS.fetch(m[:who]) }, PERMANENT_KINDS),
+          # "Whenever an opponent loses life, you gain that much life." (Bloodthirsty Conqueror): "that much" is `event.life`.
+          Kind.new(/#{WHEN} (?<who>you|an opponent|a player) loses? life/, "LifeLossTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::LifeLoss", ->(m) { LIFE_GAINERS.fetch(m[:who]) }, PERMANENT_KINDS),
           Kind.new(/At the beginning of your upkeep/, "UpkeepTrigger", "TriggeredAbility::BeginningOfYourUpkeep",
                    :event_handlers, "Events::BeginningOfUpkeep", nil, PERMANENT_KINDS),
           Kind.new(/At the beginning of your first main phase/, "MainPhaseTrigger", "TriggeredAbility",
@@ -431,6 +434,8 @@ module Magic
         ABILITY_WORD = /\A[A-Z][a-z]+(?: [a-z]+)* — /
         # Triggers whose event has `damage`, for "that many".
         DAMAGE_KINDS = %w[CombatDamageTrigger AttachedCreatureCombatDamageTrigger CreatureCombatDamageOnYourTurnTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
+        # Triggers whose "that much" is an amount on the event.
+        THAT_MUCH = { "EnergyGainedTrigger" => "event.amount", "LifeLossTrigger" => "event.life" }.freeze
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
@@ -523,9 +528,9 @@ module Magic
               return new(kind:, condition:, effect_list:)
             end
 
-            # "~ deals that much damage to any target": the energy gained.
-            if kind.name == "EnergyGainedTrigger" && effects.match?(/\bthat much\b/)
-              effect_list = Number.with_x("event.amount") { EffectList.parse(effects.gsub(/\bthat much\b/, "X")) } or return
+            # "~ deals that much damage to any target": the energy gained / the life lost.
+            if (that_much = THAT_MUCH[kind.name]) && effects.match?(/\bthat much\b/)
+              effect_list = Number.with_x(that_much) { EffectList.parse(effects.gsub(/\bthat much\b/, "X")) } or return
               return new(kind:, condition:, effect_list:)
             end
 
