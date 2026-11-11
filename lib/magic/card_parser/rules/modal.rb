@@ -26,10 +26,16 @@ module Magic
       #
       # "Choose one. If ~'s additional cost was paid, choose both instead." (Pyrrhic Strike) is a spell header
       # (`all_if_paid`): `choose_modes 1, all_if_paid: true` takes every mode once the card's `kicker_cost` is paid.
-      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy, :costs, :all_if_paid)
+      #
+      # Any other event trigger row of `Trigger::KINDS` ("At the beginning of your end step", "Whenever a land you control
+      # enters", "Whenever you cast a noncreature spell") takes ", choose one —" too, with an optional intervening
+      # "if <condition>" (Wardens of the Cycle), read like `Trigger` reads it. "choose one that hasn't been chosen —"
+      # (Demonic Pact, `unchosen`) offers only the modes this permanent hasn't chosen before (`Permanent#choose_mode!`),
+      # and skipping the choice takes the first mode left, since a mode is mandatory.
+      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy, :costs, :all_if_paid, :unchosen)
         include Rule
 
-        def initialize(costs: nil, all_if_paid: false, **rest) = super(costs:, all_if_paid:, **rest)
+        def initialize(costs: nil, all_if_paid: false, unchosen: false, **rest) = super(costs:, all_if_paid:, unchosen:, **rest)
 
         HEADER = /\A(?:(?<trigger>When(?:ever)? ~ enters), )?[Cc]hoose (?<choose>one|one or both|one or more|two) [—-]\z/
         CAST_HEADER = /\AWhen you cast ~, choose one\. If (?:it|~) was kicked, choose both instead\.\z/
@@ -37,6 +43,29 @@ module Magic
         PAID_HEADER = /\AChoose one\. If ~'s additional cost was paid, choose both instead\.\z/
         BULLET =/\A• (?<text>.+)\z/
         ACTIVATED_HEADER = /\A(?<costs>#{ActivatedAbility::COST}(?:, #{ActivatedAbility::COST})*): [Cc]hoose one [—-]\z/
+        # The end of "<trigger>[, if <condition>], choose one[ that hasn't been chosen] —"; what precedes it is a trigger row.
+        TRIGGER_TAIL = /, (?:if (?<condition>[^,]+), )?choose one(?<unchosen> that hasn't been chosen)? [—-]\z/
+
+        # "<event trigger>[, if <condition>], choose one —": the header of a modal trigger on any `Trigger::KINDS` row
+        # handled as an event, its `should_perform?` condition rendered into the kind.
+        def self.trigger_header(line)
+          return unless (tail = TRIGGER_TAIL.match(line))
+
+          Trigger::KINDS.each do |kind|
+            next unless kind.hook == :event_handlers && kind.event && (m = /\A#{kind.pattern}\z/.match(tail.pre_match))
+
+            condition = kind.condition.respond_to?(:call) ? kind.condition.call(m) : kind.condition
+            return if condition == false
+
+            if tail[:condition]
+              ruby = Condition.parse(tail[:condition]) or return
+              condition = [condition || "super", "(#{ruby.gsub(/\bsource\b/, 'actor')})"].join(" && ")
+            end
+            return new(choose: "one", modes: [], trigger: true, cast: false, kind: kind.with(condition:), energy: nil,
+                       unchosen: !tail[:unchosen].nil?)
+          end
+          nil
+        end
 
         def self.parse(line)
           if (m = ACTIVATED_HEADER.match(ActivatedAbility.expand_sacrifice_two(line)))
@@ -50,6 +79,8 @@ module Magic
           elsif (m = COMBAT_HEADER.match(line))
             new(choose: "one", modes: [], trigger: true, cast: false, kind: Trigger.kind_named("BeginningOfCombatTrigger"),
                 energy: m[:energy]&.scan("{E}")&.size)
+          elsif (header = trigger_header(line))
+            header
           # A spell's {X} is the mode's `x_value` (Kozilek's Command).
           elsif (m = BULLET.match(line)) && (effect_list = Number.with_x("x_value.to_i") { EffectList.parse(m[:text]) })
             new(choose: nil, modes: [effect_list], trigger: false, cast: false, kind: nil, energy: nil)
@@ -65,7 +96,8 @@ module Magic
           raise UnsupportedCard, "a modal enters trigger only supports \"choose one\"" if headers.first.trigger && headers.first.choose != "one"
 
           header = headers.first
-          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy, costs: header.costs, all_if_paid: header.all_if_paid)]
+          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy, costs: header.costs, all_if_paid: header.all_if_paid,
+              unchosen: header.unchosen)]
         end
 
         def kinds
@@ -134,10 +166,35 @@ module Magic
           names = (1..modes.size).map { "Mode#{_1}" }.join(", ")
           start = if energy
                     "choice = PayEnergyChoice.new(actor:, trigger: self)\n  game.choices.add(choice) if choice.can_pay?"
+                  elsif unchosen
+                    "choice = ModeChoice.new(actor:, trigger: self)\n  game.choices.add(choice) if choice.choices.any?"
                   else
                     "game.choices.add(ModeChoice.new(actor:, trigger: self))"
                   end
           condition = ("def should_perform?\n  #{kind.condition}\nend\n" if kind&.condition)
+          choice_body = if unchosen
+                          <<~RUBY
+                            def choices = MODES.each_index.reject { actor.mode_chosen?(_1) }
+
+                            def resolve!(mode:)
+                              raise ArgumentError, "invalid or already-chosen mode" unless choices.include?(mode)
+
+                              actor.choose_mode!(mode)
+                              MODES.fetch(mode).new(event: @trigger.event, actor:).call
+                            end
+
+                            # A mode is mandatory, so skipping takes the first one left.
+                            def decline! = resolve!(mode: choices.first)
+                          RUBY
+                        else
+                          <<~RUBY
+                            def choices = MODES.each_index.to_a
+
+                            def resolve!(mode:)
+                              MODES.fetch(mode).new(event: @trigger.event, actor:).call
+                            end
+                          RUBY
+                        end
           body = [condition, *mode_classes, (energy_source if energy), <<~RUBY].compact
             MODES = [#{names}].freeze
 
@@ -147,12 +204,7 @@ module Magic
                 @trigger = trigger
               end
 
-              def choices = MODES.each_index.to_a
-
-              def resolve!(mode:)
-                MODES.fetch(mode).new(event: @trigger.event, actor:).call
-              end
-            end
+            #{choice_body.gsub(/^(?=.)/, '  ')}end
 
             def call
               #{cast ? 'return MODES.each { _1.new(event:, actor:).call } if spell.kicker_cost.paid?' + "\n\n  " : ''}#{start}
