@@ -30,8 +30,8 @@ module Magic
         # targeted, e.g. "Tap target creature. Put a stun counter on it.") works too, via
         # #earlier_target? -- see PermanentTarget::Reference. "... for each <Count>" scales
         # the amount.
-        ITEM = %r{(?:\d+|\w+) (?:[+-]1/[+-]1|[a-z]+) counters?}i
-        ITEM_PARTS = %r{\A(?<amount>\d+|\w+) (?<type>[+-]1/[+-]1|[a-z]+) counters?\z}i
+        ITEM = %r{(?:\d+|\w+) (?:[+-]1/[+-]1|first strike|[a-z]+) counters?}i
+        ITEM_PARTS = %r{\A(?<amount>\d+|\w+) (?<type>[+-]1/[+-]1|first strike|[a-z]+) counters?\z}i
         LIST = /#{ITEM}(?:, #{ITEM})*(?:,? and #{ITEM})?/
         # "the entering creature" is what Rules::Trigger rewrites "that creature" to for "Whenever
         # another creature you control enters": `event.permanent`.
@@ -84,7 +84,9 @@ module Magic
           when :entering then add("event.permanent")
           when :each then "#{targets}.each { #{add('_1')} }"
           when :them then "targets.each { #{add('_1')} }" # every target of an earlier "up to N target" effect
-          else add("target")
+          else
+            # "up to one target ... Put a counter on that creature": nothing was chosen, so nothing to put it on.
+            earlier ? "if target\n#{add('target').lines.map { "  #{_1}" }.join}\nend" : add("target")
           end
         end
 
