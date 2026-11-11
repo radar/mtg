@@ -14,8 +14,9 @@ module Magic
     # `requires_type`: only while the player controls a permanent of that type (Flameshape: "if you control a Wizard").
     # `linked_to`: a permanent that remembers its latest exiled card in `state[:linked_exile]`; the permission only holds
     # while that is still this card ("until you exile another card with this artifact").
-    Permission = Data.define(:card, :player, :granted_on_turn, :this_turn, :free, :graveyard, :forever, :any_mana, :pay_life, :requires_type, :linked_to) do
-      def initialize(graveyard: false, forever: false, any_mana: false, pay_life: false, requires_type: nil, linked_to: nil, **args) = super
+    # `while_controlling`: a permanent the player must still control ("for as long as you control ~", Taster of Wares).
+    Permission = Data.define(:card, :player, :granted_on_turn, :this_turn, :free, :graveyard, :forever, :any_mana, :pay_life, :requires_type, :linked_to, :while_controlling) do
+      def initialize(graveyard: false, forever: false, any_mana: false, pay_life: false, requires_type: nil, linked_to: nil, while_controlling: nil, **args) = super
 
       def permits?(game, card, player)
         card.equal?(self.card) && player == self.player && (graveyard ? card.zone&.graveyard? : card.zone&.exile?) &&
@@ -24,7 +25,8 @@ module Magic
 
       def requirement_met?(game)
         (requires_type.nil? || game.battlefield.controlled_by(player).any? { _1.type?(requires_type) }) &&
-          (linked_to.nil? || linked_to.state[:linked_exile].equal?(card))
+          (linked_to.nil? || linked_to.state[:linked_exile].equal?(card)) &&
+          (while_controlling.nil? || game.battlefield.controlled_by(player).any? { _1.equal?(while_controlling) || _1.card.equal?(while_controlling) })
       end
 
       def expired?(game)
@@ -55,6 +57,11 @@ module Magic
     # "For as long as it remains exiled, you may play it if you control a <type>" (Flameshape).
     def grant_while_exiled_if_controlling(card:, player:, type:)
       @permissions << Permission.new(card:, player:, granted_on_turn: @game.current_turn.number, this_turn: false, free: false, forever: true, requires_type: type)
+    end
+
+    # "You may cast it for as long as you control ~, and mana of any type can be spent to cast that spell."
+    def grant_while_controlling(card:, player:, permanent:, any_mana: false)
+      @permissions << Permission.new(card:, player:, granted_on_turn: @game.current_turn.number, this_turn: false, free: false, forever: true, any_mana:, while_controlling: permanent)
     end
 
     # "Exile the top card of your library. You may play it until you exile another card with this artifact": remembers

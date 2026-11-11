@@ -21,6 +21,7 @@ module Magic
                                Effects::SacrificeAnyCreaturesThenSearchForCreature::SPAN,
                                Effects::SearchCreatureOntoBattlefieldIfChosenTypeBeheld::SPAN,
                                Effects::DiesExilePowerCardsPlayOneUntilNextTurn::SPAN,
+                               Effects::OpponentRevealsXExileOneMayCast::SPAN,
                                Effects::ReturnTwoCreaturesDifferentPlayers::SPAN,
                                Effects::DrawThenChooseColorBecomes::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
