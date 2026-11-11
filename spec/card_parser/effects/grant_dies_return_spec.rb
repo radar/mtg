@@ -1,0 +1,119 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require_relative "../card_parser_helpers"
+
+RSpec.describe Magic::CardParser::Effects::GrantDiesReturn do
+  include CardParserHelpers
+  include_context "two player game"
+
+  let(:malice) do
+    "Parsed Undying Malice {B}\nInstant\n" \
+      "Until end of turn, target creature gains \"When ~ dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"\n"
+  end
+
+  let(:fake) do
+    "Parsed Fake Your Own Death {1}{B}\nInstant\n" \
+      "Until end of turn, target creature gets +2/+0 and gains \"When ~ dies, return it to the battlefield tapped under its owner's control and you create a Treasure token.\"\n"
+  end
+
+  before do
+    load_card(malice) unless Magic::Cards.const_defined?(:ParsedUndyingMalice)
+    load_card(fake) unless Magic::Cards.const_defined?(:ParsedFakeYourOwnDeath)
+  end
+
+  def cast!(name, target)
+    card = Card(name, owner: p1).tap { p1.hand.add(_1) }
+    p1.add_mana(black: 2)
+    p1.cast(card:) do |action|
+      card.mana_value == 1 ? action.pay_mana(black: 1) : action.pay_mana(generic: { black: 1 }, black: 1)
+      action.targeting(target)
+    end
+    game.stack.resolve!
+    game.settle!
+  end
+
+  def kill!(permanent)
+    permanent.destroy!
+    game.settle!
+  end
+
+  def bears(player) = player.creatures.select { _1.name == "Grizzly Bears" }
+  def treasures(player) = player.permanents.select { _1.name == "Treasure" }
+
+  it "is supported" do
+    expect(Magic::CardParser::Coverage.check(malice)).to be_supported
+    expect(Magic::CardParser::Coverage.check(fake)).to be_supported
+  end
+
+  context "Undying Malice" do
+    it "returns the creature tapped with a +1/+1 counter when it dies this turn" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p1)
+      cast!("Parsed Undying Malice", bear)
+      kill!(bear)
+
+      returned = bears(p1).first
+      expect(returned).not_to be_nil
+      expect(returned).not_to eq(bear)
+      expect(returned.tapped?).to be(true)
+      expect(returned.power).to eq(3)
+      expect(p1.graveyard.cards.map(&:name)).not_to include("Grizzly Bears")
+    end
+
+    it "returns an opponent's creature under its owner's control" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p2)
+      cast!("Parsed Undying Malice", bear)
+      kill!(bear)
+
+      expect(bears(p2).size).to eq(1)
+      expect(bears(p1)).to be_empty
+    end
+
+    it "does nothing once the turn is over" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p1)
+      cast!("Parsed Undying Malice", bear)
+      current_turn.end!
+      current_turn.cleanup!
+      game.next_turn
+      kill!(bear)
+
+      expect(bears(p1)).to be_empty
+      expect(p1.graveyard.cards.map(&:name)).to include("Grizzly Bears")
+    end
+
+    it "doesn't affect other creatures" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p1)
+      other = ResolvePermanent("Grizzly Bears", owner: p1)
+      cast!("Parsed Undying Malice", bear)
+      kill!(other)
+
+      expect(bears(p1)).to eq([bear])
+    end
+  end
+
+  context "Fake Your Own Death" do
+    it "pumps, and on death returns it tapped and its controller creates a Treasure" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p1)
+      cast!("Parsed Fake Your Own Death", bear)
+      expect(bear.power).to eq(4)
+      expect(bear.toughness).to eq(2)
+
+      kill!(bear)
+
+      returned = bears(p1).first
+      expect(returned.tapped?).to be(true)
+      expect(returned.power).to eq(2)
+      expect(treasures(p1).size).to eq(1)
+    end
+
+    it "gives the Treasure to the controller of the creature that died" do
+      bear = ResolvePermanent("Grizzly Bears", owner: p2)
+      cast!("Parsed Fake Your Own Death", bear)
+      kill!(bear)
+
+      expect(bears(p2).size).to eq(1)
+      expect(treasures(p2).size).to eq(1)
+      expect(treasures(p1)).to be_empty
+    end
+  end
+end
