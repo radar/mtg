@@ -41,4 +41,32 @@ RSpec.describe Magic::CardParser::Rules::SpellsCantBeCountered do
       expect(Card("Grizzly Bears", owner: p1).can_be_countered?).to be(true)
     end
   end
+
+  describe "instant and sorcery spells only (Sphinx of the Final Word)" do
+    let(:text) do
+      "Parsed Final Sphinx {5}{U}{U}\nCreature — Sphinx\nThis spell can't be countered.\nFlying\nHexproof\n" \
+        "Instant and sorcery spells you control can't be countered.\n5/5\n"
+    end
+
+    before do
+      expect(Magic::CardParser::Coverage.check(text)).to be_supported
+      load_card(text)
+      go_to_main_phase!
+    end
+
+    it "protects its controller's instants and sorceries, not other spells or the opponent's, until it leaves" do
+      sphinx = ResolvePermanent("Parsed Final Sphinx", owner: p1)
+
+      expect(Card("Shock", owner: p1).can_be_countered?).to be(false)
+      expect(Card("Duress", owner: p1).can_be_countered?).to be(false)
+      expect(Card("Grizzly Bears", owner: p1).can_be_countered?).to be(true)
+      expect(Card("Shock", owner: p2).can_be_countered?).to be(true)
+      expect(Card("Parsed Final Sphinx", owner: p1).can_be_countered?).to be(false)
+
+      sphinx.destroy!
+      game.settle!
+
+      expect(Card("Shock", owner: p1).can_be_countered?).to be(true)
+    end
+  end
 end
