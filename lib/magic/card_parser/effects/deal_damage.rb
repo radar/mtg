@@ -27,6 +27,8 @@ module Magic
           "each creature without flying" => "battlefield.creatures.reject(&:flying?)",
           "each creature with flying" => "battlefield.creatures.select(&:flying?)",
           "each creature and each player" => "(battlefield.creatures + game.players)",
+          "each opponent and each creature they control" =>
+            "game.opponents(controller).flat_map { |o| [o] + o.creatures.to_a }",
           "each creature and planeswalker your opponents control" =>
             "game.opponents(controller).flat_map { |o| o.creatures.to_a + o.planeswalkers.to_a }"
         }.freeze
@@ -40,8 +42,13 @@ module Magic
           end
           return unless (m = LINE.match(text)) && (TARGETS.key?(m[:targets]) || UNTARGETED.key?(m[:targets]) || m[:targets] == PLAYER_CREATURES || creature_target(m[:targets]))
 
+          # A bare X is the spell's own X (its {X} cost or the X it blighted): `Cast#resolve!` passes it.
+          return new(amount: "value_for_x", targets: m[:targets]) if m[:amount] == "X" && !Number.x_bound? && m[:targets] == "each opponent and each creature they control"
+
           new(amount: Number.parse(m[:amount]), targets: m[:targets])
         end
+
+        def uses_x? = amount == "value_for_x"
 
         # "target tapped creature", "target creature with flying": a creature qualified the
         # way PermanentTarget knows.
