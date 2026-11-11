@@ -277,7 +277,8 @@ module Magic
         choices, statements = render(effects, Context.new(this:, targets_in_scope: true))
         sections = definitions + choices
         divided = targeted.one? && targeted.first.respond_to?(:divided?) && targeted.first.divided?
-        raise UnsupportedCard, "divided damage is only supported in activated abilities" if divided && this != "source"
+        # A spell divides too (`Actions::Cast#targeting(..., distribution:)`); a mode can't yet.
+        raise UnsupportedCard, "dividing among targets isn't supported in modes" if divided && this == "card"
 
         if divided
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"

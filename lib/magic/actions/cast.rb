@@ -2,6 +2,7 @@ module Magic
   module Actions
     class Cast < Action
       extend Forwardable
+      include DividedTargeting
 
       class InvalidTarget < StandardError; end
       class InvalidModes < StandardError; end
@@ -243,10 +244,18 @@ module Magic
         choices.include?(target) && Targetable.targetable_by?(target, source: card, controller: player, spell: true)
       end
 
-      def targeting(*targets)
+      # A spell that divides an amount among its targets (`divided_amount`, `max_divided_targets`) takes
+      # `distribution: { target => amount }` (rule 601.2d); see DividedTargeting.
+      def targeting(*targets, distribution: nil)
         if card.respond_to?(:multi_target?) && card.multi_target?
           return multi_target(*targets)
         end
+
+        # "Distribute two +1/+1 counters among one or two target creatures" on two targets: one each is the only division.
+        if distribution.nil? && card.respond_to?(:divided_amount) && targets.size == card.divided_amount
+          distribution = targets.to_h { [_1, 1] }
+        end
+        @distribution = divided_distribution(targets, distribution)
 
         targets.each do |target|
           raise InvalidTarget, "Invalid target for #{card.name}: #{target}" unless can_target?(target)
@@ -828,6 +837,7 @@ module Magic
             flashback: flashback?,
             value_for_x: value_for_x || (mana_cost.x && mana_cost.x / card.x_multiplier) || card.x_blighted,
             controller: player,
+            distribution: @distribution,
           )
         end
 
@@ -849,6 +859,9 @@ module Magic
       end
 
       private
+
+      # DividedTargeting: the spell divides the amount.
+      def divided_source = card
 
       # Conspire and replicate (rules 702.78, 702.56): "when you cast this spell, if its cost was paid, copy it" are
       # triggers on the stack above the spell; the copies appear when they resolve.
