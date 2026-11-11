@@ -28,6 +28,9 @@ module Magic
       # (Scavenging Ooze): the condition is on the earlier effect's target, read after it was exiled.
       TARGET_TYPE = /\A(?:Then )?[Ii]f it was an? (?<type>creature|land|artifact|enchantment|instant|sorcery) card, (?<rest>.+)\z/
 
+      # "Create a 3/3 green Raccoon creature token if you control a creature with power 4 or greater." (Sylvan
+      # Scavenging): a trailing "you control" condition, read like CONTROL.
+      TRAILING_CONTROL = /\A(?<rest>[^,]+?) if (?<condition>you control [^,]+?)\.?\z/
       INSTEAD = /,? instead\.?\z/
 
       def self.parse(sentence)
@@ -41,6 +44,8 @@ module Magic
           condition = Condition.parse(m[:condition]) or return
         elsif (m = OTHER_COLORED.match(sentence))
           condition = "battlefield.controlled_by(controller).any? { _1 != #{THIS} && _1.colors.include?(:#{m[:color]}) }"
+        elsif (m = TRAILING_CONTROL.match(sentence))
+          condition = Condition.parse(m[:condition]) or return
         else
           return
         end
