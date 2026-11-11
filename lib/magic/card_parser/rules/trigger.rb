@@ -393,6 +393,11 @@ module Magic
             elsif kind.name == "CastTrigger" && (kicked = KICKED_WITH_ITS.match(effects))
               effects = kicked.post_match
               condition = "spell.kicker_cost.paid_with?(#{ManaCost.parse(kicked[:cost]).to_h.inspect})"
+            elsif kind.name == "EntersTrigger" && (spent = MANA_SPENT.match(effects)) && spent[:was] == "was"
+              # "When ~ enters, if {W}{W} was spent to cast it, ...": the permanent remembers the mana it was cast with.
+              effects = spent.post_match
+              needed = spent[:mana].scan(/[WUBRGC]/).tally.map { |symbol, n| "actor.mana_spent?(#{MANA_SYMBOL_COLORS.fetch(symbol).inspect}, #{n})" }.join(" && ")
+              condition = [condition, needed].compact.join(" && ")
             elsif kind.name == "CastTrigger" && (spent = MANA_SPENT.match(effects))
               effects = spent.post_match
               needed = spent[:mana].scan(/[WUBRGC]/).tally.map { |symbol, n| "spent(#{MANA_SYMBOL_COLORS.fetch(symbol).inspect}) >= #{n}" }.join(" && ")
