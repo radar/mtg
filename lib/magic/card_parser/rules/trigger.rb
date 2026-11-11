@@ -349,7 +349,14 @@ module Magic
           Kind.new(/#{WHEN} you cast a spell during an opponent's turn/, "OpponentsTurnSpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "you? && !controllers_turn?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast a spell from anywhere other than your hand/, "NonHandSpellCastTrigger", "TriggeredAbility::SpellCast",
-                   :event_handlers, "Events::SpellCast", "you? && !event.cast_from_hand?", PERMANENT_KINDS)
+                   :event_handlers, "Events::SpellCast", "you? && !event.cast_from_hand?", PERMANENT_KINDS),
+          # Cards that arrive together (a mill, a sweeper) all queue before any resolves, so only the first queues a trigger.
+          Kind.new(%r{#{WHEN} one or more permanent cards are put into your graveyard from anywhere while ~ has a -1/-1 counter on it},
+                   "PermanentCardsToGraveyardTrigger", "TriggeredAbility", :event_handlers, "Events::CardEnteredZone",
+                   "event.to.graveyard? && event.to.owner == controller && event.card.permanent? && " \
+                   "actor.counters.of_type(Counters::Minus1Minus1).any? && " \
+                   "[*game.pending_triggers, *game.stack.abilities].none? { _1.is_a?(self.class) && _1.actor == actor }",
+                   %i[creature])
         ].freeze
 
         # An italic ability word ("Landfall — ") is flavour; the rest is the trigger.
