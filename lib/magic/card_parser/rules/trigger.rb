@@ -270,6 +270,15 @@ module Magic
                    "Events::AttackDeclared", "event.attack.attacker == actor && event.attack.target.is_a?(Magic::Player)", %i[creature]),
           Kind.new(/#{WHEN} ~ attacks/, "AttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.attacks.any? { _1.attacker == actor }", %i[creature]),
+          # "Whenever ~ attacks while you control a creature with power 4 or greater, ..." (Courageous Goblin): a
+          # `Condition` checked as it attacks. A condition `Condition` doesn't know leaves the line unparsed.
+          Kind.new(/#{WHEN} ~ attacks while (?<state>[^,]+)/, "AttacksWhileTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::FinalAttackersDeclared",
+                   lambda { |m|
+                     state = Condition.parse(m[:state]) or next false
+                     "event.attacks.any? { _1.attacker == actor } && (#{state.gsub(/\bsource\b/, 'actor')})"
+                   },
+                   %i[creature]),
           # "Mobilize N" is rewritten to this by `parse`; it fires like an attack trigger.
           Kind.new(/#{WHEN} ~ mobilizes/, "MobilizeTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.attacks.any? { _1.attacker == actor }", %i[creature]),
@@ -410,7 +419,7 @@ module Magic
             # "Whenever ~ deals combat damage to a player, put a +1/+1 counter on it": "it" is ~ (no target).
             effects = effects.gsub(/\bon it\b/, "on ~") if %w[CombatDamageTrigger AttacksTrigger].include?(kind.name) && (!effects.include?("target") || effects.match?(/\Aput [^.]* on it\. When you do,/))
             # "Whenever ~ attacks, you may pay {E}{E}. If you do, it gains first strike": "it" is ~ (no target).
-            effects = effects.gsub(/\bit (gains?|gets?) /, '~ \1 ') if %w[AttacksTrigger EntersTrigger CountersPutOnThisTrigger].include?(kind.name) && !effects.include?("target")
+            effects = effects.gsub(/\bit (gains?|gets?) /, '~ \1 ') if %w[AttacksTrigger AttacksWhileTrigger EntersTrigger CountersPutOnThisTrigger].include?(kind.name) && !effects.include?("target")
             # "Whenever a creature you control attacks alone, it gets +1/+1 ...": "it" is the lone attacker (`event.attacks.first`).
             effects = effects.gsub(/\bit (gains?|gets?) /, 'the attacking creature \1 ') if kind.name == "CreatureAttacksAloneTrigger" && !effects.include?("target")
             # "... target artifact or enchantment that player controls": the player damaged is the opponent (two-player games only).
@@ -418,6 +427,8 @@ module Magic
             # "... put a +1/+1 counter on that creature": the creature that entered (`event.permanent`).
             effects = effects.gsub(/\bon that creature\b/, "on the entering creature") if %w[CreatureEntersTrigger NontokenCreatureEntersTrigger].include?(kind.name)
             condition =kind.condition.respond_to?(:call) ? kind.condition.call(m) : kind.condition
+            # A condition lambda answers false for a clause it can't render (an unknown "while ...").
+            return if condition == false
             # "When ~ enters, if it was kicked, ..." (kicker).
             if kind.name == "EntersTrigger" && (kicked = KICKED.match(effects))
               effects = kicked.post_match
