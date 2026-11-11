@@ -987,7 +987,17 @@ module Magic
     end
 
     def must_be_blocked?
-      !lost_all_abilities? && face.must_be_blocked?
+      must_be_blocked_this_turn? || (!lost_all_abilities? && face.must_be_blocked?)
+    end
+
+    # "... must be blocked this turn if able." (Joraga Invocation): an effect, not an ability, so losing all
+    # abilities doesn't end it.
+    def must_be_blocked_this_turn!
+      @must_be_blocked_on_turn = game.current_turn.number
+    end
+
+    def must_be_blocked_this_turn?
+      !@must_be_blocked_on_turn.nil? && @must_be_blocked_on_turn == game.current_turn.number
     end
 
     # "This creature can't attack alone." / "...can't block alone." Checked against the whole declared set in combat.

@@ -9,26 +9,32 @@ module Magic
       # control" (the count, `per`, may also follow "until end of turn"; it's
       # taken once, as the effect resolves), "Creatures target player controls get +1/+1". "The attacking creature"
       # is what Rules::Trigger rewrites "it" to for "Whenever a creature you control attacks alone" (the lone attacker).
-      class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn)
+      #
+      # "Each creature you control gets +3/+3 until end of turn and must be blocked this turn if able." (Joraga
+      # Invocation) reads as "Creatures you control get ..."; the trailing clause is `must_be_blocked`
+      # (`Permanent#must_be_blocked_this_turn!`), for the creatures pumped.
+      class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn, :must_be_blocked)
         include Effect
 
         WHO = /(?:(?<self>~)|(?<lone_attacker>the attacking creature)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
         KEYWORDS = /[\w ,]+?/
         PER = /[^.]+?/
-        LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|(?:also )?gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?\.?\z}i
+        LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|(?:also )?gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?(?<must_be_blocked> and must be blocked this turn if able)?\.?\z}i
 
-        def initialize(who:, reference:, power:, toughness:, per:, keywords:, until_next_turn: false) = super
+        def initialize(who:, reference:, power:, toughness:, per:, keywords:, until_next_turn: false, must_be_blocked: false) = super
 
         def self.parse(text)
           # "Until end of turn, creatures you control get +1/+1 and gain haste." (duration first)
           text = "#{$~[:rest]} until end of turn" if /\AUntil end of turn, (?<rest>.+?)\.?\z/i.match(text)
+          # "Each creature you control gets" is "Creatures you control get".
+          text = text.sub(/\AEach (other )?creature you control gets /i) { "#{$1 ? 'Other c' : 'C'}reatures you control get " }
           # "gains haste and gets +X/+0 until end of turn" is "gets +X/+0 and gains haste ...".
           text = text.sub(%r{ gains? (#{KEYWORDS}) and gets? ([+-](?:\d+|X)/[+-](?:\d+|X))}, ' gets \2 and gains \1')
           return unless (m = LINE.match(text))
 
           until_next_turn = m[:duration].downcase == "until your next turn"
           # "Until your next turn" is only supported for a plain power/toughness change.
-          return if until_next_turn && (m[:with] || m[:only] || m[:per] || m[:per_after] || !m[:power])
+          return if until_next_turn && (m[:with] || m[:only] || m[:per] || m[:per_after] || !m[:power] || m[:must_be_blocked])
           return if m[:kind] && !PermanentTarget.creature?(m)
           return if [m[:power], m[:toughness]].any? { _1&.end_with?("X") } && !Number.x_bound?
 
@@ -42,7 +48,7 @@ module Magic
           who = m[:self] ? :self : m[:lone_attacker] ? :lone_attacker : m[:each]&.downcase || (m[:typed] && "typed:#{m[:typed]}") || (:player_creatures if m[:player_creatures]) || (:opponent_creatures if m[:opponent_creatures]) || :target
           reference = PermanentTarget.reference(m) if who == :target
           new(who:, reference:, power: stat(m[:power]), toughness: stat(m[:toughness]), per:,
-              keywords:, until_next_turn:)
+              keywords:, until_next_turn:, must_be_blocked: !!m[:must_be_blocked])
         end
 
         # "+2" -> 2, "+X" -> the Ruby for X, "-X" -> its negation.
@@ -97,6 +103,7 @@ module Magic
             lines << "pump #{target}, #{amount(power)}, #{amount(toughness)}"
           end
           keywords.each { lines << "give_keyword #{target}, #{_1.inspect}" }
+          lines << "#{target}.must_be_blocked_this_turn!" if must_be_blocked
           lines.join("\n")
         end
       end
