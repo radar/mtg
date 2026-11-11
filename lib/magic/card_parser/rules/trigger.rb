@@ -230,6 +230,10 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?:equipped|enchanted) creature attacks/, "AttachedCreatureAttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::CreatureAttacked", "actor.attached_to && event.attacker == actor.attached_to", %i[equipment aura]),
+          # "Whenever equipped creature deals combat damage to a player, create a Treasure token." (Goldvein Pick).
+          Kind.new(/#{WHEN} (?:equipped|enchanted) creature deals combat damage to a player/, "AttachedCreatureCombatDamageTrigger",
+                   "TriggeredAbility", :event_handlers, "Events::CombatDamageDealt",
+                   "actor.attached_to && event.source == actor.attached_to && event.target.is_a?(Magic::Player)", %i[equipment aura]),
           Kind.new(/#{WHEN} one or more creatures you control attack/, "CreaturesAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
           Kind.new(%r{#{WHEN} (?:you put one or more (?<counter>[\w+/-]+) counters on|one or more (?<counter>[\w+/-]+) counters are put on) ~},
@@ -381,7 +385,7 @@ module Magic
         # An italic ability word ("Landfall — ") is flavour; the rest is the trigger.
         ABILITY_WORD = /\A[A-Z][a-z]+(?: [a-z]+)* — /
         # Triggers whose event has `damage`, for "that many".
-        DAMAGE_KINDS = %w[CombatDamageTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
+        DAMAGE_KINDS = %w[CombatDamageTrigger AttachedCreatureCombatDamageTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
