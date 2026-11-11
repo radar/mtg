@@ -27,7 +27,8 @@ module Magic
         SUBTYPE = /(?-i:(?:#{PermanentTarget::CREATURE_TYPES})\b)/
         FILTER = /(?:non-(?<nontype>#{PermanentTarget::CREATURE_TYPES}) )?(?:(?<subtype>#{SUBTYPE}) ?)?(?<kind>#{KIND}(?: or #{KIND})?)?/
         MANA_VALUE = /with mana value (?:(?<n>\d+) or (?<cmp>less|greater)|less than or equal to ~'s power)/i
-        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) |(?<one_or_two>one or two ))?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
+        POWER = /with power (?<pn>\d+) or (?<pcmp>less|greater)/i
+        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) |(?<one_or_two>one or two ))?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}|#{POWER}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -49,6 +50,7 @@ module Magic
         # "non-Bear creature with mana value 2 or less" -> Ruby conditions on `_1`, or nil if unreadable.
         def self.parse_filter(text, with)
           mv = with && MANA_VALUE.match(with)
+          pw = with && POWER.match(with)
           return unless (m = /\A#{FILTER}\z/.match(text))
 
           conditions = []
@@ -60,6 +62,7 @@ module Magic
                           else "_1.mana_value <= #{Effect::THIS}.power"
                           end
           end
+          conditions << "_1.base_power #{pw[:pcmp].downcase == 'less' ? '<=' : '>='} #{pw[:pn]}" if pw
           conditions
         end
 
