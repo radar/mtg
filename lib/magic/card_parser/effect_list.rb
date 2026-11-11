@@ -263,6 +263,10 @@ module Magic
         # Abilities (a planeswalker's, an activated one's) may leave "up to one target" unchosen; a spell can't.
         # ... but "up to N target ..." (an effect with max_targets) is fine on a spell: `targeting(a, b)` takes any number.
         spell_up_to = this != "source" && optional.any? && optional.all? { _1.respond_to?(:targets_as_list?) || (_1.respond_to?(:max_targets) && (!_1.max_targets.is_a?(Integer) || _1.max_targets > 1)) }
+        # "{G}{U}, {T}: Double ... on up to two target creatures ..." (Zimone): an activated ability with up to N targets
+        # takes them as `targets:` and caps them with `max_targets` (`Ability#valid_targets?`).
+        ability_up_to = this == "source" && optional.one? && optional.first.respond_to?(:max_targets) &&
+                        optional.first.max_targets.is_a?(Integer) && optional.first.max_targets > 1
         raise UnsupportedCard, "\"up to one target\" is only supported in triggered and activated abilities" if optional.any? && this != "source" && !spell_up_to
         raise UnsupportedCard, "\"up to one target\" needs to be the only target" if optional.any? && leaves(effects).count(&:target_choices) > 1
 
@@ -290,7 +294,10 @@ module Magic
           sections << method("resolve!(targets:)", statements)
         else
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n" if targeted.any?
-          if spell_up_to
+          if ability_up_to
+            sections << "def max_targets = #{optional.first.max_targets}\n"
+            sections << method("resolve!(targets:)", statements)
+          elsif spell_up_to
             sections << method("resolve!(targets:)", statements)
           elsif optional.any?
             sections << method("resolve!(target: nil)", ["return unless target", *statements])

@@ -10,9 +10,11 @@ module Magic
       @source = source
     end
 
-    # A multi-target ability (`multi_target?`) has one list of choices per target.
+    # A multi-target ability (`multi_target?`) has one list of choices per target. One answering `max_targets` ("up to
+    # two target creatures") takes that many different targets at most.
     def valid_targets?(*targets)
       return targets.each_with_index.all? { |target, index| legal_target?(target, target_choices[index]) } if multi_target?
+      return false if respond_to?(:max_targets) && (targets.size > max_targets || targets.uniq.size < targets.size)
 
       targets.all? { legal_target?(_1, target_choices) }
     end
