@@ -14,7 +14,7 @@ module Magic
       # The card may be any card ("for a card"), a union ("an instant or sorcery card"), and
       # may carry a mana value limit ("a creature card with mana value 6 or greater").
       # "..., reveal it, then shuffle and put that card on top" puts it on top of the library
-      # (`to_zone: :top`).
+      # (`to_zone: :top`). "..., exile it, then shuffle" exiles it with the permanent (`to_zone: :exile_with_source`).
       #
       # "... for up to two basic land cards and/or Gate cards, ..." (Circuitous Route) takes cards of either kind
       # (`also`). "Search ... for a basic land card, put it onto the battlefield, then shuffle. If ~ was kicked,
@@ -27,7 +27,7 @@ module Magic
         WORD = "basic land|land|creature|artifact|enchantment|instant|sorcery|planeswalker|(?-i:[A-Z][a-z]+)"
         COMPARISONS = { "or greater" => ">=", "or less" => "<=" }.freeze
         KICKED = /\A(?<plain>Search your library .+?, then shuffle)\. If ~ was kicked, instead s(?<kicked>earch your library .+?, then shuffle)\.?\z/i
-        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: and\/or (?<also>(?:basic )?(?:#{WORD})) cards)?(?: or an? card with (?<flash>flash))?(?: with mana value (?:(?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?|less than or equal to your devotion to (?<devotion>white|blue|black|red|green)))?(?: with toughness (?<tough>\d+) (?<tcmp>or greater|or less))?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
+        LINE = /\ASearch your library for (?<upto>up to )?(?<amount>\d+|\w+) (?:(?<card>(?:basic )?(?:#{WORD})(?:, (?:#{WORD}))*(?:,? or (?:#{WORD}))?) )?cards?(?: and\/or (?<also>(?:basic )?(?:#{WORD})) cards)?(?: or an? card with (?<flash>flash))?(?: with mana value (?:(?<mv>\d+|\w+)(?: (?<cmp>or greater|or less))?|less than or equal to your devotion to (?<devotion>white|blue|black|red|green)))?(?: with toughness (?<tough>\d+) (?<tcmp>or greater|or less))?(?:, |\. )(?<reveal>reveal (?:it|them|those cards), )?(?:(?:put (?:it|them|those cards|that card) (?:onto the battlefield(?<tapped> tapped)?|into your (?<hand>hand|graveyard))|(?<exile>exile it)), then shuffle|then shuffle and put (?:that card|those cards) (?<top>on top))\.?\z/i
 
         def self.parse(text)
           return parse_kicked(text) if KICKED.match?(text)
@@ -36,6 +36,8 @@ module Magic
           return unless m[:upto] || m[:amount].match?(/\A(?:a|an|one|two|three|four|five)\z/i) || m[:amount].match?(/\A\d+\z/)
 
           to_zone = m[:top] ? :top : (m[:hand] ? m[:hand].downcase.to_sym : :battlefield)
+          # "..., exile it, then shuffle" (Hoarding Dragon): exiled with the permanent, for "the exiled card".
+          to_zone = :exile_with_source if m[:exile]
           mana_value = "#{COMPARISONS.fetch(m[:cmp]&.downcase, '==')} #{Number.parse(m[:mv])}" if m[:mv]
           mana_value = "<= controller.devotion(:#{m[:devotion].downcase})" if m[:devotion]
           toughness = "#{COMPARISONS.fetch(m[:tcmp].downcase)} #{m[:tough]}" if m[:tough]

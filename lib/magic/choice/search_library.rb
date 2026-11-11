@@ -30,6 +30,10 @@ module Magic
         when :graveyard
           # "search your library for a card, put that card into your graveyard, then shuffle" (Vile Entomber).
           targets.map(&:move_to_graveyard!)
+        when :exile_with_source
+          # "search your library for an artifact card, exile it, then shuffle" (Hoarding Dragon): the permanent
+          # remembers the card (`exiled_cards`) for "the exiled card".
+          targets.each { |target| actor.exile_with_this!(target) }
         when :top
           # "...then shuffle and put that card on top": shuffle first, then move it to the top.
           reveal_cards targets if reveal
