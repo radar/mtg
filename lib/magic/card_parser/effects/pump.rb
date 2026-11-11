@@ -16,7 +16,7 @@ module Magic
       class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn, :must_be_blocked)
         include Effect
 
-        WHO = /(?:(?<self>~)|(?<lone_attacker>the attacking creature)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
+        WHO = /(?:(?<self>~)|(?<lone_attacker>the attacking creature)|(?:all )?(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?!All\b)(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
         KEYWORDS = /[\w ,]+?/
         PER = /[^.]+?/
         LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|(?:also )?gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?(?<must_be_blocked> and must be blocked this turn if able)?\.?\z}i
