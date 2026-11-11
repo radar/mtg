@@ -76,6 +76,8 @@ module Magic
 
       # "the number of creatures that died this turn" (Spymaster's Vault), from the turn's event log.
       CREATURES_DIED_THIS_TURN = /\A(?:the number of )?creatures that died this turn\z/
+      # "the number of creatures that entered the battlefield under your control this turn" (Kinbinding).
+      CREATURES_ENTERED_THIS_TURN = /\A(?:the number of )?creatures that entered the battlefield under your control this turn\z/
 
       # "half the number of artifacts you control, rounded down" (or up).
       HALF = /\Ahalf (?<what>.+?), rounded (?<direction>down|up)\z/
@@ -109,6 +111,7 @@ module Magic
         return "event.spell.mana_value" if MANA_VALUE_OF_SPELL.match?(text)
         return "game.current_turn.events.count { |e| e.is_a?(Events::CardDraw) && e.player == controller }" if CARDS_DRAWN_THIS_TURN.match?(text)
         return "game.current_turn.events.count { _1.is_a?(Events::CreatureDied) }" if CREATURES_DIED_THIS_TURN.match?(text)
+        return "game.current_turn.events.count { |e| e.is_a?(Events::EnteredTheBattlefield) && e.permanent.creature? && e.permanent.controller == controller }" if CREATURES_ENTERED_THIS_TURN.match?(text)
         return "controller.opponents_life_lost_this_turn" if OPPONENTS_LIFE_LOST_THIS_TURN.match?(text)
         return "game.current_turn.events.select { |e| e.is_a?(Events::LifeGain) && e.player == controller }.sum(&:life)" if LIFE_GAINED_THIS_TURN.match?(text)
         return "controller.creatures.count { _1 != #{this} && _1.name == #{this}.name }" if OTHER_NAMED_THIS.match?(text)
