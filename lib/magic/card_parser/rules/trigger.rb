@@ -188,9 +188,13 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} a land #{ENTERS_UNDER_YOUR_CONTROL}/, "LandfallTrigger", "TriggeredAbility::Landfall",
                    :event_handlers, "Events::Landfall", "you?", PERMANENT_KINDS),
-          Kind.new(/#{WHEN} you gain life for the first time during each of your turns/, "FirstLifeGainTrigger", "TriggeredAbility",
+          # "... for the first time during each of your turns" / "... for the first time each turn" (Vanguard Seraph).
+          Kind.new(/#{WHEN} you gain life for the first time (?:(?<yours>during each of your turns)|each turn)/, "FirstLifeGainTrigger", "TriggeredAbility",
                    :event_handlers, "Events::LifeGain",
-                   "you? && controllers_turn? && game.current_turn.events.count { |e| e.is_a?(Events::LifeGain) && e.player == controller } == 1",
+                   lambda { |m|
+                     "you? && #{'controllers_turn? && ' if m[:yours]}" \
+                       "game.current_turn.events.count { |e| e.is_a?(Events::LifeGain) && e.player == controller } == 1"
+                   },
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>you|an opponent|a player) gains? life/, "LifeGainTrigger", "TriggeredAbility",
                    :event_handlers, "Events::LifeGain", ->(m) { LIFE_GAINERS.fetch(m[:who]) }, PERMANENT_KINDS),
