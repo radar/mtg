@@ -451,15 +451,16 @@ module Magic
       def optional_target_choice(name, point, classes, after, context)
         # "each of up to two target creatures": several targets, resolved with `targets:`.
         maximum = point.respond_to?(:max_targets) ? point.max_targets : 1
-        resolve = maximum > 1 ? "resolve!(targets:)" : "resolve!(target:)"
+        several = !maximum.is_a?(Integer) || maximum > 1
+        resolve = several ?"resolve!(targets:)" : "resolve!(target:)"
         body = [method("choices", [expand(point.target_choices, "actor")]), "def choice_amount = 0..#{maximum}\n", *classes]
         if after.empty?
           body << method(resolve, [expand(point.resolve_call, "actor")])
           adds = ["choice = #{name}.new(actor: #{context.this})", "game.add_choice(choice) if choice.choices.any?"]
         else
           # Later effects ("... on each of them") read `targets`, so keep what was chosen for `finish`.
-          resolved = maximum > 1 ? ["@targets = targets", expand(point.resolve_call, "actor"), "finish"] : [expand(point.resolve_call, "actor"), "finish"]
-          body << "def targets = @targets || []\n" if maximum > 1
+          resolved = several ? ["@targets = targets", expand(point.resolve_call, "actor"), "finish"] : [expand(point.resolve_call, "actor"), "finish"]
+          body << "def targets = @targets || []\n" if several
           body << method(resolve, resolved)
           body << "def decline! = finish\n"
           body << method("finish", after)
