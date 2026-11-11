@@ -83,7 +83,16 @@ module Magic
       # "twice the number of creatures you control".
       TWICE = /\Atwice (?<what>.+)\z/
 
+      # "creature you control and each creature card in your graveyard": two counts added together.
+      SUM = /\A(?<first>.+?) and each (?<second>.+)\z/
+
       def self.parse(text, this: "source")
+        if (m = SUM.match(text))
+          first = parse(m[:first], this:)
+          second = parse(m[:second], this:)
+          return "(#{first} + #{second})" if first && second
+        end
+
         if (m = HALF.match(text))
           return unless (count = parse(m[:what], this:))
 
