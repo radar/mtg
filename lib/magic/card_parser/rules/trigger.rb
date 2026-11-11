@@ -188,6 +188,9 @@ module Magic
                    :event_handlers, "Events::FirstMainPhase", "event.active_player == controller", PERMANENT_KINDS),
           Kind.new(/At the beginning of combat on your turn/, "BeginningOfCombatTrigger", "TriggeredAbility",
                    :event_handlers, "Events::BeginningOfCombat", "event.active_player == controller", PERMANENT_KINDS),
+          # "At the beginning of each combat, ..." (Desecration Demon): every player's turn.
+          Kind.new(/At the beginning of each combat/, "EachCombatTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::BeginningOfCombat", nil, PERMANENT_KINDS),
           Kind.new(/At the beginning of your end step, if another creature entered the battlefield under your control this turn/,
                    "EndStepIfCreatureEnteredTrigger", "TriggeredAbility::BeginningOfEndStep",
                    :event_handlers, "Events::BeginningOfEndStep",
