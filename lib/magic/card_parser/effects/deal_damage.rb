@@ -43,7 +43,7 @@ module Magic
           return unless (m = LINE.match(text)) && (TARGETS.key?(m[:targets]) || UNTARGETED.key?(m[:targets]) || m[:targets] == PLAYER_CREATURES || creature_target(m[:targets]))
 
           # A bare X is the spell's own X (its {X} cost or the X it blighted): `Cast#resolve!` passes it.
-          return new(amount: "value_for_x", targets: m[:targets]) if m[:amount] == "X" && !Number.x_bound? && m[:targets] == "each opponent and each creature they control"
+          return new(amount: "value_for_x", targets: m[:targets]) if m[:amount] == "X" && !Number.x_bound?
 
           new(amount: Number.parse(m[:amount]), targets: m[:targets])
         end
