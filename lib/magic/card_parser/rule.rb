@@ -44,6 +44,9 @@ module Magic
       # True for a rule that sets the card's stats when a printed "*" stands in for them (Corrupted Shapeshifter's "*/*").
       def defines_star_stats? = false
       def body_source = nil
+      # Ruby for this rule's share of `replacement_effects` (a hash or list of pairs); the generator combines every
+      # rule's into one method, so two replacement rules on one card don't overwrite each other.
+      def replacement_source = nil
       def class_base_name = nil
       def handled_event = nil
       # Events the one trigger class is listed under; a rule that answers several (cast or copy) overrides this.

@@ -3,8 +3,9 @@
 require "spec_helper"
 
 RSpec.describe Magic::CardParser::Rules::TokenDoubler do
+  let(:line) { "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead." }
+
   it "parses the doubling wording" do
-    line = "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead."
     expect(described_class.parse(line)).to eq(described_class.new)
   end
 
@@ -14,7 +15,7 @@ RSpec.describe Magic::CardParser::Rules::TokenDoubler do
   end
 
   it "renders a token-doubling replacement effect" do
-    source = described_class.new.body_source
+    source = Magic::CardGenerator.generate(Magic::CardParser.parse("Parsed Procession {3}\nEnchantment\n#{line}\n"))
     expect(source).to include("def replacement_effects = { Effects::CreateToken => ReplacementEffect::TokenDoubler }")
   end
 end

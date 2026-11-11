@@ -18,8 +18,8 @@ RSpec.describe Magic::CardParser::Rules::CounterAmountChange do
   it "merges both variants into one replacement_effects method" do
     merged = described_class.merge([described_class.parse(doubler), described_class.parse(halver)])
     expect(merged.size).to eq(1)
-    expect(merged.first.body_source).to eq(
-      "def replacement_effects = [ReplacementEffect::CountersYouPutDoubler, ReplacementEffect::CountersOpponentPutHalver].flat_map(&:registrations)\n"
+    expect(merged.first.replacement_source).to eq(
+      "[ReplacementEffect::CountersYouPutDoubler, ReplacementEffect::CountersOpponentPutHalver].flat_map(&:registrations)"
     )
   end
 end

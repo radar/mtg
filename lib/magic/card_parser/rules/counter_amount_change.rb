@@ -12,6 +12,8 @@ module Magic
           /\AIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead\.?\z/ => "CountersYouPutDoubler",
           /\AIf an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down\.?\z/ => "CountersOpponentPutHalver",
           /\AIf one or more \+1\/\+1 counters would be put on a creature you control, twice that many \+1\/\+1 counters are put on that creature instead\.?\z/ => "PlusOneCountersOnYourCreaturesDoubler",
+          # Doubling Season.
+          /\AIf an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead\.?\z/ => "CountersOnYourPermanentsDoubler",
         }.freeze
 
         def self.parse(line)
@@ -25,9 +27,9 @@ module Magic
 
         def kinds = PERMANENT_KINDS
 
-        def body_source
+        def replacement_source
           classes = variants.map { |variant| "ReplacementEffect::#{variant}" }.join(", ")
-          "def replacement_effects = [#{classes}].flat_map(&:registrations)\n"
+          "[#{classes}].flat_map(&:registrations)"
         end
       end
     end

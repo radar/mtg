@@ -254,9 +254,19 @@ module Magic
     # Sections for the class body: rule-provided bodies, then nested classes per hook.
     def class_sections
       bodies = @result.rules.filter_map(&:body_source).map(&:chomp)
+      bodies << replacement_effects_definition if @result.rules.any?(&:replacement_source)
       hooked = @result.rules.select(&:hook)
       hooks = CardParser::Rule::HOOKS.filter_map { |hook| hook_section(hook, hooked.select { _1.hook == hook }) }
       bodies + hooks.map(&:chomp)
+    end
+
+    # One `def replacement_effects` for every rule with a `replacement_source` (Doubling Season's token and counter
+    # doublers): each source is Ruby for a hash or a list of [effect class, replacement] pairs, splatted together.
+    def replacement_effects_definition
+      sources = @result.rules.filter_map(&:replacement_source)
+      return "def replacement_effects = #{sources.first}" if sources.one?
+
+      "def replacement_effects = [#{sources.map { "*#{_1}" }.join(', ')}]"
     end
 
     # The nested classes for one hook plus the `def hook = [...]` line.

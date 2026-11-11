@@ -16,11 +16,7 @@ module Magic
 
         def kinds = PERMANENT_KINDS
 
-        def body_source
-          <<~RUBY
-            def replacement_effects = { Effects::CreateToken => ReplacementEffect::TokenDoubler }
-          RUBY
-        end
+        def replacement_source = "{ Effects::CreateToken => ReplacementEffect::TokenDoubler }"
       end
     end
   end
