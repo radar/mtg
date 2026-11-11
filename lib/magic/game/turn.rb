@@ -167,6 +167,11 @@ module Magic
           transition end: :cleanup
         end
 
+        # "End the turn" (rule 723): straight to the cleanup step, skipping everything in between.
+        event :skip_to_cleanup do
+          transition all - [:cleanup] => :cleanup
+        end
+
         # An additional beginning phase (Shadow of the Second Sun) runs untap, upkeep and draw again after the
         # postcombat main phase, then the turn continues with its end step.
         event :additional_beginning_phase do
@@ -272,6 +277,16 @@ module Magic
         else
           game.grant_priority!(active_player)
         end
+      end
+
+      # "End the turn." (Time Stop, rule 723): every spell on the stack is exiled (the resolving one too, `resolving:`)
+      # and every ability on it removed, combat ends, and the turn skips straight to its cleanup step, where the
+      # active player discards down to their maximum hand size, damage wears off and "this turn" effects end.
+      def end_the_turn!(resolving: nil)
+        game.stack.exile!
+        resolving.exile_instead_of_graveyard = true if resolving.respond_to?(:exile_instead_of_graveyard=)
+        combat.attacks.map(&:attacker).each { combat.remove_from_combat(_1) }
+        skip_to_cleanup
       end
 
       # Moves to the next step of the turn. Called by Game#pass_priority! when every

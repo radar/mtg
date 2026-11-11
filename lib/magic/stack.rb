@@ -59,8 +59,9 @@ module Magic
       @stack.delete(target)
     end
 
+    # Exiles every spell on the stack and removes every ability ("End the turn", rule 723.1b).
     def exile!
-      @stack.each(&:exile!)
+      @stack.each { _1.exile! if _1.respond_to?(:exile!) }
       @stack.clear
     end
 
