@@ -27,7 +27,7 @@ module Magic
         SUBTYPE = /(?-i:(?:#{PermanentTarget::CREATURE_TYPES})\b)/
         FILTER = /(?:non-(?<nontype>#{PermanentTarget::CREATURE_TYPES}) )?(?:(?<subtype>#{SUBTYPE}) ?)?(?<kind>#{KIND}(?: or #{KIND})?)?/
         MANA_VALUE = /with mana value (?:(?<n>\d+) or (?<cmp>less|greater)|less than or equal to ~'s power)/i
-        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) )?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
+        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) |(?<one_or_two>one or two ))?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -39,8 +39,8 @@ module Magic
           return if all && m[:where].downcase == "a graveyard"
           return if m[:ctype] && m[:hand].nil?
 
-          count = m[:count] ? Number.parse(m[:count]) : 1
-          new(all:, max_targets: count, optional: !m[:count].nil?, another: !m[:another].nil?, filter:,
+          count = m[:count] ? Number.parse(m[:count]) : (m[:one_or_two] ? 2 : 1)
+          new(all:, max_targets: count, optional: !m[:count].nil? || !m[:one_or_two].nil?, another: !m[:another].nil?, filter:,
               destination: m[:hand] ? :hand : :battlefield, under_your_control: !m[:control].nil?,
               pool: m[:where].downcase == "your graveyard" ? "controller.graveyard.cards" : "game.graveyard_cards",
               draw_if_type: m[:ctype]&.capitalize)

@@ -29,6 +29,14 @@ RSpec.describe Magic::CardParser::Effects::ReturnCards do
     expect(effect.resolve_call).to eq("targets.uniq.each { _1.move_to_hand! }")
   end
 
+  it "reads 'one or two' targets as up to two permanent cards" do
+    effect = parse("Return one or two target permanent cards from your graveyard to your hand.")
+    expect(effect.max_targets).to eq(2)
+    expect(effect.optional_target?).to be(true)
+    expect(effect.target_choices).to eq("controller.graveyard.cards.select { _1.permanent? }")
+    expect(effect.resolve_call).to eq("targets.uniq.each { _1.move_to_hand! }")
+  end
+
   it "reads 'all' (untargeted), from your graveyard or all graveyards" do
     mine = parse("Return all creature cards with mana value 2 or less from your graveyard to the battlefield.")
     expect(mine.target_choices).to be_nil
