@@ -8,11 +8,14 @@ module Magic
       #
       # "~ becomes a 3/3 creature with vigilance and all creature types. It's still a land." (Soulstone Sanctuary): no
       # duration, so it lasts for good; "all creature types" goes after the keywords.
+      #
+      # "you may have ~ become a 0/0 Elemental creature until end of turn" (Crawling Barrens): "have ~ become" after
+      # "you may" (Rules::ActivatedAbility turns an untargeted "have it become" into "have ~ become").
       class BecomeCreature < Data.define(:power, :toughness, :types, :keywords, :until_eot, :all_types)
         include Effect
 
         CARD_TYPES = { "artifact" => "T::Artifact", "enchantment" => "T::Enchantment", "land" => "T::Land" }.freeze
-        LINE = %r{\A~ becomes an? (?<power>\d+)/(?<toughness>\d+) (?<types>(?:[\w-]+ )*?)creature(?: with (?<keywords>[\w ,]+?))?(?<eot> until end of turn)?\.?(?: It's still an? [\w ]+\.)?\z}i
+        LINE = %r{\A(?:have )?~ becomes? an? (?<power>\d+)/(?<toughness>\d+) (?<types>(?:[\w-]+ )*?)creature(?: with (?<keywords>[\w ,]+?))?(?<eot> until end of turn)?\.?(?: It's still an? [\w ]+\.)?\z}i
         ALL_TYPES = /(?:,? and |\A)all creature types\z/
 
         def self.parse(text)

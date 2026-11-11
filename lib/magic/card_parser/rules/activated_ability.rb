@@ -71,6 +71,8 @@ module Magic
           end
           # "~ gains indestructible until end of turn. Tap it.": with no target, "it" is ~.
           effects = effects.gsub(/\bTap it\b/, "Tap ~") if !effects.include?("target") && effects.start_with?("~")
+          # "Put two +1/+1 counters on ~. Then you may have it become a 0/0 Elemental creature ...": "it" is ~.
+          effects = effects.gsub(/\bhave it become\b/, "have ~ become") unless effects.include?("target")
           effect_list = EffectList.parse(effects) or return
           m[:costs].scan(/Remove \w+ (?:([\w+\/-]+) )?counters? from/) { Magic::Counters[($1 || "-1/-1").downcase] } # raises for an unknown counter type
           new(costs: costs(m[:costs]), effect_list:, sorcery_speed: !m[:sorcery].nil?, once_each_turn: !m[:once].nil?, only_if:, once_ever: !m[:ever].nil?, less:, less_if:)

@@ -27,7 +27,9 @@ module Magic
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures |~ can't be blocked |up to one target [\w ]+? gets? [+-])/i
-      MAY = /\Ayou may /i
+      MAY = /\A(?:then )?you may /i
+      # "... becomes a 0/0 Elemental creature until end of turn. It's still a land.": a reminder that changes nothing.
+      STILL_A = /\s+It's still an? [a-z]+\.\z/
       # "exile the top card of your library. You may play that card this turn." -> one sentence (ExileTopPlayThisTurn).
       EXILE_TOP_PLAY = /(exile the top card of your library)\. You may play that card this turn\./i
       # "exile the top two cards of your library, then choose one of them. You may play that card this turn." -> one
@@ -98,6 +100,7 @@ module Magic
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
                    .gsub(MILL_PAY_RETURN, '\1, then you may pay \2 to return a card from among them to your hand.')
                    .gsub(MAY_HAVE) { "you may #{$~[:who]} #{$~[:verb]}s " }
+        text = text.sub(STILL_A, "") if text.match?(/\bbecomes?\b.*\. It's still/)
         if (m = FOR_EACH.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           times = Number.parse(m[:n])
           rewritten = text.sub(FOR_EACH) { "#{m[:verb]} X #{m[:noun] == 'life' ? 'life' : 'cards'}" }
