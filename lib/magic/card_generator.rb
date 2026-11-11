@@ -60,6 +60,8 @@ module Magic
     def artifact_kind(subtypes)
       return :equipment if subtypes == ["Equipment"]
       return :vehicle if subtypes == ["Vehicle"]
+      # "Artifact — Book" (Mazemind Tome): `type T::Artifact, "Book"` (see type_lines).
+      return :artifact if subtypes.any? && !kindred? && !@result.legendary?
 
       plain(:artifact)
     end
@@ -193,7 +195,11 @@ module Magic
 
       case kind
       when :creature then creature_type_lines
-      when :artifact then @result.legendary? ? ["legendary_artifact"] : []
+      when :artifact
+        if @result.legendary? then ["legendary_artifact"]
+        elsif @result.subtypes.any? then ["type #{['T::Artifact', *@result.subtypes.map(&:inspect)].join(', ')}"]
+        else []
+        end
       else
         raise CardParser::UnsupportedCard, "legendary #{kind} not supported" if @result.legendary?
 

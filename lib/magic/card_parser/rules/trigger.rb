@@ -353,6 +353,16 @@ module Magic
                      "event.permanent == actor && Counters[event.counter_type] == #{counter} && actor.counters.of_type(#{counter}).none?"
                    },
                    PERMANENT_KINDS),
+          # "When there are four or more page counters on ~, ..." (Mazemind Tome): a state trigger, checked as a counter
+          # of that type is put on ~; it doesn't trigger again while it is waiting or on the stack (rule 603.8).
+          Kind.new(%r{When there are (?<amount>\w+) or more (?<counter>[\w+/-]+) counters on ~}, "CounterThresholdTrigger",
+                   "TriggeredAbility", :event_handlers, "Events::CounterAddedToPermanent",
+                   lambda { |m|
+                     counter = "Counters::#{Magic::Counters[m[:counter].downcase].name.split('::').last}"
+                     "event.permanent == actor && actor.counters.of_type(#{counter}).count >= #{Number.parse(m[:amount])} && " \
+                       "[*game.pending_triggers, *game.stack.abilities].none? { _1.is_a?(self.class) && _1.actor == actor }"
+                   },
+                   PERMANENT_KINDS),
           Kind.new(/When you cast ~/, "CastTrigger", "TriggeredAbility::CastThisSpell", :cast_triggers, nil, nil,
                    %i[creature instant sorcery enchantment artifact equipment aura saga planeswalker]),
           Kind.new(/#{WHEN} you cast a colorless spell(?! with mana value)/, "ColorlessSpellCastTrigger", "TriggeredAbility::SpellCast",
