@@ -392,6 +392,9 @@ module Magic
           Kind.new(/#{WHEN} a player casts a spell, if no mana was spent to cast it/, "FreeSpellTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "!mana_cost.respond_to?(:mana_spent) || mana_cost.mana_spent.values.sum.zero?",
                    PERMANENT_KINDS),
+          # Any spell by anyone (Kaito, Cunning Infiltrator's emblem); after the narrower "a player casts ..." rows.
+          Kind.new(/#{WHEN} a player casts a spell/, "AnySpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast", nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} you get one or more \{E\}/, "EnergyGainedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::CounterAddedToPlayer", "event.player == controller && Counters[event.counter_type] == Counters::Energy",
                    PERMANENT_KINDS),
