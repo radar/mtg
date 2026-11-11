@@ -24,7 +24,11 @@ module Magic
                          "instant and sorcery" => "InstantOrSorcerySpell" }.freeze
         # Whole-phrase restrictions: "Spend this mana only to cast a colorless spell or to activate an ability." (Sage of
         # the Unknowable).
-        PHRASE_RESTRICTIONS = { "to cast a colorless spell or to activate an ability" => "ColorlessSpellOrAbility" }.freeze
+        # "...a spell of the chosen type or activate an ability of a source of the chosen type" (Eclipsed Realms) reads the
+        # type stored by `Rules::ChooseCreatureType` on this permanent, so its restriction is built with `source:`.
+        PHRASE_RESTRICTIONS = { "to cast a colorless spell or to activate an ability" => "ColorlessSpellOrAbility",
+                                "to cast a spell of the chosen type or activate an ability of a source of the chosen type" => "ChosenType" }.freeze
+        RESTRICTION_ARGS = { "ChosenType" => "source: source" }.freeze
         SPEND = /(?: Spend this mana only (?:to cast (?:an? )?(?<spend>#{RESTRICTIONS.keys.join('|')}) spells?|(?<phrase>#{PHRASE_RESTRICTIONS.keys.join('|')}))\.)/
         LINE = /\A(?<costs>#{COST}(?:, #{COST})*): Add (?:#{HEAD})\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?#{SPEND}?(?<recolor> ~ becomes that color until end of turn\.)?(?<once> Activate only once each turn\.)?\z/
 
@@ -52,7 +56,7 @@ module Magic
           body = ["costs #{costs.inspect}"]
           body << "once_each_turn" if once_each_turn
           body << (mana ? "def mana_produced = { #{mana.map { |color, amount| "#{color}: #{amount}" }.join(', ')} }" : "choices #{colors.map(&:inspect).join(', ')}")
-          body << "def mana_restriction = ManaRestriction::#{restriction}.new" if restriction
+          body << "def mana_restriction = ManaRestriction::#{restriction}.new#{"(#{RESTRICTION_ARGS[restriction]})" if RESTRICTION_ARGS[restriction]}" if restriction
           effects = []
           effects << "deal_damage #{damage}, to: source.controller" if damage
           effects << "source.change_colors!([choice])" if recolor
