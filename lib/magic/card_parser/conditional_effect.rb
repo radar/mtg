@@ -24,10 +24,16 @@ module Magic
       # effect. It names the source, so it is not a `Condition` (those also run in static abilities, where THIS is unset).
       OTHER_COLORED = /\A(?<rest>[^,]+?),? if you control an? (?<color>white|blue|black|red|green) permanent other than ~\.?\z/
 
+      # "Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on ~ and you gain 1 life."
+      # (Scavenging Ooze): the condition is on the earlier effect's target, read after it was exiled.
+      TARGET_TYPE = /\A(?:Then )?[Ii]f it was an? (?<type>creature|land|artifact|enchantment|instant|sorcery) card, (?<rest>.+)\z/
+
       INSTEAD = /,? instead\.?\z/
 
       def self.parse(sentence)
-        if (m = LINE.match(sentence))
+        if (m = TARGET_TYPE.match(sentence))
+          condition = "target.#{m[:type]}?"
+        elsif (m = LINE.match(sentence))
           condition = "controller.graveyard.cards.any? { |card| card.type?(#{m[:type].inspect}) }"
         elsif (m = CONTROL.match(sentence))
           condition = Condition.parse(m[:condition]) or return
@@ -47,6 +53,9 @@ module Magic
       end
 
       def initialize(condition:, effects:, otherwise: [], instead: false) = super
+
+      # "If it was a creature card, ...": needs an earlier targeted effect for "it".
+      def earlier_target? = condition.start_with?("target.")
 
       # This conditional replaces `replaced` (the plain effect before it) when the condition holds.
       def replacing(replaced) = with(otherwise: [replaced], instead: false)
