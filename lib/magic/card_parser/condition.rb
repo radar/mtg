@@ -123,6 +123,12 @@ module Magic
           "controller.hand.empty?"
         elsif text == "you attacked this turn"
           ATTACKED_THIS_TURN
+        elsif (m = /\A(?:it|~) (?<was>was|wasn't) an? (?<type>[A-Z][\w-]*)\z/.match(text))
+          # "When ~ dies, if it wasn't a Demon, ..." (Infernal Vessel): the permanent as it last existed.
+          "#{'!' if m[:was] == "wasn't"}source.type?(#{m[:type].inspect})"
+        elsif (m = %r{\A(?:it|~) had (?<amount>an?) (?<counter>[\w+/-]+) counter on it\z}.match(text))
+          # "When ~ dies, if it had a revival counter on it, ..." (Nine-Lives Familiar): last known counters.
+          counters(m)
         else
           SELF[text] || both(text)
         end
