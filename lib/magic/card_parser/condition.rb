@@ -30,6 +30,8 @@ module Magic
       DIFFERENT_LAND_NAMES = /\Ayou control (?<amount>\d+|\w+) or more lands with different names\z/
       # "there are five colors among permanents you control" (Puca's Eye).
       COLORS_AMONG = /\Athere are (?<amount>\d+|\w+) colors among permanents you control\z/
+      # "you attacked with three or more Merfolk this turn" (Deepway Navigator).
+      ATTACKED_WITH = /\Ayou attacked with (?<amount>\d+|\w+) or more (?<types>[A-Z]\w+) this turn\z/
       SELF = {
         "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is a creature" => "source.creature?",
@@ -58,6 +60,8 @@ module Magic
           "controller.lands.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
         elsif (m = COLORS_AMONG.match(text))
           "controller.colors_among_permanents >= #{Number.parse(m[:amount])}"
+        elsif (m = ATTACKED_WITH.match(text))
+          "game.current_turn.events.count { |e| e.is_a?(Events::CreatureAttacked) && e.attacker.controller == controller && e.attacker.type?(#{singular(m[:types]).inspect}) } >= #{Number.parse(m[:amount])}"
         elsif (m = ONE.match(text))
           "#{permanents(m[:type])}#{'.except(source)' if m[:another]}.any?"
         elsif (m = MANY.match(text))
