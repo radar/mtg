@@ -36,6 +36,7 @@ module Magic
       # "Mill three cards. Then you may pay {1} and 3 life. If you do, put a card from among those cards into your hand."
       # -> "Mill three cards, then you may pay {1} and 3 life to return a card from among them to your hand." (MillThenReturn)
       MILL_PAY_RETURN = /(Mill \w+ cards?)\. Then you may pay ([^.]+?)\. If you do, put a card from among those cards into your hand\./i
+      EXILE_TOP_PLAY_NEXT_ONE = /(exile the top card of your library)\. Until the end of your next turn, you may play that card\./i
       EXILE_TOP_PLAY_NEXT =/(exile the top \w+ cards of your library)\. You may play them until the end of your next turn\./i
       # "Exile the top two cards of your library. If <cond>, exile the top three cards instead. Until the end of your
       # next turn, you may play those cards." (Burning Curiosity): both exiles are playable, so each says so.
@@ -84,6 +85,7 @@ module Magic
                    .gsub(EXILE_TOP_PLAY, '\1, playable this turn')
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
                    .gsub(EXILE_TOP_PLAY_NEXT, '\1, playable until the end of your next turn')
+                   .gsub(EXILE_TOP_PLAY_NEXT_ONE, '\1, playable until the end of your next turn')
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
                    .gsub(MILL_PAY_RETURN, '\1, then you may pay \2 to return a card from among them to your hand.')
         if (m = FOR_EACH.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
