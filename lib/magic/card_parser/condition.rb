@@ -52,12 +52,17 @@ module Magic
         "a creature entered the battlefield under your control this turn" => "creature_entered_this_turn?",
         "another creature entered the battlefield under your control this turn" => "creature_entered_this_turn?(except: source)",
         "a creature is attacking you" => "game.current_turn.attacks.any? { _1.target == controller }",
+        "~ is attacking" => "source.attacking?",
+        "it's attacking" => "source.attacking?",
         "~ is modified" => "source.modified?",
         "it's modified" => "source.modified?"
       }.freeze
 
       # "you attacked this turn" (raid): one of your creatures was declared as an attacker.
       ATTACKED_THIS_TURN = "attacked_this_turn?"
+
+      # "any player controls a black permanent" (Knight of Grace).
+      ANY_PLAYER_COLOR = /\Aany player controls an? (?<color>white|blue|black|red|green) permanent\z/
 
       # "you control a creature with power 4 or greater" (ferocious), "you control another creature with power 4 or
       # greater" (Nessian Hornbeetle).
@@ -66,7 +71,9 @@ module Magic
       TOTAL_POWER = /\Acreatures you control have total power (?<amount>\d+|\w+) or greater\z/
 
       def self.parse(text)
-        if (m = POWER.match(text))
+        if (m = ANY_PLAYER_COLOR.match(text))
+          "game.battlefield.permanents.any? { _1.colors.include?(:#{m[:color]}) }"
+        elsif (m = POWER.match(text))
           "controller.creatures#{'.except(source)' if m[:another]}.any? { _1.power >= #{Number.parse(m[:amount])} }"
         elsif (m = TOTAL_POWER.match(text))
           "controller.creatures.sum(&:power) >= #{Number.parse(m[:amount])}"
