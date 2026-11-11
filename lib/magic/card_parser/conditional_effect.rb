@@ -31,6 +31,11 @@ module Magic
       # "Create a 3/3 green Raccoon creature token if you control a creature with power 4 or greater." (Sylvan
       # Scavenging): a trailing "you control" condition, read like CONTROL.
       TRAILING_CONTROL = /\A(?<rest>[^,]+?) if (?<condition>you control [^,]+?)\.?\z/
+
+      # "Then if enchanted creature has three or more +1/+1 counters on it, sacrifice ~." (Ordeal of Nylea, whose
+      # trigger rewrites "it" to the enchanted creature).
+      ATTACHED_COUNTERS = %r{\A(?:Then )?[Ii]f (?:enchanted|equipped) creature has (?<amount>\w+) or more (?<counter>[\w+/-]+) counters on it, (?<rest>.+)\z}
+
       INSTEAD = /,? instead\.?\z/
 
       def self.parse(sentence)
@@ -42,6 +47,9 @@ module Magic
           condition = Condition.parse(m[:condition]) or return
         elsif (m = THIS_TURN.match(sentence))
           condition = Condition.parse(m[:condition]) or return
+        elsif (m = ATTACHED_COUNTERS.match(sentence))
+          counter = "Counters::#{Magic::Counters[m[:counter].downcase].name.split('::').last}"
+          condition = "#{THIS}.attached_to&.counters&.of_type(#{counter})&.count.to_i >= #{Number.parse(m[:amount])}"
         elsif (m = OTHER_COLORED.match(sentence))
           condition = "battlefield.controlled_by(controller).any? { _1 != #{THIS} && _1.colors.include?(:#{m[:color]}) }"
         elsif (m = TRAILING_CONTROL.match(sentence))

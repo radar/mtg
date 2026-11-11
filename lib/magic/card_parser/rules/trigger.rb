@@ -254,6 +254,9 @@ module Magic
                    "Events::FinalAttackersDeclared",
                    "event.active_player == controller && event.attacks.one? && event.attacks.first.attacker.controller == controller",
                    PERMANENT_KINDS),
+          # "When you sacrifice ~, ..." (Ordeal of Nylea).
+          Kind.new(/When you sacrifice ~/, "SacrificedTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::PermanentSacrificed", "event.permanent == actor", PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?:equipped|enchanted) creature attacks/, "AttachedCreatureAttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::CreatureAttacked", "actor.attached_to && event.attacker == actor.attached_to", %i[equipment aura]),
           # "Whenever equipped creature deals combat damage to a player, create a Treasure token." (Goldvein Pick).
@@ -504,6 +507,12 @@ module Magic
             effects = effects.gsub("that player controls", "an opponent controls") if kind.name == "CombatDamageTrigger"
             # "... put a +1/+1 counter on that creature": the creature that entered (`event.permanent`).
             effects = effects.gsub(/\bon that creature\b/, "on the entering creature") if %w[CreatureEntersTrigger NontokenCreatureEntersTrigger].include?(kind.name)
+            # "Whenever enchanted creature attacks, put a +1/+1 counter on it. Then if it has three or more ..." (Ordeal
+            # of Nylea): "it" is the enchanted/equipped creature.
+            if kind.name == "AttachedCreatureAttacksTrigger" && !effects.include?("target")
+              attached = "#{text[/\A#{WHEN} (enchanted|equipped) creature/, 1]} creature"
+              effects = effects.gsub(/\bput ([^.]+?) on it\b/, "put \\1 on #{attached}").gsub(/\bif it has\b/, "if #{attached} has")
+            end
             # "... put that many +1/+1 counters on it": the creature that dealt the damage (`event.source`).
             effects = effects.gsub(/\bon it\b/, "on the damaging creature") if kind.name == "CreatureCombatDamageOnYourTurnTrigger"
             condition =kind.condition.respond_to?(:call) ? kind.condition.call(m) : kind.condition

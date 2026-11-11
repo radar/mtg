@@ -60,6 +60,8 @@ module Magic
                                              elsif m[:damaging] then [:damaging, nil, false, false]
                                              elsif m[:them] then [:them, nil, false, true]
                                              elsif m[:each] then [:each, each_targets(m), false, false]
+                                             # "put a +1/+1 counter on enchanted creature" (Ordeal of Nylea): no target.
+                                             elsif m[:attached] then [:attached, "#{THIS}.attached_to", false, false]
                                              else
                                                reference = PermanentTarget.reference(m)
                                                [:target, reference.choices, reference.optional, reference.earlier_target?]
@@ -86,6 +88,7 @@ module Magic
           when :entering then add("event.permanent")
           when :damaging then add("event.source")
           when :each then "#{targets}.each { #{add('_1')} }"
+          when :attached then "if #{targets}\n#{add(targets).lines.map { "  #{_1}" }.join}\nend"
           when :them then "targets.each { #{add('_1')} }" # every target of an earlier "up to N target" effect
           else
             # "up to one target ... Put a counter on that creature": nothing was chosen, so nothing to put it on.
