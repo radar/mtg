@@ -11,7 +11,7 @@ module Magic
 
         TOKENS = ["Treasure", "Food", "Clue", "Spellgorger Weird", "Mutavault"].freeze
         SPAWN = '0/1 colorless Eldrazi Spawn creature tokens? with "Sacrifice this token: Add \{C\}\."'
-        LINE = /\A(?:(?<who>Target player|Target opponent) creates|Create) (?<amount>\d+|\w+) (?<tapped>tapped )?(?:(?<token>#{TOKENS.join('|')}) tokens?|(?<spawn>#{SPAWN}))\.?\z/
+        LINE = /\A(?:(?<who>Target player|Target opponent|Its controller) creates|Create) (?<amount>\d+|\w+) (?<tapped>tapped )?(?:(?<token>#{TOKENS.join('|')}) tokens?|(?<spawn>#{SPAWN}))\.?\z/
 
         def initialize(amount:, token:, who: nil, tapped: false) = super
 
@@ -25,10 +25,13 @@ module Magic
 
         def target_choices = { "target player" => "game.players", "target opponent" => "game.opponents(controller)" }[who]
 
+        # "Its controller creates ..." (An Offer You Can't Refuse): the controller of the earlier effect's target.
+        def earlier_target? = who == "its controller"
+
         def resolve_call
           args = ["token: Tokens::#{token}"]
           args << "amount: #{amount}" unless amount == 1
-          args << "controller: target" if who
+          args << (earlier_target? ? "controller: target.player" : "controller: target") if who
           args << "enters_tapped: true" if tapped
           "create_token(#{args.join(', ')})"
         end
