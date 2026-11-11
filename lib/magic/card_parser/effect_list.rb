@@ -19,6 +19,7 @@ module Magic
                                Effects::TokenThenMillDeathtouchIfBlack::SPAN,
                                Effects::ExchangeControlThenEnergyOrSacrifice::SPAN,
                                Effects::SacrificeAnyCreaturesThenSearchForCreature::SPAN,
+                               Effects::SearchCreatureOntoBattlefieldIfChosenTypeBeheld::SPAN,
                                Effects::ReturnTwoCreaturesDifferentPlayers::SPAN,
                                Effects::DrawThenChooseColorBecomes::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
