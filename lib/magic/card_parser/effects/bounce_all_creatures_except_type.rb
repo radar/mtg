@@ -5,17 +5,21 @@ module Magic
     module Effects
       # "Return all non-Elemental creatures to their owners' hands." (Sunderflock): not targeted. The type is
       # optional ("Return all creatures to their owners' hands." is the same effect with no exception).
-      class BounceAllCreaturesExceptType < Data.define(:excluded)
+      # "Return all attacking creatures to their owner's hand." (Aetherize) bounces only attackers.
+      class BounceAllCreaturesExceptType < Data.define(:excluded, :attacking)
         include Effect
 
-        LINE = /\AReturn all (?:non-(?<excluded>[A-Z][a-z]+) )?creatures to their owners' hands\.?\z/
+        def initialize(excluded:, attacking: false) = super
+
+        LINE = /\AReturn all (?<attacking>attacking )?(?:non-(?<excluded>[A-Z][a-z]+) )?creatures to their (?:owners' hands|owner's hand)\.?\z/
 
         def self.parse(text)
-          new(excluded: $~[:excluded]) if LINE.match(text)
+          new(excluded: $~[:excluded], attacking: !$~[:attacking].nil?) if LINE.match(text)
         end
 
         def resolve_call
-          filter = excluded ? ".reject { _1.type?(#{excluded.inspect}) }" : ""
+          filter = attacking ? ".attacking" : ""
+          filter += ".reject { _1.type?(#{excluded.inspect}) }" if excluded
           "battlefield.creatures#{filter}.each { bounce _1 }"
         end
       end
