@@ -12,6 +12,10 @@ module Magic
       select { |card| card.controller != player }
     end
 
+    def owned_by(player)
+      select { |card| card.owner == player }
+    end
+
     def basic_lands
       select(&:basic_land?)
     end

@@ -13,6 +13,7 @@ module Magic
       CONTROLLERS = {
         nil => "battlefield",
         "you control" => "battlefield.controlled_by(controller)",
+        "you own" => "battlefield.owned_by(controller)",
         "an opponent controls" => "battlefield.not_controlled_by(controller)",
         "you don't control" => "battlefield.not_controlled_by(controller)",
         "defending player controls" => "battlefield.not_controlled_by(controller)"

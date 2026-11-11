@@ -23,7 +23,8 @@ module Magic
 
       @game.unsubscribe(self)
       @cards.each do |card|
-        next unless card.zone&.exile?
+        # A token's "card" is the token itself, which has no zone: it ceased to exist in exile.
+        next unless card.respond_to?(:zone) && card.zone&.exile?
 
         permanent = card.resolve!(enters_tapped: @enters_tapped, controller: card.owner)
         next unless permanent
