@@ -21,7 +21,7 @@ module Magic
       MANY_EITHER = %r{\Ayou control (?<amount>\d+|\w+) or more (?<a>#{Count::TYPE}) and/or (?<b>#{Count::TYPE})\z}
       GRAVEYARD =/\Athere are (?<amount>\d+|\w+) or more (?:(?<type>creature|land|enchantment|#{Count::INSTANT_OR_SORCERY}) )?cards in your graveyard\z/
       # "you have at least 10 life more than your starting life total" (Ayli, Eternal Pilgrim).
-      ABOVE_STARTING_LIFE = /\Ayou have at least (?<amount>\d+|\w+) life more than your starting life total\z/
+      LIFE_MORE_THAN_STARTING = /\Ayou have at least (?<amount>\d+|\w+) life more than your starting life total\z/
       # "you've gained 3 or more life this turn".
       GAINED_LIFE = /\Ayou've gained (?<amount>\d+|\w+) or more life this turn\z/
       # "you've drawn three or more cards this turn" (Kami of Jealous Thirst).
@@ -105,7 +105,7 @@ module Magic
           "#{permanents(singular(m[:types]))}#{'.except(source)' if m[:other]}.none?"
         elsif (m = LIFE.match(text))
           life(m)
-        elsif (m = ABOVE_STARTING_LIFE.match(text))
+        elsif (m = LIFE_MORE_THAN_STARTING.match(text))
           "controller.life >= controller.starting_life + #{Number.parse(m[:amount])}"
         elsif (m = GRAVEYARD.match(text))
           "#{Count.graveyard_cards(m[:type])}.count >= #{Number.parse(m[:amount])}"
