@@ -17,9 +17,12 @@ module Magic
         LINE = /\A#{TAP}Add (?<symbols>#{SYMBOL}(?:, #{SYMBOL})*,? or #{SYMBOL})\.?\z/
         ANY_COLOR = /\A#{TAP}Add one mana of any color\.?\z/
         COMMANDER_COLORS = /\A#{TAP}Add one mana of any color in your commander's color identity\.?\z/
+        # "{T}: Add one mana of the chosen color." (Heraldic Banner): the colour `Rules::ChooseColor` stored on the card.
+        CHOSEN_COLOR = /\A#{TAP}Add one mana of the chosen color\.?\z/
 
         def self.parse(line)
           if (m = ANY_COLOR.match(line)) then return new(colors: [:all], extra_cost: m[:extra]) end
+          if (m = CHOSEN_COLOR.match(line)) then return new(colors: [:chosen], extra_cost: m[:extra]) end
           if (m = COMMANDER_COLORS.match(line)) then return new(colors: [:commander], extra_cost: m[:extra]) end
           return unless (m = LINE.match(line))
 
@@ -33,7 +36,11 @@ module Magic
 
         def class_source(name)
           # Any colour in the controller's commander's colour identity.
-          choices = colors == [:commander] ? "def choices = controller.commander.color_identity" : "choices #{colors.map(&:inspect).join(', ')}"
+          choices = case colors
+                    when [:commander] then "def choices = controller.commander.color_identity"
+                    when [:chosen] then "def choices = [source.card.chosen_color].compact"
+                    else "choices #{colors.map(&:inspect).join(', ')}"
+                    end
           costs = extra_cost ? "costs #{"{T}, #{extra_cost}".inspect}\n  " : ""
           <<~RUBY
             class #{name} < Magic::TapManaAbility
