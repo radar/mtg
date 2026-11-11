@@ -16,7 +16,7 @@ module Magic
       # beheld, <effects>" is an ordinary "if this spell was kicked" effect (see EffectList). The "and exile it"
       # form (Champion of the Weird: "behold a Goblin and exile it") sets `exile:` on the cost and lists
       # `Behold::ReturnExiledCardTrigger` as the card's leaves-the-battlefield trigger.
-      class BeholdCost < Data.define(:type, :mana, :optional, :flash, :exile)
+      class BeholdCost < Data.define(:type, :mana, :optional, :flash, :exile, :chosen)
         include Rule
 
         COST = "As an additional cost to cast ~, "
@@ -29,18 +29,30 @@ module Magic
           if (m = REQUIRED.match(line)) then build(m, mana: m[:mana] && ManaCost.parse(m[:mana]), optional: false, flash: false, exile: !!m[:exile])
           elsif (m = OPTIONAL.match(line)) then build(m, mana: nil, optional: true, flash: false, exile: false)
           elsif (m = FLASH.match(line)) then build(m, mana: nil, optional: true, flash: true, exile: false)
+          elsif CHOSEN.match?(line) then new(type: nil, mana: nil, optional: true, flash: false, exile: false, chosen: true)
           end
         end
 
         def self.build(match, **fields)
-          new(type: match[:type], **fields) if Types::Creatures.values.include?(match[:type])
+          new(type: match[:type], chosen: false, **fields) if Types::Creatures.values.include?(match[:type])
         end
+
+        def initialize(type:, mana:, optional:, flash:, exile:, chosen: false) = super
+
+        CHOSEN = /\A#{COST}you may choose a creature type and behold two creatures of that type\.?\z/
 
         def hook = (:ltb_triggers if exile)
         def class_reference = ("Behold::ReturnExiledCardTrigger" if exile)
 
         def body_source
-          if optional
+          if chosen
+            <<~RUBY
+              # You may choose a creature type and behold two creatures of that type as an additional cost to cast this spell.
+              def kicker_cost
+                @behold_cost ||= Costs::OptionalBeholdChosenType.new(self, count: 2)
+              end
+            RUBY
+          elsif optional
             <<~RUBY
               # You may behold a #{type} as an additional cost to cast this spell.
               def kicker_cost

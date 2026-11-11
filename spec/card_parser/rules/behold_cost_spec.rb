@@ -42,6 +42,13 @@ RSpec.describe Magic::CardParser::Rules::BeholdCost do
     expect(rule.class_reference).to eq("Behold::ReturnExiledCardTrigger")
   end
 
+  it "parses 'choose a creature type and behold two creatures of that type' into a chosen-type kicker cost" do
+    rule = described_class.parse("As an additional cost to cast ~, you may choose a creature type and behold two creatures of that type.")
+
+    expect(rule.chosen).to be(true)
+    expect(rule.body_source).to include("Costs::OptionalBeholdChosenType.new(self, count: 2)")
+  end
+
   it "ignores other lines, other costs and unknown types" do
     expect(described_class.parse("As an additional cost to cast ~, discard a card.")).to be_nil
     expect(described_class.parse("As an additional cost to cast ~, behold a Wibble.")).to be_nil
