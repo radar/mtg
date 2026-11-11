@@ -60,6 +60,8 @@ module Magic
       DIFFERENT_MANA_VALUES = /\Adifferent mana values? among nonland permanents you control\z/
       # "attacking creature": the creatures declared as attackers (a trigger on `Events::FinalAttackersDeclared`).
       ATTACKING_CREATURES = /\Aattacking creatures?\z/
+      # "the number of attacking creatures you control" (Kinscaer Sentry): read from the turn, not from an event.
+      ATTACKING_CREATURES_YOU_CONTROL = /\A(?:the number of )?attacking creatures you control\z/
 
       # "other creatures you control named ~" (Hare Apparent): creatures sharing the object's name.
       OTHER_NAMED_THIS = /\A(?:the number of )?other creatures you control named ~\z/
@@ -121,6 +123,7 @@ module Magic
         return "controller.colors_among_permanents" if COLORS_AMONG.match?(text)
         return "controller.permanents.reject(&:land?).map(&:mana_value).uniq.count" if DIFFERENT_MANA_VALUES.match?(text)
         return "event.attacks.count { _1.attacker.controller == controller }" if ATTACKING_CREATURES.match?(text)
+        return "game.current_turn.attacks.count { _1.attacker.controller == controller }" if ATTACKING_CREATURES_YOU_CONTROL.match?(text)
 
         if GREATEST_POWER.match(text)
           by_type = ".by_type(#{CreatureType.singular($~[:type]).inspect})" if $~[:type]

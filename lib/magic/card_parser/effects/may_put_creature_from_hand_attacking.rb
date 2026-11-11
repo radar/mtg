@@ -5,16 +5,27 @@ module Magic
     module Effects
       # "You may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking
       # that opponent." Only in an "attacks an opponent" trigger: the player attacked is `event.attack.target`.
-      class MayPutCreatureFromHandAttacking < Data.define(:types)
+      #
+      # "You may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking,
+      # where X is the number of attacking creatures you control." (Kinscaer Sentry): any creature type, capped by mana
+      # value (`max_value` is a Ruby expression, read when the choice is made), attacking whatever ~ attacked.
+      class MayPutCreatureFromHandAttacking < Data.define(:types, :max_value)
         include Effect
 
         LINE = /\A(?i:you may put an?) (?<types>[A-Z]\w+(?:, [A-Z]\w+)*,? or [A-Z]\w+|[A-Z]\w+) creature card from your hand onto the battlefield tapped and attacking that opponent\.?\z/
+        WITH_VALUE = /\A(?i:you may put a) creature card with mana value (?<value>X|\d+) or less from your hand onto the battlefield tapped and attacking\.?\z/
 
         def self.parse(text)
-          return unless (m = LINE.match(text))
+          if (m = LINE.match(text))
+            new(types: m[:types].split(/,\s*(?:or\s+)?|\s+or\s+/), max_value: nil)
+          elsif (m = WITH_VALUE.match(text))
+            return if m[:value] == "X" && !Number.x_bound?
 
-          new(types: m[:types].split(/,\s*(?:or\s+)?|\s+or\s+/))
+            new(types: nil, max_value: Number.parse(m[:value]))
+          end
         end
+
+        def prompt_text = types ? "#{types.join(', ')} creature card" : 'creature card with mana value #{mana_value_limit} or less'
 
         def definitions
           <<~RUBY
@@ -26,15 +37,20 @@ module Magic
                 @defender = defender
               end
 
+              def mana_value_limit = #{max_value ? "(#{max_value})" : 'nil'}
+
               def choices
-                controller.hand.select { |card| card.creature? && TYPES.any? { |type| card.type?(type) } }
+                limit = mana_value_limit
+                controller.hand.select do |card|
+                  card.creature? && (TYPES.nil? || TYPES.any? { |type| card.type?(type) }) && (limit.nil? || card.mana_value <= limit)
+                end
               end
 
               def upto = 1
 
               def may? = true
 
-              def prompt = "You may put a #{types.join(', ')} creature card from your hand onto the battlefield tapped and attacking."
+              def prompt = "You may put a #{prompt_text} from your hand onto the battlefield tapped and attacking."
 
               def decline!
               end
@@ -56,7 +72,8 @@ module Magic
         end
 
         def resolve_call
-          "(choice = PutAttackingChoice.new(actor: #{THIS}, defender: event.attack.target); game.add_choice(choice) if choice.choices.any?)"
+          defender = types ? "event.attack.target" : "event.attacks.find { _1.attacker == #{THIS} }.target"
+          "(choice = PutAttackingChoice.new(actor: #{THIS}, defender: #{defender}); game.add_choice(choice) if choice.choices.any?)"
         end
       end
     end
