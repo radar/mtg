@@ -311,6 +311,11 @@ module Magic
                    },
                    # Instants and sorceries too: Ugin's Binding triggers from the graveyard.
                    PERMANENT_KINDS + %i[instant sorcery]),
+          # "Whenever you cast a spell of the chosen type, ..." (Chronicle of Victory): the type stored by
+          # `Rules::ChooseCreatureType`.
+          Kind.new(/#{WHEN} you cast a spell of the chosen type/, "ChosenTypeSpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast",
+                   "you? && actor.chosen_creature_type && spell.type?(actor.chosen_creature_type)", PERMANENT_KINDS),
           # The cast half of "When ~ enters and whenever you cast a spell with mana value 4 or greater" (see merge).
           Kind.new(/(?!)/, "BigSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
                    "you? && spell.mana_value >= 4", PERMANENT_KINDS),
