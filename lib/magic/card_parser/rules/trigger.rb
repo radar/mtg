@@ -98,6 +98,10 @@ module Magic
                    "event.permanent.token? && event.permanent.controller == controller", PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>#{CREATURE_DIES.keys.join('|')}) dies/, "CreatureDiesTrigger", "TriggeredAbility",
                    :event_handlers, "Events::CreatureDied", ->(m) { CREATURE_DIES.fetch(m[:who]) }, PERMANENT_KINDS),
+          # "Whenever a creature dealt damage by ~ this turn dies, ..." (Predator Ooze).
+          Kind.new(/#{WHEN} a creature dealt damage by ~ this turn dies/, "DamagedCreatureDiesTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CreatureDied",
+                   "event_this_turn?(Events::DamageDealt) { |e| e.source == actor && e.target == event.permanent }", PERMANENT_KINDS),
           Kind.new(/#{WHEN} a nontoken, non-(?<type>#{PermanentTarget::CREATURE_TYPES}) creature you control dies/, "NontokenNonTribalDiesTrigger",
                    "TriggeredAbility", :event_handlers, "Events::CreatureDied",
                    ->(m) { "you? && !event.permanent.token? && !event.permanent.type?(#{m[:type].inspect})" }, PERMANENT_KINDS),
