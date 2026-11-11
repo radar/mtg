@@ -98,8 +98,18 @@ module Magic
         elsif text == "you attacked this turn"
           ATTACKED_THIS_TURN
         else
-          SELF[text]
+          SELF[text] || both(text)
         end
+      end
+
+      # "there is an Elf card in your graveyard and ~ has a -1/-1 counter on it" (Creakwood Safewright): each side is a
+      # condition of its own.
+      def self.both(text)
+        parts = text.split(" and ", 2)
+        return unless parts.size == 2
+
+        first, second = parts.map { parse(_1) }
+        "(#{first}) && (#{second})" if first && second
       end
 
       # nil for a counter type Magic::Counters doesn't know.
