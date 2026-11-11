@@ -40,6 +40,7 @@ module Magic
         "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is a creature" => "source.creature?",
         "you cast it" => "source.cast?",
+        "it isn't your main phase" => "!(game.current_turn.active_player == controller && game.current_turn.main_phase?)",
         "~ is tapped" => "source.tapped?",
         "~ is untapped" => "source.untapped?",
         "an opponent lost life this turn" => "opponent_lost_life_this_turn?",

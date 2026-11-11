@@ -27,7 +27,7 @@ module Magic
         def target_choices = who == "target opponent" ? "game.opponents(controller)" : nil
 
         def resolve_call
-          players = who == "each opponent" ? "game.opponents(controller)" : "[target]"
+          players = { "each opponent" => "game.opponents(controller)", "you" => "[controller]" }.fetch(who, "[target]")
           <<~RUBY.chomp
             #{players}.each do |opponent|
               choice = Magic::Choice::Blight.new(actor: #{THIS}, amount: #{amount}, player: opponent)

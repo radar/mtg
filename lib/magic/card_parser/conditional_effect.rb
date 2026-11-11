@@ -18,7 +18,7 @@ module Magic
       CONTROL = /\A(?:Then )?[Ii]f (?<condition>you control [^,]+), (?<rest>.+)\z/
 
       # "If a creature entered the battlefield under your control this turn, draw a card." (Thoughtweft Charge).
-      THIS_TURN = /\A(?:Then )?[Ii]f (?<condition>a creature (?:died|entered the battlefield under your control) this turn|an opponent lost life this turn), (?<rest>.+)\z/
+      THIS_TURN = /\A(?:Then )?[Ii]f (?<condition>a creature (?:died|entered the battlefield under your control) this turn|an opponent lost life this turn|it isn't your main phase), (?<rest>.+)\z/
 
       # "Draw a card if you control a blue permanent other than ~." (Ral, Monsoon Mage's -2): the condition trails the
       # effect. It names the source, so it is not a `Condition` (those also run in static abilities, where THIS is unset).
@@ -51,7 +51,11 @@ module Magic
       # This conditional replaces `replaced` (the plain effect before it) when the condition holds.
       def replacing(replaced) = with(otherwise: [replaced], instead: false)
 
+      # "Then if it isn't your main phase, blight 2." (Dose of Dawnglow): blighting yourself adds its own choice when it
+      # runs (`Effects::Blight#resolve_call`), so it may sit inside a condition.
       def self.plain?(effect)
+        return effect.who == "you" if effect.is_a?(Effects::Blight)
+
         !effect.is_a?(OptionalEffect) && !effect.is_a?(self) && effect.choice_base.nil? && effect.target_choices.nil?
       end
 
