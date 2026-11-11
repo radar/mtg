@@ -17,6 +17,7 @@ module Magic
         return true if target.respond_to?(:prevents_damage?) && target.prevents_damage?
         return true if damage_prevented_by_static_ability?
         return true if damage_prevented_to_target_by_static_ability?
+        return true if damage_kind_prevented_by_static_ability?
         return false unless target.respond_to?(:protected_from?)
 
         origin = source.respond_to?(:colors) ? source : (source.source if source.respond_to?(:source))
@@ -44,6 +45,23 @@ module Magic
         return false unless respond_to?(:game) && game
 
         game.battlefield.static_abilities.any? { _1.respond_to?(:prevents_damage_to?) && _1.prevents_damage_to?(target) }
+      end
+
+      # `Effects::DealCombatDamage` overrides this; every other damage is noncombat damage.
+      def combat_damage? = false
+
+      # Static abilities that prevent only combat or only noncombat damage: `prevents_combat_damage_to?(target)` /
+      # `prevents_combat_damage_from?(source)` (Fog Bank) and `prevents_noncombat_damage_to?(target)` /
+      # `prevents_noncombat_damage_from?(source)` (Crystal Barricade).
+      def damage_kind_prevented_by_static_ability?
+        return false unless respond_to?(:game) && game
+
+        kind = combat_damage? ? "combat" : "noncombat"
+        origin = source.respond_to?(:colors) ? source : (source.source if source.respond_to?(:source))
+        game.battlefield.static_abilities.any? do |ability|
+          (ability.respond_to?(:"prevents_#{kind}_damage_to?") && ability.public_send(:"prevents_#{kind}_damage_to?", target)) ||
+            (!origin.nil? && ability.respond_to?(:"prevents_#{kind}_damage_from?") && ability.public_send(:"prevents_#{kind}_damage_from?", origin))
+        end
       end
     end
   end

@@ -8,6 +8,8 @@ module Magic
         @damage = damage
       end
 
+      def combat_damage? = true
+
       def resolve!
         return if damage_prevented?
         return if game.current_turn.combat_damage_prevented_from?(source)
