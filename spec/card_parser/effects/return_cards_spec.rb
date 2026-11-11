@@ -51,7 +51,7 @@ RSpec.describe Magic::CardParser::Effects::ReturnCards do
   end
 
   it "ignores sentences it doesn't understand" do
-    expect(parse("Return target creature card from your graveyard to the battlefield tapped.")).to be_nil
+    expect(parse("Return target creature card from your graveyard to the battlefield with a shield counter.")).to be_nil
     expect(parse("Return all creature cards from a graveyard to the battlefield.")).to be_nil
   end
 

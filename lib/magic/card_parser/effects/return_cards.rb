@@ -14,13 +14,14 @@ module Magic
       #   Return all creature cards with mana value 2 or less from your graveyard to the battlefield.
       #   Put all creature cards from all graveyards onto the battlefield under your control.
       #   Return target creature card from your graveyard to your hand. If it's a Zombie card, draw a card.
+      #   Return target Zombie creature card from your graveyard to the battlefield tapped.
       #
       # "up to N" targets (N > 1) resolve with `targets` (a spell takes them on casting through
       # `targeting(a, b)`; a trigger's choice is `0..N`); "another" leaves out the dying card itself
       # (`THIS.card`, so it is only meant for a triggered ability on a permanent). "To the
       # battlefield" returns each card under its owner's control, unless the text says "under
       # your control".
-      class ReturnCards < Data.define(:all, :max_targets, :optional, :another, :filter, :destination, :under_your_control, :pool, :draw_if_type)
+      class ReturnCards < Data.define(:all, :max_targets, :optional, :another, :filter, :destination, :under_your_control, :pool, :draw_if_type, :tapped)
         include Effect
 
         KIND = /(?:creature|planeswalker|artifact|enchantment|land|nonland permanent|permanent)/i
@@ -28,7 +29,7 @@ module Magic
         FILTER = /(?:non-(?<nontype>#{PermanentTarget::CREATURE_TYPES}) )?(?:(?<subtype>#{SUBTYPE}) ?)?(?<kind>#{KIND}(?: or #{KIND})?)?/
         MANA_VALUE = /with mana value (?:(?<n>\d+) or (?<cmp>less|greater)|less than or equal to ~'s power)/i
         POWER = /with power (?<pn>\d+) or (?<pcmp>less|greater)/i
-        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) |(?<one_or_two>one or two ))?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}|#{POWER}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
+        LINE = /\A(?:Return|Put) (?<quant>all|(?:up to (?<count>\w+) |(?<one_or_two>one or two ))?(?<another>another )?target) (?<filter>[^.]*?)cards?(?: (?<with>#{MANA_VALUE}|#{POWER}))? from (?<where>your graveyard|all graveyards|a graveyard) (?:to (?<hand>your hand)|(?:to|onto) the battlefield(?<control> under your control)?(?<tapped> tapped)?)\.?(?: If it's an? (?<ctype>#{PermanentTarget::CREATURE_TYPES}) card, draw a card\.?)?\z/i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -44,7 +45,7 @@ module Magic
           new(all:, max_targets: count, optional: !m[:count].nil? || !m[:one_or_two].nil?, another: !m[:another].nil?, filter:,
               destination: m[:hand] ? :hand : :battlefield, under_your_control: !m[:control].nil?,
               pool: m[:where].downcase == "your graveyard" ? "controller.graveyard.cards" : "game.graveyard_cards",
-              draw_if_type: m[:ctype]&.capitalize)
+              draw_if_type: m[:ctype]&.capitalize, tapped: !m[:tapped].nil?)
         end
 
         # "non-Bear creature with mana value 2 or less" -> Ruby conditions on `_1`, or nil if unreadable.
@@ -74,7 +75,7 @@ module Magic
           types.one? ? "_1.type?(#{types.first})" : "_1.any_type?(#{types.join(', ')})"
         end
 
-        def initialize(**args) = super
+        def initialize(tapped: false, **args) = super
 
         def cards
           conditions = filter.dup
@@ -88,7 +89,7 @@ module Magic
         def resolve_call
           single = !all && max_targets == 1
           subject = single ? "target" : "_1"
-          move = destination == :hand ? "#{subject}.move_to_hand!" : "reanimate #{subject}, controller: #{under_your_control ? 'controller' : "#{subject}.owner"}"
+          move = destination == :hand ? "#{subject}.move_to_hand!" : "reanimate #{subject}, controller: #{under_your_control ? 'controller' : "#{subject}.owner"}#{', enters_tapped: true' if tapped}"
           lines = []
           lines << "cards = #{cards}" if all
           lines << (single ? move : "#{all ? 'cards' : 'targets.uniq'}.each { #{move} }")
