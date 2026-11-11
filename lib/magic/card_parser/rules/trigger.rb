@@ -153,6 +153,10 @@ module Magic
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL}/, "CreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "another_creature? && under_your_control?", PERMANENT_KINDS),
+          # "Whenever a creature you control enters, ..." (Impact Tremors): ~ itself counts too.
+          Kind.new(/#{WHEN} a creature #{ENTERS_UNDER_YOUR_CONTROL}/, "AnyCreatureEntersTrigger",
+                   "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   "creature? && under_your_control?", PERMANENT_KINDS),
           # "... enters while ~ has a -1/-1 counter on it, ..." (Reluctant Dounguard): a state condition on ~ as well.
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL} while (?<state>~ has an? [\w+\/-]+ counter on it)/, "CreatureEntersWhileTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
