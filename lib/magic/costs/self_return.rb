@@ -1,6 +1,7 @@
 module Magic
   module Costs
-    # "Return {this} to its owner's hand" as an activation cost.
+    # "Return {this} to its owner's hand" as an activation cost. `Player#activate_ability` pays it after the activation
+    # block unless the block already did (`pay_self_return`), so it is paid once.
     class SelfReturn
       attr_reader :permanent
 
@@ -8,7 +9,12 @@ module Magic
         @permanent = permanent
       end
 
+      def paid? = !!@paid
+
       def pay
+        return if paid?
+
+        @paid = true
         permanent.return_to_hand
       end
 

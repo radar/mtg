@@ -30,8 +30,9 @@ module Magic
       ENERGY_PAID = /\Ayou've paid or lost (?<amount>\d+|\w+) or more \{E\} this turn\z/
       # "~ has three or more time counters on it" / "~ has a divinity counter on it" (one or more).
       COUNTERS = %r{\A(?:~|it) has (?:(?<amount>\d+|\w+) or more|an?) (?<counter>[\w+/-]+) counters? on it\z}
-      # "you control seven or more lands with different names" (The Necrobloom).
-      DIFFERENT_LAND_NAMES = /\Ayou control (?<amount>\d+|\w+) or more lands with different names\z/
+      # "you control seven or more lands with different names" (The Necrobloom), "... ten or more Gates with different
+      # names" (Maze's End).
+      DIFFERENT_LAND_NAMES = /\Ayou control (?<amount>\d+|\w+) or more (?<types>#{Count::TYPE}) with different names\z/
       # "there are five colors among permanents you control" (Puca's Eye).
       COLORS_AMONG = /\Athere are (?<amount>\d+|\w+) colors among permanents you control\z/
       # "you attacked with three or more Merfolk this turn" (Deepway Navigator).
@@ -85,7 +86,7 @@ module Magic
         elsif (m = TOTAL_POWER.match(text))
           "controller.creatures.sum(&:power) >= #{Number.parse(m[:amount])}"
         elsif (m = DIFFERENT_LAND_NAMES.match(text))
-          "controller.lands.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
+          "#{permanents(singular(m[:types]))}.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
         elsif (m = COLORS_AMONG.match(text))
           "controller.colors_among_permanents >= #{Number.parse(m[:amount])}"
         elsif (m = ATTACKED_WITH.match(text))

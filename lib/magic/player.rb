@@ -117,6 +117,7 @@ module Magic
       action.pay_self_sacrifice if action.has_cost?(Magic::Costs::SelfSacrifice)
       action.pay_self_exile if action.has_cost?(Magic::Costs::SelfExile)
       action.pay_self_discard if action.has_cost?(Magic::Costs::SelfDiscard)
+      action.pay_self_return if action.has_cost?(Magic::Costs::SelfReturn)
       action.finalize_costs!(self)
       game.take_action(action)
     end
