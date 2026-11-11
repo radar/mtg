@@ -554,6 +554,16 @@ module Magic
       @turn_triggers[event_class] = Array(@turn_triggers[event_class]) + [trigger_class]
     end
 
+    # "It gains 'Whenever ~ deals combat damage to a player, ...'" with no duration (Kellan, Planar Trailblazer): a
+    # triggered ability the permanent has from now on. Like its printed ones, it stops while it has lost all abilities.
+    def grant_trigger!(event_class, trigger_class)
+      granted_triggers[event_class] = Array(granted_triggers[event_class]) + [trigger_class]
+    end
+
+    def granted_triggers
+      @granted_triggers ||= {}
+    end
+
     def entered_the_battlefield!(event)
       dispatch_lifecycle_triggers(event)
     end
@@ -1201,6 +1211,7 @@ module Magic
       # A copy has the copied card's handlers plus only the "except it has ..." handlers of its own card.
       handler_sources = copied_card && copied_card != face ? [copied_card.event_handlers, face.copy_exception_handlers] : [face.event_handlers]
       handler_classes = handler_sources.flat_map { |handlers| Array(handlers[event.class]) }.uniq
+      handler_classes += Array(granted_triggers[event.class])
       handler_classes += [Counters::Exalted::Trigger] if event.is_a?(Events::FinalAttackersDeclared) && (counters.of_type(Counters::Exalted).any? || has_keyword?(Keywords::EXALTED))
       handler_classes += [TriggeredAbility::BattleCry] if event.is_a?(Events::CreatureAttacked) && has_keyword?(Keywords::BATTLE_CRY)
       handler_classes += [TriggeredAbility::Bushido] if event.is_a?(Events::CreatureBlocked) && has_keyword?(Keywords::Bushido)
