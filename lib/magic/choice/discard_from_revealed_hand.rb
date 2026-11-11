@@ -17,7 +17,7 @@ module Magic
       def resolve!(card:)
         raise ArgumentError, "#{card.name} is not a legal choice" unless choices.include?(card)
 
-        card.move_to_graveyard!
+        card.discarded_by_opponent!(controller) || card.move_to_graveyard!
       end
     end
   end

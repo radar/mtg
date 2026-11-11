@@ -569,9 +569,20 @@ module Magic
       permanent
     end
 
+    # "If a spell or ability an opponent controls causes you to discard ~, put it onto the battlefield instead of
+    # putting it into your graveyard." (Wilt-Leaf Liege; the card defines `enters_when_discarded_by_opponent?`).
+    # `by` is the player controlling the spell or ability that made its owner discard it. True if it entered.
+    def discarded_by_opponent!(by)
+      return false unless by && by != owner && respond_to?(:enters_when_discarded_by_opponent?) && enters_when_discarded_by_opponent?
+
+      Permanent.put_onto_battlefield(game:, card: self, owner:, from_zone: zone)
+      true
+    end
+
     # A discarded card with madness (`madness_cost`) is exiled and its owner may cast it for that cost
     # (`Choice::Madness`).
-    def discard!
+    def discard!(by: nil)
+      return if discarded_by_opponent!(by)
       return move_zone!(to: zone.owner.graveyard) unless respond_to?(:madness_cost) && zone&.hand?
 
       move_zone!(to: exile)

@@ -12,11 +12,15 @@ module Magic
       # `amount` is how many cards the player must discard in all (the cleanup step: down to
       # maximum hand size). They may answer with up to that many at a time (`cards:`); whatever
       # is left over is asked for again.
-      def initialize(player:, actor: nil, amount: 1)
+      #
+      # `caused_by` is the player controlling the spell or ability that makes `player` discard (by default the
+      # actor's controller), for "if an opponent causes you to discard ~" (`Card#discarded_by_opponent!`).
+      def initialize(player:, actor: nil, amount: 1, caused_by: nil)
         @actor = actor
         @player = player
         @cards = player.hand
         @amount = amount
+        @caused_by = caused_by || (actor.controller if actor.respond_to?(:controller))
       end
 
       def prompt
@@ -31,13 +35,13 @@ module Magic
 
         chosen.each { dispose(_1) }
         remaining = amount - chosen.size
-        player.game.add_choice(self.class.new(player: player, actor: @actor, amount: remaining)) if remaining.positive?
+        player.game.add_choice(self.class.new(player: player, actor: @actor, amount: remaining, caused_by: @caused_by)) if remaining.positive?
       end
 
       private
 
       # What happens to each chosen card; `Choice::ExileFromHand` exiles it instead.
-      def dispose(card) = card.move_to_graveyard!
+      def dispose(card) = card.discarded_by_opponent!(@caused_by) || card.move_to_graveyard!
     end
   end
 end

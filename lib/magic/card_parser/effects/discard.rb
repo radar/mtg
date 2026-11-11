@@ -34,7 +34,9 @@ module Magic
 
         def resolve_call
           discard = lambda do |player|
-            call = "game.add_choice(Magic::Choice::Discard.new(player: #{player}))"
+            # Another player's discard records who caused it (Wilt-Leaf Liege).
+            cause = player == "controller" ? "" : ", caused_by: controller"
+            call = "game.add_choice(Magic::Choice::Discard.new(player: #{player}#{cause}))"
             amount == 1 ? call : "#{amount}.times { #{call} }"
           end
           case who
