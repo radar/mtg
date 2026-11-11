@@ -270,6 +270,17 @@ module Magic
                      "event.permanent == actor && Counters[event.counter_type] == #{counter} && (event.source.nil? || event.source.controller == controller)"
                    },
                    PERMANENT_KINDS),
+          # "Whenever one or more +1/+1 counters are put on another non-Hydra creature you control, ..." (Wildwood
+          # Scourge): one trigger per placement (`Events::CounterAddedToPermanent` carries the amount).
+          Kind.new(%r{#{WHEN} one or more (?<counter>[\w+/-]+) counters are put on (?<who>another|a) (?:non-(?<type>#{PermanentTarget::CREATURE_TYPES}) )?creature you control},
+                   "CountersPutOnCreatureTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CounterAddedToPermanent",
+                   lambda { |m|
+                     counter = "Counters::#{Magic::Counters[m[:counter].downcase].name.split('::').last}"
+                     ["Counters[event.counter_type] == #{counter}", "event.permanent.creature?", "event.permanent.controller == controller",
+                      ("event.permanent != actor" if m[:who] == "another"), ("!event.permanent.type?(#{m[:type].inspect})" if m[:type])].compact.join(" && ")
+                   },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} a source you control deals noncombat damage to an opponent/, "NoncombatDamageToOpponentTrigger",
                    "TriggeredAbility", :event_handlers, "Events::DamageDealt",
                    "!event.combat? && event.target.is_a?(Magic::Player) && event.target != controller && " \
