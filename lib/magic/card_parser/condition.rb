@@ -64,6 +64,9 @@ module Magic
       # "any player controls a black permanent" (Knight of Grace).
       ANY_PLAYER_COLOR = /\Aany player controls an? (?<color>white|blue|black|red|green) permanent\z/
 
+      # "your life total is [at least 10] greater than your starting life total" (Elenda, Saint of Dusk).
+      ABOVE_STARTING_LIFE = /\Ayour life total is (?:at least (?<amount>\d+|\w+) )?greater than your starting life total\z/
+
       # "you control a creature with power 4 or greater" (ferocious), "you control another creature with power 4 or
       # greater" (Nessian Hornbeetle).
       POWER = /\Ayou control (?:a|(?<another>another)) creature with power (?<amount>\d+|\w+) or greater\z/
@@ -73,6 +76,8 @@ module Magic
       def self.parse(text)
         if (m = ANY_PLAYER_COLOR.match(text))
           "game.battlefield.permanents.any? { _1.colors.include?(:#{m[:color]}) }"
+        elsif (m = ABOVE_STARTING_LIFE.match(text))
+          m[:amount] ? "controller.life >= controller.starting_life + #{Number.parse(m[:amount])}" : "controller.life > controller.starting_life"
         elsif (m = POWER.match(text))
           "controller.creatures#{'.except(source)' if m[:another]}.any? { _1.power >= #{Number.parse(m[:amount])} }"
         elsif (m = TOTAL_POWER.match(text))
