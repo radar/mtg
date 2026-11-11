@@ -57,12 +57,17 @@ module Magic
       # "you attacked this turn" (raid): one of your creatures was declared as an attacker.
       ATTACKED_THIS_TURN = "attacked_this_turn?"
 
-      # "you control a creature with power 4 or greater" (ferocious).
-      POWER = /\Ayou control a creature with power (?<amount>\d+|\w+) or greater\z/
+      # "you control a creature with power 4 or greater" (ferocious), "you control another creature with power 4 or
+      # greater" (Nessian Hornbeetle).
+      POWER = /\Ayou control (?:a|(?<another>another)) creature with power (?<amount>\d+|\w+) or greater\z/
+      # "creatures you control have total power 8 or greater" (formidable, Surrak, the Hunt Caller).
+      TOTAL_POWER = /\Acreatures you control have total power (?<amount>\d+|\w+) or greater\z/
 
       def self.parse(text)
         if (m = POWER.match(text))
-          "controller.creatures.any? { _1.power >= #{Number.parse(m[:amount])} }"
+          "controller.creatures#{'.except(source)' if m[:another]}.any? { _1.power >= #{Number.parse(m[:amount])} }"
+        elsif (m = TOTAL_POWER.match(text))
+          "controller.creatures.sum(&:power) >= #{Number.parse(m[:amount])}"
         elsif (m = DIFFERENT_LAND_NAMES.match(text))
           "controller.lands.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
         elsif (m = COLORS_AMONG.match(text))
