@@ -6,8 +6,13 @@ module Magic
       # "you may pay {1}{W}. If you do, ...": the "may" is the choice itself (Choice::PayMana), and
       # the "If you do" effects run after it is accepted and paid (see EffectList). Only added to the
       # game when the controller can afford it. A bare "Pay {1}" reads the same way (optional).
-      class PayMana < Data.define(:mana)
+      #
+      # "you may pay {2}. If you don't, blight 2." (Chaos Spewer): `otherwise` holds the "If you don't"
+      # effects. They run when the choice is declined, and straight away when the cost can't be paid.
+      class PayMana < Data.define(:mana, :otherwise)
         include Effect
+
+        def initialize(mana:, otherwise: []) = super
 
         LINE = /\APay (?<mana>(?:\{[^}]+\})+)\.?\z/i
 

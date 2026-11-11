@@ -157,9 +157,13 @@ module Magic
               effects << effect
             end
           elsif IF_YOU_DONT.match?(sentence)
-            return unless effects.last.is_a?(OptionalEffect) && (effect = parse_sentence(sentence.sub(IF_YOU_DONT, "")))
+            return unless (effects.last.is_a?(OptionalEffect) || effects.last.is_a?(Effects::PayMana)) && (effect = parse_sentence(sentence.sub(IF_YOU_DONT, "")))
 
-            effects[-1] = effects.last.with(if_you_dont: effects.last.if_you_dont + [effect])
+            effects[-1] = if effects.last.is_a?(Effects::PayMana)
+                            effects.last.with(otherwise: effects.last.otherwise + [effect])
+                          else
+                            effects.last.with(if_you_dont: effects.last.if_you_dont + [effect])
+                          end
           elsif IF_YOU_DO.match?(sentence) && (may_open || (effects.last.respond_to?(:may_choice?) && effects.last.may_choice?) || (effects.last.respond_to?(:if_you_do_choice?) && effects.last.if_you_do_choice?))
             # "you may pay {M}. If you do, ...": the pay choice is the "may"; what follows runs once it's paid
             # (every "If you do" clause after it, however many).
@@ -407,6 +411,7 @@ module Magic
         guard = point.respond_to?(:choice_guard) ? " if #{expand(point.choice_guard, context.this)}" : ""
         # Something done before the choice is asked (gaining the energy that is then paid).
         prelude = point.respond_to?(:choice_prelude) ? [expand(point.choice_prelude, context.this)] : []
+        return declinable_choice(point, rest, args, guard, context) if point.respond_to?(:otherwise) && point.otherwise.any?
         return [nil, [*prelude, "game.choices.add(#{point.choice_base}.new(#{args}))#{guard}"]] if rest.empty?
 
         classes, after = render(rest, INSIDE_CHOICE)
@@ -414,7 +419,18 @@ module Magic
          [*prelude, "game.choices.add(#{point.choice_class_name}.new(#{args}))#{guard}"]]
       end
 
-      # A target chosen on resolution (triggered abilities).
+      # "You may pay {2}. If you don't, blight 2.": declining the choice, or being unable to pay, runs the
+      # "If you don't" effects; the rest follows either way.
+      def declinable_choice(point, rest, args, guard, context)
+        rest_classes, after = render(rest, INSIDE_CHOICE)
+        other_classes, otherwise = render(point.otherwise, INSIDE_CHOICE)
+        body = [*other_classes, *rest_classes, method("resolve!(**args)", ["super(**args)", *after]),
+                method("decline!", [*otherwise, *after])]
+        add = "game.choices.add(#{point.choice_class_name}.new(#{args}))"
+        [class_source(point.choice_class_name, point.choice_base, body),
+         ["if #{guard.delete_prefix(' if ')}", "  #{add}", "else", *(otherwise + after).map { "  #{_1}" }, "end"]]
+      end
+
       # A target chosen on resolution (triggered abilities). A second target's
       # choice nests inside the first's, as TargetChoice2.
       def target_choice(point, rest, context)
