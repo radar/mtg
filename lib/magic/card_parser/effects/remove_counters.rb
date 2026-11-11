@@ -8,7 +8,7 @@ module Magic
       class RemoveCounters < Data.define(:amount, :counter)
         include Effect
 
-        LINE = %r{\ARemove (?<amount>all|\d+|\w+) (?<type>[\w+/-]+) counters? from ~\.?\z}i
+        LINE = %r{\ARemove (?<amount>all|\d+|\w+) (?<type>[\w+/-]+) counters? from (?:~|it)\.?\z}i
 
         def self.parse(text)
           return unless (m = LINE.match(text))

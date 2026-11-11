@@ -138,6 +138,11 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ becomes tapped/, "BecomesTappedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTapped", "event.permanent == actor", PERMANENT_KINDS),
+          # "Whenever ~ becomes tapped while it has a -1/-1 counter on it, ..." (Encumbered Reejerey).
+          Kind.new(/#{WHEN} ~ becomes tapped while (?<state>it has an? [\w+\/-]+ counter on it)/, "BecomesTappedWhileTrigger",
+                   "TriggeredAbility", :event_handlers, "Events::PermanentTapped",
+                   ->(m) { "event.permanent == actor && (#{Condition.parse(m[:state].sub('it has', '~ has'))&.gsub(/\bsource\b/, 'actor')})" },
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL}/, "CreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "another_creature? && under_your_control?", PERMANENT_KINDS),
