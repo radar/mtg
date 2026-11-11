@@ -73,6 +73,9 @@ module Magic
             MultiTap.new(1) { source.controller.creatures.untapped.reject { _1 == source } }
           when /\ATap (?<count>two|three|four|five) untapped creatures you control\z/
             MultiTap.new({ "two" => 2, "three" => 3, "four" => 4, "five" => 5 }.fetch($~[:count])) { source.controller.creatures.untapped }
+          when /\ATap (?<count>two|three|four|five) untapped (?<type>[A-Z][a-z]+?)s you control\z/
+            type = $~[:type] == "Elve" ? "Elf" : $~[:type]
+            MultiTap.new({ "two" => 2, "three" => 3, "four" => 4, "five" => 5 }.fetch($~[:count])) { source.controller.creatures.untapped.by_type(type) }
           when /\APay (?<amount>\d+) life\z/i
             PayLife.new(source, amount: $~[:amount].to_i)
           when /\APay (?<energy>(?:\{E\})+)\z/
