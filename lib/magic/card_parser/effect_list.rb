@@ -286,7 +286,7 @@ module Magic
           sections << "def multi_target? = true\n"
           sections << "def distinct_targets? = true\n" if targeted.first.distinct_targets?
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"
-          sections << method("resolve!(targets:)", statements)
+          sections << method("resolve!(targets:#{', value_for_x: 0' if uses_x?})", statements)
         elsif targeted.size > 1
           lists = targeted.map { "  #{expand(_1.target_choices, this)},\n" }.join
           sections << "def multi_target? = true\n"
@@ -304,7 +304,7 @@ module Magic
           else
             # An effect reading the spell's X ("Each player mills X cards") asks for it as a keyword
             # (`Cast#resolve!` passes it; the default keeps a direct `resolve!` call working).
-            params = [("target:" if targeted.any?), ("value_for_x: 0" if leaves(effects).any? { _1.respond_to?(:uses_x?) && _1.uses_x? })].compact
+            params = [("target:" if targeted.any?), ("value_for_x: 0" if uses_x?)].compact
             sections << method("resolve!#{"(#{params.join(', ')})" if params.any?}", statements)
           end
         end
@@ -344,6 +344,8 @@ module Magic
       end
 
       def kicked? = effects.any?(KickedEffect)
+
+      def uses_x? = leaves(effects).any? { _1.respond_to?(:uses_x?) && _1.uses_x? }
 
       def definitions = leaves(effects).filter_map(&:definitions).uniq
 

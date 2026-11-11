@@ -7,15 +7,26 @@ module Magic
       # control." (Bridgeworks Battle). A spell with two targets (`multi_target?`, `resolve!(targets:)`), chosen
       # on casting; the second may be left out ("up to one"), in which case the pump still happens. The pump is
       # applied first, so the fight uses the new power.
+      #
+      # "Target creature you control gets +X/+X until end of turn. Then it fights up to one target creature you
+      # don't control." (Primal Might): X is the spell's X (`uses_x?`, `value_for_x`).
       class PumpThenFight < Data.define(:power, :toughness)
         include Effect
 
-        LINE = %r{\ATarget creature you control gets (?<power>[+-]\d+)/(?<toughness>[+-]\d+) until end of turn\. It fights up to one target creature you don't control\.?\z}i
+        AMOUNT = /[+-](?:\d+|X)/
+        LINE = %r{\ATarget creature you control gets (?<power>#{AMOUNT})/(?<toughness>#{AMOUNT}) until end of turn\. (?:Then )?[Ii]t fights up to one target creature you don't control\.?\z}i
 
         def self.parse(text)
-          new(power: $~[:power].to_i, toughness: $~[:toughness].to_i) if LINE.match(text)
+          new(power: amount($~[:power]), toughness: amount($~[:toughness])) if LINE.match(text)
         end
 
+        def self.amount(text)
+          return text.to_i unless text.end_with?("X")
+
+          text.start_with?("-") ? "-value_for_x" : "value_for_x"
+        end
+
+        def uses_x? = [power, toughness].any?(String)
         def multi_target? = true
         def distinct_targets? = true
         def optional_target? = true
