@@ -23,15 +23,19 @@ module Magic
       # "{2}, Sacrifice two artifacts: Choose one —" (Breya, Etherium Shaper) is an activated ability (`costs`): each
       # bullet becomes an activated ability of its own sharing those costs, so the mode is chosen by which ability is
       # activated.
-      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy, :costs)
+      #
+      # "Choose one. If ~'s additional cost was paid, choose both instead." (Pyrrhic Strike) is a spell header
+      # (`all_if_paid`): `choose_modes 1, all_if_paid: true` takes every mode once the card's `kicker_cost` is paid.
+      class Modal < Data.define(:choose, :modes, :trigger, :cast, :kind, :energy, :costs, :all_if_paid)
         include Rule
 
-        def initialize(costs: nil, **rest) = super(costs:, **rest)
+        def initialize(costs: nil, all_if_paid: false, **rest) = super(costs:, all_if_paid:, **rest)
 
         HEADER = /\A(?:(?<trigger>When(?:ever)? ~ enters), )?[Cc]hoose (?<choose>one|one or both|one or more|two) [—-]\z/
         CAST_HEADER = /\AWhen you cast ~, choose one\. If (?:it|~) was kicked, choose both instead\.\z/
         COMBAT_HEADER = /\AAt the beginning of combat on your turn, (?:you may pay (?<energy>(?:\{E\})+)\. When you do, )?choose one [—-]\z/
-        BULLET = /\A• (?<text>.+)\z/
+        PAID_HEADER = /\AChoose one\. If ~'s additional cost was paid, choose both instead\.\z/
+        BULLET =/\A• (?<text>.+)\z/
         ACTIVATED_HEADER = /\A(?<costs>#{ActivatedAbility::COST}(?:, #{ActivatedAbility::COST})*): [Cc]hoose one [—-]\z/
 
         def self.parse(line)
@@ -39,6 +43,8 @@ module Magic
             new(choose: "one", modes: [], trigger: false, cast: false, kind: nil, energy: nil, costs: ActivatedAbility.costs(m[:costs]))
           elsif (m = HEADER.match(line))
             new(choose: m[:choose], modes: [], trigger: !m[:trigger].nil?, cast: false, kind: nil, energy: nil)
+          elsif PAID_HEADER.match?(line)
+            new(choose: "one", modes: [], trigger: false, cast: false, kind: nil, energy: nil, all_if_paid: true)
           elsif CAST_HEADER.match?(line)
             new(choose: "one", modes: [], trigger: true, cast: true, kind: nil, energy: nil)
           elsif (m = COMBAT_HEADER.match(line))
@@ -59,7 +65,7 @@ module Magic
           raise UnsupportedCard, "a modal enters trigger only supports \"choose one\"" if headers.first.trigger && headers.first.choose != "one"
 
           header = headers.first
-          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy, costs: header.costs)]
+          [new(choose: header.choose, modes:, trigger: header.trigger, cast: header.cast, kind: header.kind, energy: header.energy, costs: header.costs, all_if_paid: header.all_if_paid)]
         end
 
         def kinds
@@ -110,7 +116,7 @@ module Magic
             body = effect_list.spell_source(this: "card").gsub(/^(?=.)/, "  ")
             "class Mode#{index + 1} < Mode\n#{body}end\n"
           end
-          [*classes, "modes #{(1..modes.size).map { "Mode#{_1}" }.join(', ')}\nchoose_modes #{mode_count}\n"].join("\n")
+          [*classes, "modes #{(1..modes.size).map { "Mode#{_1}" }.join(', ')}\nchoose_modes #{mode_count}#{', all_if_paid: true' if all_if_paid}\n"].join("\n")
         end
 
         def class_source(name)

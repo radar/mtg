@@ -300,9 +300,11 @@ module Magic
       end
 
       # "Choose two —": how many modes the caster must pick (an Integer, or a Range for "one or more"). Unset = not enforced.
-      def choose_modes(count)
+      # `all_if_paid`: "If ~'s additional cost was paid, choose both instead." (Pyrrhic Strike) -- every mode when the
+      # card's `kicker_cost` is paid, as with entwine.
+      def choose_modes(count, all_if_paid: false)
         define_method(:modes_to_choose) do
-          respond_to?(:entwined?) && kicker_cost.paid? ? self.class::MODES.size : count
+          (all_if_paid || respond_to?(:entwined?)) && kicker_cost.paid? ? self.class::MODES.size : count
         end
       end
 
