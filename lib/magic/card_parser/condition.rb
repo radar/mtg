@@ -36,6 +36,8 @@ module Magic
       ATTACKED_WITH = /\Ayou attacked with (?<amount>\d+|\w+) or more (?<types>[A-Z]\w+) this turn\z/
       # "there is an Elf card in your graveyard" (Lys Alana Dignitary).
       GRAVEYARD_TYPE_CARD = /\Athere is an? (?<type>[A-Z]\w+) card in your graveyard\z/
+      # "there are thirteen or more creatures on the battlefield" (Blasphemous Edict): every player's permanents.
+      ON_BATTLEFIELD = /\Athere are (?<amount>\d+|\w+) or more (?<types>creatures|artifacts|enchantments|lands|planeswalkers|permanents) on the battlefield\z/
       SELF = {
         "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is a creature" => "source.creature?",
@@ -76,6 +78,8 @@ module Magic
           "game.current_turn.events.count { |e| e.is_a?(Events::CreatureAttacked) && e.attacker.controller == controller && e.attacker.type?(#{singular(m[:types]).inspect}) } >= #{Number.parse(m[:amount])}"
         elsif (m = GRAVEYARD_TYPE_CARD.match(text))
           "#{Count.graveyard_cards(m[:type])}.any?"
+        elsif (m = ON_BATTLEFIELD.match(text))
+          "game.battlefield.#{m[:types]}.count >= #{Number.parse(m[:amount])}"
         elsif (m = ONE.match(text))
           "#{permanents(m[:type])}#{'.except(source)' if m[:another]}.any?"
         elsif (m = MANY.match(text))

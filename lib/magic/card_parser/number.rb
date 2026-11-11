@@ -3,7 +3,7 @@
 module Magic
   class CardParser
     module Number
-      WORDS = %w[zero one two three four five six seven eight nine ten].freeze
+      WORDS = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty].freeze
 
       # "3" => 3, "three" => 3, "a" => 1, and "X" => the Ruby expression for X while inside
       # `with_x` ("... where X is the number of colors among permanents you control").
