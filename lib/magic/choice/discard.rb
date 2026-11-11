@@ -29,10 +29,15 @@ module Magic
         raise ArgumentError, "Choose between 1 and #{amount} cards to discard." unless chosen.any? && chosen.size <= amount
         raise ArgumentError, "Choose different cards to discard." unless chosen.uniq.size == chosen.size
 
-        chosen.each(&:move_to_graveyard!)
+        chosen.each { dispose(_1) }
         remaining = amount - chosen.size
         player.game.add_choice(self.class.new(player: player, actor: @actor, amount: remaining)) if remaining.positive?
       end
+
+      private
+
+      # What happens to each chosen card; `Choice::ExileFromHand` exiles it instead.
+      def dispose(card) = card.move_to_graveyard!
     end
   end
 end
