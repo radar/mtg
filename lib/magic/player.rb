@@ -329,8 +329,11 @@ module Magic
       @hexproof_on_turn = game.current_turn.number
     end
 
+    # Also "You have hexproof." (Crystal Barricade): a battlefield static ability answering `grants_player_hexproof?(player)`.
     def hexproof?
-      !@hexproof_on_turn.nil? && @hexproof_on_turn == game.current_turn.number
+      return true if !@hexproof_on_turn.nil? && @hexproof_on_turn == game.current_turn.number
+
+      game.battlefield.static_abilities.any? { |ability| ability.respond_to?(:grants_player_hexproof?) && ability.grants_player_hexproof?(self) }
     end
 
     # With a `restriction` ("spend this mana only to ..."), each unit is kept in
