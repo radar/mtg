@@ -100,8 +100,12 @@ RSpec.describe "CardParser card kinds" do
   end
 
   it "rejects unsupported type lines" do
-    expect { generate("Thing {1}\nArtifact — Food\n") }.to raise_error(Magic::CardParser::UnsupportedCard)
+    expect { generate("Thing {1}\nLegendary Artifact — Food\n") }.to raise_error(Magic::CardParser::UnsupportedCard)
     expect { generate("Thing {1}\nLegendary Enchantment\n") }.to raise_error(Magic::CardParser::UnsupportedCard)
+  end
+
+  it "writes artifact subtypes as a type line" do
+    expect(generate("Thing {1}\nArtifact — Food\n")).to include('type T::Artifact, "Food"')
   end
 
   context "when the generated cards are loaded" do
