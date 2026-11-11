@@ -70,6 +70,14 @@ module Magic
         end
       end
 
+      # "Flashback—{cost}, Behold three Elementals." (Kindle the Inner Flame): flashback is only legal while the
+      # player controls or holds `count` cards of `type`. Beholding moves and taps nothing, so it is a requirement.
+      def flashback_behold(count, type)
+        define_method(:flashback_requirements_met?) do |player|
+          player.creatures.count { _1.type?(type) } + player.hand.cards.count { _1.type?(type) } >= count
+        end
+      end
+
       # "Harmonize {cost}": castable from the graveyard for this cost (a Costs::Mana), exiled after.
       # `Actions::Cast::Harmonize.new(card:)`; `Cast#harmonize_tap` taps a creature to reduce it.
       def harmonize(cost)
