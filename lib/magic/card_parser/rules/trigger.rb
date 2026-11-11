@@ -279,6 +279,10 @@ module Magic
                    :event_handlers, "Events::SpellCast", "second_spell_this_turn?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} two or more creatures attack/, "TwoOrMoreCreaturesAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.attacks.count >= 2", PERMANENT_KINDS),
+          # "Whenever you attack with three or more creatures, ..." (Armasaur Guide).
+          Kind.new(/#{WHEN} you attack with (?<amount>\d+|\w+) or more creatures/, "AttackWithManyTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::FinalAttackersDeclared",
+                   ->(m) { "event.active_player == controller && event.attacks.count >= #{Number.parse(m[:amount])}" }, PERMANENT_KINDS),
           Kind.new(/#{WHEN} you attack/, "YouAttackTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.active_player == controller && event.attacks.any?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ deals combat damage to (?:a player|an opponent)(?<walker> or planeswalker)?/, "CombatDamageTrigger", "TriggeredAbility",
