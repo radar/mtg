@@ -821,7 +821,7 @@ module Magic
             bestowed: bestowed?,
             overloaded: overloaded?,
             flashback: flashback?,
-            value_for_x: value_for_x || (mana_cost.x && mana_cost.x / card.x_multiplier),
+            value_for_x: value_for_x || (mana_cost.x && mana_cost.x / card.x_multiplier) || card.x_blighted,
             controller: player,
           )
         end
@@ -830,6 +830,7 @@ module Magic
 
         after_resolving(resolved)
 
+        card.x_blighted = nil
         # The card's own optional behold or gift cost outlives this cast: forget it was paid.
         kicker_cost.reset! if kicker_cost.is_a?(Costs::OptionalBehold) || kicker_cost.is_a?(Costs::Gift) || kicker_cost.is_a?(Costs::MultipleKickers)
 

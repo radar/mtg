@@ -20,7 +20,11 @@ module Magic
         LINE = /\AAs an additional cost to cast ~, you may blight (?<amount>\d+)\.?\z/
         REQUIRED = /\AAs an additional cost to cast ~, blight (?<amount>\d+) or pay (?<mana>(?:\{[^}]+\})+)\.?\z/
 
+        X_COST = /\AAs an additional cost to cast ~, blight X\. X can't be greater than the greatest toughness among creatures you control\.?\z/
+
         def self.parse(line)
+          return new(amount: :x, mana: nil) if X_COST.match?(line)
+
           if (m = REQUIRED.match(line))
             new(amount: Integer(m[:amount]), mana: ManaCost.parse(m[:mana]))
           elsif (m = LINE.match(line))
@@ -29,12 +33,23 @@ module Magic
         end
 
         def body_source
+          return x_source if amount == :x
           return required_source if mana
 
           <<~RUBY
             # You may blight #{amount} as an additional cost to cast this spell.
             def kicker_cost
               @blight_kicker_cost ||= Costs::BlightKicker.new(amount: #{amount})
+            end
+          RUBY
+        end
+
+        # Pay with `Cast#pay_blight_x(creature, x)`; the spell's effects read X as `value_for_x`.
+        def x_source
+          <<~RUBY
+            # As an additional cost to cast this spell, blight X.
+            def additional_costs
+              [Costs::BlightX.new(self)]
             end
           RUBY
         end
