@@ -201,7 +201,8 @@ module Magic
                    :event_handlers, "Events::BeginningOfEndStep",
                    "event_this_turn?(Events::CounterAddedToPermanent) { |e| e.permanent.creature? && e.source&.controller == controller }",
                    PERMANENT_KINDS),
-          Kind.new(/At the beginning of each end step/, "EachEndStepTrigger", "TriggeredAbility::BeginningOfEndStep",
+          # "At the beginning of the end step" (Ball Lightning) is every end step too.
+          Kind.new(/At the beginning of (?:each|the) end step/, "EachEndStepTrigger", "TriggeredAbility::BeginningOfEndStep",
                    :event_handlers, "Events::BeginningOfEndStep", nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} you gain life/, "LifeGainTrigger", "TriggeredAbility", :event_handlers, "Events::LifeGain", "you?",
                    PERMANENT_KINDS),
