@@ -17,6 +17,10 @@ module Magic
         # Subject => [class name prefix, applicable targets, card kinds]
         SUBJECTS = {
           "creatures you control" => ["CreaturesYouControl", "applicable_targets { source.controller.creatures }", PERMANENT_KINDS],
+          # The creature type stored on the source by `Rules::ChooseCreatureType` (Chronicle of Victory).
+          "creatures you control of the chosen type" => ["ChosenTypeCreatures",
+                                                         "applicable_targets { source.controller.creatures.select { source.chosen_creature_type && _1.type?(source.chosen_creature_type) } }",
+                                                         PERMANENT_KINDS],
           "other creatures you control" => ["CreaturesYouControl", "applicable_targets { source.controller.creatures - [source] }",
                                             PERMANENT_KINDS],
           "other colorless creatures you control" => ["ColorlessCreaturesYouControl",
