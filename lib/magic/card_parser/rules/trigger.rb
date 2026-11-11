@@ -355,6 +355,10 @@ module Magic
           Kind.new(/#{WHEN} you cast a spell of the chosen type/, "ChosenTypeSpellCastTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast",
                    "you? && actor.chosen_creature_type && spell.type?(actor.chosen_creature_type)", PERMANENT_KINDS),
+          # "Whenever you cast a spell of the chosen color, ..." (Diamond Mare): the colour stored by `Rules::ChooseColor`.
+          Kind.new(/#{WHEN} you cast a spell of the chosen color/, "ChosenColorSpellCastTrigger", "TriggeredAbility::SpellCast",
+                   :event_handlers, "Events::SpellCast",
+                   "you? && actor.card.chosen_color && spell.colors.include?(actor.card.chosen_color)", PERMANENT_KINDS),
           # The cast half of "When ~ enters and whenever you cast a spell with mana value 4 or greater" (see merge).
           Kind.new(/(?!)/, "BigSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
                    "you? && spell.mana_value >= 4", PERMANENT_KINDS),
