@@ -2,6 +2,8 @@ module Magic
   class Choice
     include BattlefieldFilters
     include EffectShortcuts
+    # "If a creature died this turn, ..." inside a target choice (Tragic Banshee).
+    include TurnHistory
 
     attr_reader :actor
 
