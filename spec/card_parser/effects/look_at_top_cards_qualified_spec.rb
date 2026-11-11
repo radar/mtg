@@ -46,16 +46,16 @@ RSpec.describe "Look at the top N cards with a qualified creature card" do
 
   describe "\"{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.\"" do
     let(:text) do
-      "Parsed Explorer {G}\nLegendary Creature — Beast Noble\n{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.\n1/1\n"
+      "Parsed Exuberant Looter {G}\nLegendary Creature — Beast Noble\n{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.\n1/1\n"
     end
 
     before do
-      unless Magic::Cards.const_defined?(:ParsedExplorer)
+      unless Magic::Cards.const_defined?(:ParsedExuberantLooter)
         TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(text)))
       end
     end
 
-    let!(:explorer) { ResolvePermanent("Parsed Explorer", owner: p1) }
+    let!(:explorer) { ResolvePermanent("Parsed Exuberant Looter", owner: p1) }
     let!(:bears) { Card("Grizzly Bears", owner: p1) }
     let!(:dreadmaw) { Card("Colossal Dreadmaw", owner: p1) }
 
