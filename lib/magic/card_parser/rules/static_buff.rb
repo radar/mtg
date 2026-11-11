@@ -35,19 +35,40 @@ module Magic
           "enchanted creature" => ["EnchantedCreature", "applies_to_target", %i[aura creature]],
           "~" => ["Self", "applicable_targets { [source] }", %i[creature]]
         }.freeze
+        # Subjects built from parts, beyond the fixed table: "[other] [attacking] [<colour>] creatures / <Type>
+        # creatures / <Type>s you control [of the chosen type / of the chosen color / with flying / with +1/+1
+        # counters on them]", "each [other] creature you control with a +1/+1 counter on it", and two of those
+        # joined by "and" ("Skeletons you control and other Zombies you control", Death Baron).
+        DYNAMIC = %r{\A(?<other>other )?(?<attacking>attacking )?(?:(?<color>white|blue|black|red|green) )?(?:creatures|(?<type>[A-Z][\w-]*) creatures|(?<plural>[A-Z][\w-]*)) you control(?: (?<filter>of the chosen type|of the chosen color|with flying|with \+1/\+1 counters on them))?\z}i
+        EACH_WITH_COUNTER = %r{\Aeach (?<other>other )?creature you control with a \+1/\+1 counter on it\z}i
+        FILTERS = {
+          "of the chosen type" => ".select { source.chosen_creature_type && _1.type?(source.chosen_creature_type) }",
+          "of the chosen color" => ".select { source.card.chosen_color && _1.colors.include?(source.card.chosen_color) }",
+          "with flying" => ".select { _1.has_keyword?(Keywords::FLYING) }",
+          "with +1/+1 counters on them" => ".select { _1.counters.of_type(Counters::Plus1Plus1).any? }"
+        }.freeze
+
         KEYWORDS = /[\w ,]+?/
-        LINE = %r{\A(?<subject>#{SUBJECTS.keys.join('|')}) (?:gets? (?<power>[+-]\d+|\+X)/(?<toughness>[+-]\d+|\+X)(?: for each (?<per>[^.]+?)|, where X is (?<where>[^.]+?))?(?: and (?:has|have) (?<with>#{KEYWORDS}))?(?<all_types> and is all creature types)?|(?:has|have) (?<only>#{KEYWORDS}))(?: as long as (?<condition>[^.]+?))?\.?\z}i
+        LINE = %r{\A(?<subject>.+?) (?:gets? (?<power>[+-]\d+|\+X)/(?<toughness>[+-]\d+|\+X)(?: for each (?<per>[^.]+?)|, where X is (?<where>[^.]+?))?(?: and (?:has|have) (?<with>#{KEYWORDS}))?(?<all_types> and is all creature types)?|(?:has|have) (?<only>#{KEYWORDS}))(?: as long as (?<condition>[^.]+?))?\.?\z}i
 
         # "As long as <condition>, <buff>." reads the same as "<buff> as long as <condition>."
         LEADING_CONDITION = /\AAs long as (?<condition>[^,]+), (?<buff>.+?)\.?\z/i
 
         def self.parse(line)
+          # "Other Elves you control get +1/+1." stays TribalLord's.
+          return if tribal_lord?(line)
+
+          # "During your turn, equipped creature gets +2/+0 and has first strike." (Quick-Draw Katana)
+          line = "As long as it's your turn, #{$~[:buff]}" if line.match(/\ADuring your turn, (?<buff>.+)\z/i)
           # "As long as ~ is tapped, it has flying": "it" is ~ when the condition is about ~.
           if (leading = LEADING_CONDITION.match(line))
             line = "#{leading[:buff].sub(/\Ait /i, '~ ')} as long as #{leading[:condition]}"
           end
           return unless (m = LINE.match(line))
           return if m[:all_types] && !%w[equipped enchanted].include?(m[:subject].downcase.split.first)
+
+          subject = SUBJECTS.key?(m[:subject].downcase) ? m[:subject].downcase : m[:subject].sub(/\A\w/, &:downcase)
+          return unless subject_parts(subject)
 
           keywords = []
           if (phrase = m[:with] || m[:only])
@@ -62,7 +83,7 @@ module Magic
           end
           # "+X/+1, where X is ...": X stays a symbol, resolved by `per` in variable_modifications.
           stat = ->(text) { text == "+X" ? :x : text&.to_i }
-          new(subject: m[:subject].downcase, power: stat.(m[:power]), toughness: stat.(m[:toughness]), per:, keywords:, condition:,
+          new(subject:, power: stat.(m[:power]), toughness: stat.(m[:toughness]), per:, keywords:, condition:,
               all_types: !m[:all_types].nil?)
         end
 
@@ -79,14 +100,55 @@ module Magic
           end
         end
 
-        def kinds = SUBJECTS.fetch(subject)[2]
+        def self.tribal_lord?(line)
+          !TribalLord.parse(line).nil?
+        rescue UnsupportedCard
+          false
+        end
+
+        # [class name prefix, applicable targets, card kinds] for a subject, or nil.
+        def self.subject_parts(subject)
+          return SUBJECTS[subject] if SUBJECTS.key?(subject)
+
+          parts = subject.split(/ and (?=(?:other )?[A-Z])/, 2)
+          collections = parts.map { dynamic_collection(_1) }
+          return if collections.any?(&:nil?)
+
+          prefix = parts.join(" ").gsub(/[^A-Za-z ]/, "").split.reject { %w[you control other each it them on with a counter counters of the].include?(_1) }
+                        .map { _1[0].upcase + _1[1..] }.join
+          targets = collections.size == 1 ? collections.first : "(#{collections.map { "(#{_1}).to_a" }.join(' | ')})"
+          [prefix, "applicable_targets { #{targets} }", PERMANENT_KINDS]
+        end
+
+        # Ruby for one built-up subject's creatures (see DYNAMIC), or nil.
+        def self.dynamic_collection(text)
+          if (m = EACH_WITH_COUNTER.match(text))
+            text = "#{m[:other]}creatures you control with +1/+1 counters on them"
+          end
+          return unless (m = DYNAMIC.match(text))
+
+          ruby = +"source.controller.creatures"
+          ruby << ".attacking" if m[:attacking]
+          ruby << ".select { _1.colors.include?(:#{m[:color].downcase}) }" if m[:color]
+          if (type = m[:type] || m[:plural])
+            type = CreatureType.singular(type[0].upcase + type[1..])
+            ruby << ".by_type(#{type.inspect})"
+          end
+          ruby << FILTERS.fetch(m[:filter].downcase) if m[:filter]
+          ruby << " - [source]" if m[:other]
+          ruby
+        rescue UnsupportedCard
+          nil
+        end
+
+        def kinds = self.class.subject_parts(subject)[2]
         # "is all creature types" is a method on the Attachment, not a static ability.
         def hook = all_types ? nil : :static_abilities
         def body_source = all_types ? "def grants_all_creature_types? = true" : nil
-        def class_base_name = "#{SUBJECTS.fetch(subject)[0]}#{power ? 'Buff' : 'Keywords'}"
+        def class_base_name = "#{self.class.subject_parts(subject)[0]}#{power ? 'Buff' : 'Keywords'}"
 
         def class_source(name)
-          targets = SUBJECTS.fetch(subject)[1]
+          targets = self.class.subject_parts(subject)[1]
           targets += "\n  conditions { #{condition} }" if condition
           if per
             "class #{name} < Abilities::Static::PowerAndToughnessModification\n  #{targets}\n\n#{variable_modifications}end\n"
