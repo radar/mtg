@@ -218,7 +218,7 @@ RSpec.describe Magic::CardParser::Effect do
     expect(described_class.parse("Discard a card.").resolve_call).to eq("game.add_choice(Magic::Choice::Discard.new(player: controller))")
     two = described_class.parse("Target player discards two cards.")
     expect(two.target_choices).to eq("game.players")
-    expect(two.resolve_call).to eq("2.times { game.add_choice(Magic::Choice::Discard.new(player: target)) }")
+    expect(two.resolve_call).to eq("2.times { game.add_choice(Magic::Choice::Discard.new(player: target, caused_by: controller)) }")
     expect(described_class.parse("Each opponent discards a card.").resolve_call).to include("game.opponents(controller).each")
   end
 
