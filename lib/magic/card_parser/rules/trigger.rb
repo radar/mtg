@@ -254,6 +254,10 @@ module Magic
                    "Events::FinalAttackersDeclared",
                    "event.active_player == controller && event.attacks.one? && event.attacks.first.attacker.controller == controller",
                    PERMANENT_KINDS),
+          # "Whenever equipped creature becomes untapped, ..." (Fishing Pole).
+          Kind.new(/#{WHEN} (?:equipped|enchanted) creature becomes untapped/, "AttachedCreatureUntapsTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::PermanentUntapped", "actor.attached_to && event.permanent == actor.attached_to",
+                   %i[equipment aura]),
           # "When you sacrifice ~, ..." (Ordeal of Nylea).
           Kind.new(/When you sacrifice ~/, "SacrificedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentSacrificed", "event.permanent == actor", PERMANENT_KINDS),
