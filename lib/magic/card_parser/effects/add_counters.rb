@@ -34,8 +34,9 @@ module Magic
         ITEM_PARTS = %r{\A(?<amount>\d+|\w+) (?<type>[+-]1/[+-]1|first strike|[a-z]+) counters?\z}i
         LIST = /#{ITEM}(?:, #{ITEM})*(?:,? and #{ITEM})?/
         # "the entering creature" is what Rules::Trigger rewrites "that creature" to for "Whenever
-        # another creature you control enters": `event.permanent`.
-        LINE = %r{\APut (?<list>#{LIST}) on (?:(?<self>~)|(?<entering>the entering creature)|(?<each>#{EACH})|(?<them>each of them)|#{PermanentTarget::REFERENCE})(?: for each (?<per>[^.]+?))?\.?\z}i
+        # another creature you control enters": `event.permanent`. "the damaging creature" is what it rewrites "it" to
+        # for "Whenever a creature you control deals combat damage ...": `event.source`.
+        LINE = %r{\APut (?<list>#{LIST}) on (?:(?<self>~)|(?<entering>the entering creature)|(?<damaging>the damaging creature)|(?<each>#{EACH})|(?<them>each of them)|#{PermanentTarget::REFERENCE})(?: for each (?<per>[^.]+?))?\.?\z}i
 
         def self.parse(text)
           return unless (m = LINE.match(text))
@@ -56,6 +57,7 @@ module Magic
 
           who, targets, optional, earlier = if m[:self] then [:self, nil, false, false]
                                              elsif m[:entering] then [:entering, nil, false, false]
+                                             elsif m[:damaging] then [:damaging, nil, false, false]
                                              elsif m[:them] then [:them, nil, false, true]
                                              elsif m[:each] then [:each, each_targets(m), false, false]
                                              else
@@ -82,6 +84,7 @@ module Magic
           case who
           when :self then add(THIS)
           when :entering then add("event.permanent")
+          when :damaging then add("event.source")
           when :each then "#{targets}.each { #{add('_1')} }"
           when :them then "targets.each { #{add('_1')} }" # every target of an earlier "up to N target" effect
           else

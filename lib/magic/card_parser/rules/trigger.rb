@@ -260,6 +260,12 @@ module Magic
                        "event.source.#{m[:keyword]}? && event.target.is_a?(Magic::Player)"
                    },
                    PERMANENT_KINDS),
+          # "Whenever a creature you control deals combat damage during your turn, put that many +1/+1 counters on it."
+          # (Quilled Greatwurm): "it" is the creature that dealt the damage (`event.source`).
+          Kind.new(/#{WHEN} a creature you control deals combat damage during your turn/, "CreatureCombatDamageOnYourTurnTrigger",
+                   "TriggeredAbility", :event_handlers, "Events::CombatDamageDealt",
+                   "controllers_turn? && event.source.is_a?(Magic::Permanent) && event.source.creature? && event.source.controller == controller",
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<nontoken>nontoken )?(?<type>[\w-]+)/, "SacrificeTrigger",
                    "TriggeredAbility", :event_handlers, "Events::PermanentSacrificed",
                    lambda { |m|
@@ -389,7 +395,7 @@ module Magic
         # An italic ability word ("Landfall — ") is flavour; the rest is the trigger.
         ABILITY_WORD = /\A[A-Z][a-z]+(?: [a-z]+)* — /
         # Triggers whose event has `damage`, for "that many".
-        DAMAGE_KINDS = %w[CombatDamageTrigger AttachedCreatureCombatDamageTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
+        DAMAGE_KINDS = %w[CombatDamageTrigger AttachedCreatureCombatDamageTrigger CreatureCombatDamageOnYourTurnTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
@@ -434,6 +440,8 @@ module Magic
             effects = effects.gsub("that player controls", "an opponent controls") if kind.name == "CombatDamageTrigger"
             # "... put a +1/+1 counter on that creature": the creature that entered (`event.permanent`).
             effects = effects.gsub(/\bon that creature\b/, "on the entering creature") if %w[CreatureEntersTrigger NontokenCreatureEntersTrigger].include?(kind.name)
+            # "... put that many +1/+1 counters on it": the creature that dealt the damage (`event.source`).
+            effects = effects.gsub(/\bon it\b/, "on the damaging creature") if kind.name == "CreatureCombatDamageOnYourTurnTrigger"
             condition =kind.condition.respond_to?(:call) ? kind.condition.call(m) : kind.condition
             # A condition lambda answers false for a clause it can't render (an unknown "while ...").
             return if condition == false
