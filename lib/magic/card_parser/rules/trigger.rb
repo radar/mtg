@@ -23,6 +23,8 @@ module Magic
         # Whose creature dying triggers "Whenever <who> dies" -> should_perform?
         CREATURE_DIES = {
           "another creature you control" => "you? && event.permanent != actor",
+          # ~ hears its own death (leaves-the-battlefield look-back), so this is "a creature you control".
+          "~ or another creature you control" => "you?",
           "another nontoken creature you control" => "you? && event.permanent != actor && !event.permanent.token?",
           "a nontoken creature you control" => "you? && !event.permanent.token?",
           "another nontoken creature" => "event.permanent != actor && !event.permanent.token?",
@@ -113,8 +115,14 @@ module Magic
                    :event_handlers, "Events::LeftTheBattlefield",
                    ->(m) { "event.permanent.creature? && event.to.exile?#{' && event.permanent != actor' if m[:who] == 'another'}" },
                    PERMANENT_KINDS),
-          Kind.new(/#{WHEN} another #{TYPES} you control dies/, "TribalDiesTrigger", "TriggeredAbility",
-                   :event_handlers, "Events::CreatureDied", ->(m) { "you? && event.permanent != actor && #{TYPE_CHECK.(m)}" },
+          # "Whenever ~ or another Vampire you control dies, ..." (Kalastria Highborn): ~ hears its own death.
+          Kind.new(/#{WHEN} (?<itself>~ or )?another #{TYPES} you control dies/, "TribalDiesTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CreatureDied",
+                   lambda { |m|
+                     next "you? && (event.permanent == actor || #{TYPE_CHECK.(m)})" if m[:itself]
+
+                     "you? && event.permanent != actor && #{TYPE_CHECK.(m)}"
+                   },
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} an? #{TYPES} creature you control dies/, "TribalCreatureDiesTrigger", "TriggeredAbility",
                    :event_handlers, "Events::CreatureDied", ->(m) { "you? && #{TYPE_CHECK.(m)}" }, PERMANENT_KINDS),
