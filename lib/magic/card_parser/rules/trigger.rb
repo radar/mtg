@@ -61,6 +61,7 @@ module Magic
         CAST_AND_ATTACKS = "CastAndAttacksTrigger"
         CAST_AND_DIES = "CastAndDiesTrigger"
         ENTERS_AND_THIRD_DRAW = "EntersAndThirdDrawTrigger"
+        ENTERS_AND_BIG_CAST = "EntersAndBigSpellCastTrigger"
         # "When you cycle ~": the card is in the graveyard, so it works from there. "cast or cycle" is two triggers.
         CYCLED = "CycledTrigger"
         CAST_OR_CYCLE = "CastOrCycleTrigger"
@@ -80,6 +81,7 @@ module Magic
           Kind.new(/When you cast ~ and (?:when|whenever) ~ attacks/, CAST_AND_ATTACKS, nil, nil, nil, nil, %i[creature]),
           Kind.new(/When you cast ~ and (?:when|whenever) ~ dies/, CAST_AND_DIES, nil, nil, nil, nil, %i[creature]),
           Kind.new(/When ~ enters(?: the battlefield)? and whenever you draw your third card (?:each|in a) turn/, ENTERS_AND_THIRD_DRAW, nil, nil, nil, nil, %i[creature]),
+          Kind.new(/When ~ enters(?: the battlefield)? and whenever you cast a spell with mana value 4 or greater/, ENTERS_AND_BIG_CAST, nil, nil, nil, nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or transforms into ~/, ENTERS_OR_TRANSFORMS, nil, nil, nil, nil, %i[creature planeswalker]),
           Kind.new(/#{WHEN} ~ transforms into ~/, "TransformedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTransformed", "event.permanent == actor", %i[creature planeswalker]),
@@ -297,6 +299,9 @@ module Magic
                    },
                    # Instants and sorceries too: Ugin's Binding triggers from the graveyard.
                    PERMANENT_KINDS + %i[instant sorcery]),
+          # The cast half of "When ~ enters and whenever you cast a spell with mana value 4 or greater" (see merge).
+          Kind.new(/(?!)/, "BigSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
+                   "you? && spell.mana_value >= 4", PERMANENT_KINDS),
           Kind.new(/#{WHEN} you cast a creature spell with power (?<power>\d+) or greater/, "PowerSpellCastTrigger",
                    "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast",
                    ->(m) { "you? && spell.creature? && spell.base_power.to_i >= #{m[:power].to_i}" },
@@ -442,7 +447,7 @@ module Magic
         # "When ~ enters or attacks" / "enters or dies" are two triggers with the same effects.
         SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger",
                        CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger", CAST_OR_CYCLE => CYCLED,
-                       ENTERS_AND_THIRD_DRAW => "ThirdCardDrawTrigger" }.freeze
+                       ENTERS_AND_THIRD_DRAW => "ThirdCardDrawTrigger", ENTERS_AND_BIG_CAST => "BigSpellCastTrigger" }.freeze
         SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger", CAST_OR_CYCLE => "CastTrigger" }.freeze
 
         def self.merge(rules)
