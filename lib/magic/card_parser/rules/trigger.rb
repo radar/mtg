@@ -70,12 +70,15 @@ module Magic
         ENTERS_OR_DIES = "EntersOrDiesTrigger"
         # "Whenever ~ enters or transforms into ~" (a double-faced card; see merge).
         ENTERS_OR_TRANSFORMS = "EntersOrTransformsTrigger"
+        # "Whenever ~ enters or becomes tapped" (see merge).
+        ENTERS_OR_TAPPED = "EntersOrBecomesTappedTrigger"
 
         KINDS = [
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)?/, "EntersTrigger", "TriggeredAbility::EnterTheBattlefield",
                    :etb_triggers, nil, nil, PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or attacks/, ENTERS_OR_ATTACKS, nil, nil, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or dies/, ENTERS_OR_DIES, nil, nil, nil, nil, %i[creature]),
+          Kind.new(/#{WHEN} ~ enters(?: the battlefield)? or becomes tapped/, ENTERS_OR_TAPPED, nil, nil, nil, nil, %i[creature]),
           Kind.new(/When you cast or cycle ~/, CAST_OR_CYCLE, nil, nil, nil, nil, PERMANENT_KINDS),
           Kind.new(/When you cycle ~/, CYCLED, "TriggeredAbility", :event_handlers, "Events::CardCycled", "event.card == actor", PERMANENT_KINDS),
           Kind.new(/When you cast ~ and (?:when|whenever) ~ attacks/, CAST_AND_ATTACKS, nil, nil, nil, nil, %i[creature]),
@@ -451,7 +454,7 @@ module Magic
 
         # "When ~ enters or attacks" / "enters or dies" are two triggers with the same effects.
         SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger",
-                       CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger", CAST_OR_CYCLE => CYCLED,
+                       ENTERS_OR_TAPPED => "BecomesTappedTrigger", CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger", CAST_OR_CYCLE => CYCLED,
                        ENTERS_AND_THIRD_DRAW => "ThirdCardDrawTrigger", ENTERS_AND_BIG_CAST => "BigSpellCastTrigger" }.freeze
         SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger", CAST_OR_CYCLE => "CastTrigger" }.freeze
 
