@@ -191,6 +191,11 @@ module Magic
           return "#{card.name} is not in a zone it can be cast from" unless castable_from_current_zone?
           return cost_mode_illegal_reason if cost_mode_illegal_reason
           return card.cast_prohibited_reason(player) if card.cast_prohibited_reason(player)
+          # "Target creature ... If this spell was kicked, instead any number of target creatures ..." (Divine
+          # Resilience): how many targets are allowed depends on the kicker, known only once everything is chosen.
+          if card.respond_to?(:target_count_illegal_reason) && (reason = card.target_count_illegal_reason(targets.size, kicked: !!kicker_cost&.paid?))
+            return reason
+          end
 
           if !instant_speed? && (reason = sorcery_speed_reason)
             return "#{card.name} can only be cast at sorcery speed, but #{reason}"
