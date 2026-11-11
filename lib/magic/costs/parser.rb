@@ -3,6 +3,8 @@ module Magic
     class Parser
       attr_reader :source, :costs
 
+      TAP_COUNTS = { "two" => 2, "three" => 3, "four" => 4, "five" => 5, "six" => 6, "seven" => 7, "eight" => 8, "nine" => 9, "ten" => 10 }.freeze
+
       def self.parse(source:, costs:)
         new(source:, costs:).parse
       end
@@ -71,11 +73,11 @@ module Magic
             MultiTap.new(1) { source.controller.creatures.untapped }
           when /\ATap another untapped creature you control\z/
             MultiTap.new(1) { source.controller.creatures.untapped.reject { _1 == source } }
-          when /\ATap (?<count>two|three|four|five) untapped creatures you control\z/
-            MultiTap.new({ "two" => 2, "three" => 3, "four" => 4, "five" => 5 }.fetch($~[:count])) { source.controller.creatures.untapped }
-          when /\ATap (?<count>two|three|four|five) untapped (?<type>[A-Z][a-z]+?)s you control\z/
+          when /\ATap (?<count>#{TAP_COUNTS.keys.join('|')}) untapped creatures you control\z/
+            MultiTap.new(TAP_COUNTS.fetch($~[:count])) { tappable(source.controller.creatures.untapped) }
+          when /\ATap (?<count>#{TAP_COUNTS.keys.join('|')}) untapped (?<type>[A-Z][a-z]+?)s you control\z/
             type = $~[:type] == "Elve" ? "Elf" : $~[:type]
-            MultiTap.new({ "two" => 2, "three" => 3, "four" => 4, "five" => 5 }.fetch($~[:count])) { source.controller.creatures.untapped.by_type(type) }
+            MultiTap.new(TAP_COUNTS.fetch($~[:count])) { tappable(source.controller.creatures.untapped.by_type(type)) }
           when /\APay (?<amount>\d+) life\z/i
             PayLife.new(source, amount: $~[:amount].to_i)
           when /\APay (?<energy>(?:\{E\})+)\z/
@@ -107,6 +109,13 @@ module Magic
             raise "Unknown cost: #{cost}"
           end
         end
+      end
+
+      private
+
+      # "{T}, Tap ten untapped Elves you control" (Lathril): the source is tapped for {T}, so it isn't one of the ten.
+      def tappable(permanents)
+        @costs.include?("{T}") ? permanents.reject { _1 == source } : permanents
       end
     end
   end
