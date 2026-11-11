@@ -12,8 +12,15 @@ module Magic
         # "... and its toughness is equal to that number plus 1" (Nethergoyf, printed "*/1+*"): the toughness
         # follows the same count, on top of the printed base toughness.
         LINE = /\A~'s power is equal to (?<count>[^.]+?)(?<toughness> and its toughness is equal to that number plus \d+)?\.?\z/i
+        # "~'s power and toughness are each equal to the number of creatures you control." (Crusader of Odric, "*/*"):
+        # both follow the count from a base of 0.
+        BOTH = /\A~'s power and toughness are each equal to (?<count>[^.]+?)\.?\z/i
 
         def self.parse(line)
+          if (m = BOTH.match(line))
+            count = Count.parse(m[:count]) or return
+            return new(count:, toughness_follows: true)
+          end
           return unless (m = LINE.match(line))
 
           count = Count.parse(m[:count]) or return
