@@ -89,9 +89,14 @@ module Magic
       # "target creature gets ..." -- a `MayChoice`, then the target.
       MAY_HAVE = /\byou may have (?<who>target [^.]+?) (?<verb>get|gain) /i
 
+      # "Put a +1/+1 counter on each creature you control. Those creatures gain vigilance until end of turn." (Felidar
+      # Retreat): "those creatures" are the creatures you control, as nothing enters in between.
+      THOSE_CREATURES = /(\bon each creature you control)\. Those creatures (gain [^.]+ until end of turn)/
+
       # `text` as one effect (some span two sentences), else every sentence (or,
       # failing that, every clause of it) as an effect; nil unless all of them parse.
       def self.parse(text)
+        text = text.gsub(THOSE_CREATURES, '\1. Creatures you control \2')
         text = text.gsub(EXILE_TOP_INSTEAD_PLAY, '\1, playable until the end of your next turn. \2exile the top \3 cards of your library, playable until the end of your next turn instead.')
                    .gsub(EXILE_TOP_PLAY, '\1, playable this turn')
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
