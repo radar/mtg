@@ -93,10 +93,15 @@ module Magic
       # Retreat): "those creatures" are the creatures you control, as nothing enters in between.
       THOSE_CREATURES = /(\bon each creature you control)\. Those creatures (gain [^.]+ until end of turn)/
 
+      # "Exile the top three cards of your library. Choose one. You may play that card this turn." (Chandra,
+      # Flameshaper) is EXILE_TOP_CHOOSE_PLAY's "..., then choose one of them. You may play that card this turn."
+      EXILE_TOP_CHOOSE_ONE = /(exile the top \w+ cards of your library)\. Choose one\. (You may play that card this turn\.)/i
+
       # `text` as one effect (some span two sentences), else every sentence (or,
       # failing that, every clause of it) as an effect; nil unless all of them parse.
       def self.parse(text)
         text = text.gsub(THOSE_CREATURES, '\1. Creatures you control \2')
+                   .gsub(EXILE_TOP_CHOOSE_ONE, '\1, then choose one of them. \2')
         text = text.gsub(EXILE_TOP_INSTEAD_PLAY, '\1, playable until the end of your next turn. \2exile the top \3 cards of your library, playable until the end of your next turn instead.')
                    .gsub(EXILE_TOP_PLAY, '\1, playable this turn')
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')

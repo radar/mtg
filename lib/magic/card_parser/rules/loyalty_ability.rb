@@ -17,8 +17,20 @@ module Magic
         def self.parse(line)
           return unless (m = LINE.match(line))
 
-          effect_list = EffectList.parse(m[:effects]) or return
+          effect_list = parse_effects(m[:effects]) or return
           new(abilities: [[m[:change].sub(/#{MINUS}/, "-").delete("+").to_i, effect_list, m[:effects]]])
+        end
+
+        ADD_MANA = /\A(?<add>Add (?:\{[WUBRGC]\})+)\.(?: (?<rest>.+))?\z/
+
+        # "+2: Add {R}{R}{R}. Exile ..." (Chandra, Flameshaper): a loyalty ability isn't a mana ability, so leading mana
+        # is an effect. The engine never empties mana pools, so it is AddManaKeptUntilEndOfTurn's.
+        def self.parse_effects(text)
+          return EffectList.parse(text) unless (m = ADD_MANA.match(text))
+
+          add = Effects::AddManaKeptUntilEndOfTurn.parse("#{m[:add]}. Until end of turn, you don't lose this mana as steps and phases end.")
+          rest = m[:rest] ? (EffectList.parse(m[:rest]) or return) : EffectList.new(effects: [])
+          EffectList.new(effects: [add, *rest.effects])
         end
 
         def self.merge(rules) = [new(abilities: rules.flat_map(&:abilities))]
