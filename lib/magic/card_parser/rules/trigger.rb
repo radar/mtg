@@ -284,6 +284,13 @@ module Magic
                    "Events::AttackDeclared", "event.attack.attacker == actor && event.attack.target.is_a?(Magic::Player)", %i[creature]),
           Kind.new(/#{WHEN} ~ attacks/, "AttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::FinalAttackersDeclared", "event.attacks.any? { _1.attacker == actor }", %i[creature]),
+          # "Whenever ~ attacks for the first time each turn, ..." (Aurelia, the Warleader): the turn's log already holds
+          # this attack, so it's the first when exactly one declaration includes ~.
+          Kind.new(/#{WHEN} ~ attacks for the first time each turn/, "AttacksFirstTimeTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::FinalAttackersDeclared",
+                   "event.attacks.any? { _1.attacker == actor } && " \
+                   "game.current_turn.events.count { |e| e.is_a?(Events::FinalAttackersDeclared) && e.attacks.any? { _1.attacker == actor } } == 1",
+                   %i[creature]),
           # "Whenever ~ attacks while you control a creature with power 4 or greater, ..." (Courageous Goblin): a
           # `Condition` checked as it attacks. A condition `Condition` doesn't know leaves the line unparsed.
           Kind.new(/#{WHEN} ~ attacks while (?<state>[^,]+)/, "AttacksWhileTrigger", "TriggeredAbility", :event_handlers,
