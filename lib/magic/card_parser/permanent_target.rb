@@ -32,7 +32,9 @@ module Magic
       WITH = /(?<qualifier>#{KEYWORDS.join('|')}|(?:mana value|power|toughness) (?:\d+|X) or (?:greater|less))/i
       # Every creature type the engine knows, longest first so "Elemental" beats "Elf".
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
-      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLORS.join('|')}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
+      # "green", "green or white": the target must have one of these colours.
+      COLOR_LIST = /(?:#{COLORS.join('|')})(?: or (?:#{COLORS.join('|')}))?/i
+      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLOR_LIST}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: that's (?<that_color>#{COLOR_LIST}))?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
 
       # Whether the match names creatures ("target creature", "target Elf"), not another card type.
       def self.creature?(match) = match[:kind].downcase == "creature" || creature_type?(match)
@@ -77,6 +79,14 @@ module Magic
         end
       end
 
+      # "black" / "black or red" -> a `.select` keeping permanents of (any of) those colours.
+      def self.color_filter(text)
+        colors = text.downcase.split(" or ")
+        return ".select { _1.colors.include?(:#{colors.first}) }" if colors.one?
+
+        ".select { (_1.colors & %i[#{colors.join(' ')}]).any? }"
+      end
+
       def self.choices(match)
         base = CONTROLLERS.fetch(match[:controller]&.downcase)
         permanents = if UNIONS.key?(match[:kind].downcase)
@@ -89,7 +99,7 @@ module Magic
         if match[:attacking]
           permanents += match[:or_blocking] ? ".select { game.current_turn.attacking?(_1) || game.current_turn.blocking?(_1) }" : ".attacking"
         end
-        permanents += ".select { _1.colors.include?(:#{match[:color].downcase}) }" if match[:color]
+        [match[:color], match[:that_color]].compact.each { permanents += color_filter(_1) }
         if match[:negated]
           permanents += if COLORS.include?(match[:negated].downcase) then ".reject { _1.colors.include?(:#{match[:negated].downcase}) }"
                         elsif match[:negated].casecmp?("basic") then ".reject(&:basic_land?)"
