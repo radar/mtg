@@ -13,12 +13,15 @@ module Magic
       #
       # "Creature spells of the chosen type cost {2} less to cast." (Urza's Incubator): every player's
       # spells of the creature type chosen as the permanent entered (`ChooseCreatureType`).
-      class CostReduction < Data.define(:types, :amount, :tax, :min_mana_value, :chosen_type)
+      #
+      # "Each creature spell you cast with toughness greater than its power costs {1} less to cast." (Doran,
+      # Besieged by Time).
+      class CostReduction < Data.define(:types, :amount, :tax, :min_mana_value, :chosen_type, :top_heavy)
         include Rule
 
-        LINE = /\A(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells (?<chosen>of the chosen type )?(?:you cast )?(?:with mana value (?<min>\d+) or greater )?cost \{(?<amount>\d+|X)\} (?<direction>less|more) to cast(?:, where X is ~'s power)?\.?\z/i
+        LINE = /\A(?:Each )?(?:(?<types>[\w-]+(?: and [\w-]+)?) )?spells? (?<chosen>of the chosen type )?(?:you cast )?(?:with mana value (?<min>\d+) or greater )?(?<top_heavy>with toughness greater than its power )?costs? \{(?<amount>\d+|X)\} (?<direction>less|more) to cast(?:, where X is ~'s power)?\.?\z/i
 
-        def initialize(types:, amount:, tax: false, min_mana_value: nil, chosen_type: false) = super
+        def initialize(types:, amount:, tax: false, min_mana_value: nil, chosen_type: false, top_heavy: false) = super
 
         # "...cost {X} less to cast, where X is ~'s power" has `amount: :power`.
         def self.parse(line)
@@ -29,7 +32,7 @@ module Magic
           return if m[:amount].upcase == "X" && !line.end_with?("where X is ~'s power.", "where X is ~'s power")
 
           new(types: m[:types]&.downcase&.split(" and ") || [], amount: m[:amount].upcase == "X" ? :power : m[:amount].to_i, tax:,
-                  min_mana_value: m[:min]&.to_i, chosen_type: !m[:chosen].nil?)
+                  min_mana_value: m[:min]&.to_i, chosen_type: !m[:chosen].nil?, top_heavy: !m[:top_heavy].nil?)
         end
 
         def kinds = PERMANENT_KINDS
@@ -77,6 +80,8 @@ module Magic
         def condition
           base = types.empty? ? "true" : types.map { type_condition(_1) }.join(" || ")
           base = "(#{base}) && source.chosen_creature_type && card.type?(source.chosen_creature_type)" if chosen_type
+          # Only cards (spells): asking a permanent for its toughness here would recurse into its own static abilities.
+          base = "(#{base}) && card.is_a?(Card) && card.base_toughness.to_i > card.base_power.to_i" if top_heavy
           min_mana_value ? "(#{base}) && card.mana_value >= #{min_mana_value}" : base
         end
 
