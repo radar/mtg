@@ -68,7 +68,7 @@ module Magic
           when /\ARemove (?<amount>\d+) (?<type>[\w+\/-]+) counters? from {this}\z/
             RemoveCounter.new(source, Counters[$~[:type].downcase], amount: $~[:amount].to_i)
           when /\APut an? (?<type>[\w+\/-]+) counter on {this}\z/
-            AddCounter.new(source, Counters[$~[:type].downcase])
+            AddCounter.new(counter_type: Counters[$~[:type].downcase], target: source)
           when /\ABlight (?<amount>\d+)\z/
             Blight.new(source, amount: $~[:amount].to_i)
           when /\ATap an untapped creature you control\z/
