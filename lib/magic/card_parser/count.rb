@@ -44,6 +44,10 @@ module Magic
       GREATEST_POWER = /\Athe greatest power among (?<other>other )?(?:creatures|(?<type>[A-Z][\w-]*)s) you control\z/
       ITS_POWER = /\A(?:its|~'s) power\z/
 
+      # "the sacrificed creature's toughness" (Ayli, Eternal Pilgrim): the permanent sacrificed to pay the cost, which
+      # Costs::Sacrifice remembers as `state[:last_sacrificed]`.
+      SACRIFICED_STAT = /\Athe sacrificed (?:creature|artifact|permanent)'s (?<stat>power|toughness|mana value)\z/
+
       # "the greatest mana value among cards in exile" (Ulamog, the Defiler): every card in exile, whoever owns it.
       GREATEST_MANA_VALUE_IN_EXILE = /\Athe greatest mana value among cards in exile\z/
 
@@ -141,6 +145,7 @@ module Magic
         end
         return "controller.permanents.sum { _1.counters.count }" if COUNTERS_ON_YOUR_PERMANENTS.match?(text)
         return "#{this}.power" if ITS_POWER.match?(text)
+        return "#{this}.state[:last_sacrificed].#{$~[:stat].tr(' ', '_')}" if SACRIFICED_STAT.match(text)
         return "(game.exile.cards.map(&:mana_value).max || 0)" if GREATEST_MANA_VALUE_IN_EXILE.match?(text)
         if (m = GREATEST_MANA_VALUE_AMONG.match(text))
           return "(controller.creatures.by_type(#{CreatureType.singular(m[:type] + 's').inspect}).map(&:mana_value).max || 0)"
