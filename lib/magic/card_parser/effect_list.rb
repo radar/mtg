@@ -83,6 +83,10 @@ module Magic
 
       PAY_X = /\byou may pay \{X\}\./i
 
+      # "you may have target creature get +2/+0 until end of turn" (Battle-Rattle Shaman): an optional
+      # "target creature gets ..." -- a `MayChoice`, then the target.
+      MAY_HAVE = /\byou may have (?<who>target [^.]+?) (?<verb>get|gain) /i
+
       # `text` as one effect (some span two sentences), else every sentence (or,
       # failing that, every clause of it) as an effect; nil unless all of them parse.
       def self.parse(text)
@@ -93,6 +97,7 @@ module Magic
                    .gsub(EXILE_TOP_PLAY_NEXT_ONE, '\1, playable until the end of your next turn')
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
                    .gsub(MILL_PAY_RETURN, '\1, then you may pay \2 to return a card from among them to your hand.')
+                   .gsub(MAY_HAVE) { "you may #{$~[:who]} #{$~[:verb]}s " }
         if (m = FOR_EACH.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           times = Number.parse(m[:n])
           rewritten = text.sub(FOR_EACH) { "#{m[:verb]} X #{m[:noun] == 'life' ? 'life' : 'cards'}" }
