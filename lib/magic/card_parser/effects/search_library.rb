@@ -59,6 +59,8 @@ module Magic
 
         def choice_base = "Magic::Choice::SearchLibrary"
         def choice_class_name = "SearchChoice"
+        # Finding nothing (`skip_choice!`) still shuffles and runs the effects after the search.
+        def rest_on_decline? = true
 
         def choice_args
           upto = kicked_amount ? "(#{THIS}.kicker_cost.paid? ? #{kicked_amount} : #{amount})" : amount

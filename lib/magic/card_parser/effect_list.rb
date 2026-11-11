@@ -428,7 +428,11 @@ module Magic
         return [nil, [*prelude, "game.choices.add(#{point.choice_base}.new(#{args}))#{guard}"]] if rest.empty?
 
         classes, after = render(rest, INSIDE_CHOICE)
-        [class_source(point.choice_class_name, point.choice_base, classes + [method("resolve!(**args)", ["super(**args)", *after])]),
+        methods = [method("resolve!(**args)", ["super(**args)", *after])]
+        # A search the player declines (finding nothing) still runs what follows ("... then shuffle. An opponent gains
+        # control of ~.", Wishclaw Talisman).
+        methods << method("decline!", ["super", *after]) if point.respond_to?(:rest_on_decline?) && point.rest_on_decline?
+        [class_source(point.choice_class_name, point.choice_base, classes + methods),
          [*prelude, "game.choices.add(#{point.choice_class_name}.new(#{args}))#{guard}"]]
       end
 
