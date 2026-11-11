@@ -45,4 +45,20 @@ RSpec.describe "CardParser generated Auras that transform the enchanted creature
     expect(bear.colors).to eq([:green])
     expect(bear.type?("Elk")).to eq(true)
   end
+
+  it "makes the creature a colorless subtype of the same card types" do
+    text = <<~TEXT
+      Test Noggler {1}{U}
+      Enchantment — Aura
+      Enchant creature
+      Enchanted creature loses all abilities and is a colorless Noggle with base power and toughness 1/1.
+    TEXT
+    expect(Magic::CardParser::Coverage.check(text)).to be_supported
+    enchant!(text)
+
+    expect([bear.power, bear.toughness]).to eq([1, 1])
+    expect(bear.colors).to be_empty
+    expect(bear.type?("Noggle")).to eq(true)
+    expect(bear.type?("Creature")).to eq(true)
+  end
 end
