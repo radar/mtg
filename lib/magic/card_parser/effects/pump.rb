@@ -53,6 +53,7 @@ module Magic
         end
 
         def target_choices = who == :player_creatures ? "game.players" : reference&.choices
+        def optional_target? = !!reference&.optional
         def earlier_target? = !!reference&.earlier_target?
 
         def resolve_call

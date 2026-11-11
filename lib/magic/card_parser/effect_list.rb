@@ -23,7 +23,7 @@ module Magic
                                Effects::DrawThenChooseColorBecomes::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
-      CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
+      CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures |up to one target [\w ]+? gets? [+-])/i
       MAY = /\Ayou may /i
       # "exile the top card of your library. You may play that card this turn." -> one sentence (ExileTopPlayThisTurn).
       EXILE_TOP_PLAY = /(exile the top card of your library)\. You may play that card this turn\./i
