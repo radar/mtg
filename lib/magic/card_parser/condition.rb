@@ -28,6 +28,8 @@ module Magic
       COUNTERS = %r{\A(?:~|it) has (?:(?<amount>\d+|\w+) or more|an?) (?<counter>[\w+/-]+) counters? on it\z}
       # "you control seven or more lands with different names" (The Necrobloom).
       DIFFERENT_LAND_NAMES = /\Ayou control (?<amount>\d+|\w+) or more lands with different names\z/
+      # "there are five colors among permanents you control" (Puca's Eye).
+      COLORS_AMONG = /\Athere are (?<amount>\d+|\w+) colors among permanents you control\z/
       SELF = {
         "an opponent controls a multicolored permanent" => "battlefield.not_controlled_by(controller).any?(&:multi_colored?)",
         "~ is a creature" => "source.creature?",
@@ -54,6 +56,8 @@ module Magic
           "controller.creatures.any? { _1.power >= #{Number.parse(m[:amount])} }"
         elsif (m = DIFFERENT_LAND_NAMES.match(text))
           "controller.lands.map(&:name).uniq.count >= #{Number.parse(m[:amount])}"
+        elsif (m = COLORS_AMONG.match(text))
+          "controller.colors_among_permanents >= #{Number.parse(m[:amount])}"
         elsif (m = ONE.match(text))
           "#{permanents(m[:type])}#{'.except(source)' if m[:another]}.any?"
         elsif (m = MANY.match(text))
