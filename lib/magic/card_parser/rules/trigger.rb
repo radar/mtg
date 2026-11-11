@@ -256,11 +256,12 @@ module Magic
                    "!event.combat? && event.target.is_a?(Magic::Player) && event.target != controller && " \
                    "event.source.respond_to?(:controller) && event.source.controller == controller",
                    PERMANENT_KINDS),
-          Kind.new(/#{WHEN} a creature you control with (?<keyword>deathtouch|lifelink|flying|trample) deals combat damage to a player/,
+          # Also without a keyword: "Whenever a creature you control deals combat damage to a player" (Kaito, Cunning Infiltrator).
+          Kind.new(/#{WHEN} a creature you control(?: with (?<keyword>deathtouch|lifelink|flying|trample))? deals combat damage to a player/,
                    "KeywordCreatureCombatDamageTrigger", "TriggeredAbility", :event_handlers, "Events::CombatDamageDealt",
                    lambda { |m|
                      "event.source.is_a?(Magic::Permanent) && event.source.creature? && event.source.controller == controller && " \
-                       "event.source.#{m[:keyword]}? && event.target.is_a?(Magic::Player)"
+                       "#{"event.source.#{m[:keyword]}? && " if m[:keyword]}event.target.is_a?(Magic::Player)"
                    },
                    PERMANENT_KINDS),
           # "Whenever a creature you control deals combat damage during your turn, put that many +1/+1 counters on it."

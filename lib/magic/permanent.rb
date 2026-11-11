@@ -1076,6 +1076,9 @@ module Magic
     # remove_counter above so replacement effects (e.g. Doubling Season) apply.
     def put_counters!(counter_type, amount: 1)
       resolved = Counters[counter_type]
+      # A planeswalker's loyalty is a number, not a counter list: "put a loyalty counter on ~" raises it.
+      return change_loyalty!(amount) if planeswalker? && resolved.name == "Magic::Counters::Loyalty"
+
       @counters = Counters::Collection.new(@counters + Array.new(amount) { resolved.new })
     end
 
