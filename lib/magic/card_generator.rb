@@ -220,6 +220,13 @@ module Magic
     end
 
     def creature_type_lines
+      # "Legendary Artifact Creature — Dragon" (Ramos, Dragon Engine): no DSL shortcut, so a plain `type` line.
+      extras = @result.types - ["Creature"]
+      if @result.legendary? && [["Artifact"], ["Enchantment"]].include?(extras)
+        creature_types = @result.subtypes.map { "T::Creatures[#{_1.inspect}]" }
+        return ["type #{['T::Super::Legendary', "T::#{extras.first}", 'T::Creature', *creature_types].join(', ')}"]
+      end
+
       method = creature_type_method or raise CardParser::UnsupportedCard, "unsupported creature type line"
       @result.subtypes.empty? ? [] : ["#{method}(#{@result.subtypes.join(' ').inspect})"]
     end
