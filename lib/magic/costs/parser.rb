@@ -94,6 +94,9 @@ module Magic
             Discard.new(source.controller, ->(card) { card.name == source.name })
           when /\ADiscard your hand\z/
             DiscardHand.new(source)
+          when /\ADiscard an? (?<type>land|creature|artifact|enchantment|instant|sorcery) card\z/i
+            type = $~[:type].downcase
+            Discard.new(source.controller, ->(card) { card.type?(type.capitalize) })
           when /Discard a card/
             Discard.new(source.controller)
           when "Forage"

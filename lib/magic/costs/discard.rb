@@ -8,7 +8,7 @@ module Magic
       end
 
       def can_pay?
-        player.hand.count > 0
+        valid_targets.any?
       end
 
       def pay(player:, payment:)
