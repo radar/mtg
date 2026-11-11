@@ -120,11 +120,19 @@ module Magic
 
     # Arena of Glory: "If that mana is spent on a creature spell, it gains haste until end of turn." Not a restriction
     # (any spend is allowed); spending it on a creature spell marks the spell so it gains haste as it resolves.
+    # `type:` narrows it to creature spells of a type (Carnelian Orb of Dragonkind: "a Dragon creature spell").
     class HasteForCreatureSpell < ManaRestriction
+      def initialize(type: nil)
+        @type = type
+      end
+
       def permits?(_use) = true
 
       def spent_on(use, _player)
-        use.haste_mana_spent = true if use.is_a?(Magic::Card) && use.creature?
+        return unless use.is_a?(Magic::Card) && use.creature?
+        return if @type && !use.type?(@type)
+
+        use.haste_mana_spent = true
       end
     end
 

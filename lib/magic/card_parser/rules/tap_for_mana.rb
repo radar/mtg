@@ -10,12 +10,15 @@ module Magic
       # "{T}: Add {G}{G}{G}{G}. Activate only if <condition>." adds a requirement (a `Condition`).
       #
       # "{T}: Add {G} for each Elf on the battlefield." multiplies the mana by a `Count`.
-      class TapForMana < Data.define(:mana, :damage, :extra_cost, :only_if, :per)
+      #
+      # "{T}: Add {R}. If that mana is spent on a Dragon creature spell, it gains haste until end of turn." (Carnelian Orb
+      # of Dragonkind): the mana carries `ManaRestriction::HasteForCreatureSpell` (the type is optional).
+      class TapForMana < Data.define(:mana, :damage, :extra_cost, :only_if, :per, :haste)
         include Rule
 
-        LINE = /\A\{T\}(?:, (?<extra>Sacrifice an? (?:creature|artifact|land|enchantment)))?: Add (?<mana>(?:\{[WUBRGC]\})+)(?: for each (?<per>[^.]+))?\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
+        LINE = /\A\{T\}(?:, (?<extra>Sacrifice an? (?:creature|artifact|land|enchantment)))?: Add (?<mana>(?:\{[WUBRGC]\})+)(?: for each (?<per>[^.]+))?\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?(?: If that mana is spent on an? (?:(?<haste_type>[A-Z][\w-]*) )?(?<haste>creature) spell, it gains haste until end of turn\.)?(?: Activate only if (?<only_if>[^.]+)\.)?\z/
 
-        def initialize(mana:, damage: nil, extra_cost: nil, only_if: nil, per: nil) = super
+        def initialize(mana:, damage: nil, extra_cost: nil, only_if: nil, per: nil, haste: nil) = super
 
         def self.parse(line)
           return unless (m = LINE.match(line))
@@ -26,7 +29,8 @@ module Magic
           per = Count.parse(m[:per]) if m[:per]
           return if m[:per] && !per
 
-          new(mana: ManaCost.parse(m[:mana]), damage: m[:damage]&.to_i, extra_cost: m[:extra], only_if:, per:)
+          haste = "ManaRestriction::HasteForCreatureSpell.new#{"(type: #{m[:haste_type].inspect})" if m[:haste_type]}" if m[:haste]
+          new(mana: ManaCost.parse(m[:mana]), damage: m[:damage]&.to_i, extra_cost: m[:extra], only_if:, per:, haste:)
         end
 
         def hook = :activated_abilities
@@ -34,6 +38,7 @@ module Magic
 
         def class_source(name)
           args = mana.map { |color, amount| "#{color}: #{per ? "#{amount} * (#{per})" : amount}" }.join(", ")
+          args = "{ #{args} }, restriction: #{haste}" if haste
           base = extra_cost ? "Magic::ManaAbility\n  costs #{"{T}, #{extra_cost}".inspect}\n" : "Magic::TapManaAbility"
           <<~RUBY
             class #{name} < #{base}#{"\n  def requirements_met? = super && (#{only_if})\n" if only_if}
