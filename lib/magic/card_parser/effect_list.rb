@@ -116,8 +116,11 @@ module Magic
         # "you may pay {X}. When you do, put X counters ...": the X is what the Choice::PayX remembers as `x`.
         return Number.with_x("x") { parse(text) } if PAY_X.match?(text) && !Number.x_bound?
 
-        if (m = WHERE_X.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
-          return Number.with_x(count) { parse(text.sub(WHERE_X, "")) }
+        # An effect that reads "where X is ..." itself (Ajani, Outland Chaperone's look-at-top) still gets the whole text
+        # when the rewritten one doesn't parse.
+        if (m = WHERE_X.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS)) &&
+           (rewritten = Number.with_x(count) { parse(text.sub(WHERE_X, "")) })
+          return rewritten
         elsif (m = EQUAL_TO.match(text)) && (count = Count.parse(m[:what], this: Effect::THIS))
           rewritten = text.sub(EQUAL_TO) { m[:noun] == "cards" ? "#{m[:verb]} X cards" : "#{m[:verb]} X life" }
           # "draw cards equal to its power. If you do, discard that many cards": the same count.
@@ -306,7 +309,15 @@ module Magic
           elsif spell_up_to
             sections << method("resolve!(targets:)", statements)
           elsif optional.any?
-            sections << method("resolve!(target: nil)", ["return unless target", *statements])
+            # Only the statements acting on the target are skipped without one: "Up to one target creature you control
+            # can't be blocked this turn. Draw a card, then discard a card." still loots (Kaito, Cunning Infiltrator).
+            guarded = statements.map do |statement|
+              next statement unless statement.match?(/\btarget\b(?!:)/)
+
+              statement.include?("\n") ? "if target\n#{statement.gsub(/^(?=.)/, '  ')}\nend" : "#{statement} if target"
+            end
+            guarded = ["return unless target", *statements] if guarded.all? { _1.match?(/\btarget\b(?!:)/) }
+            sections << method("resolve!(target: nil)", guarded)
           else
             # An effect reading the spell's X ("Each player mills X cards") asks for it as a keyword
             # (`Cast#resolve!` passes it; the default keeps a direct `resolve!` call working).
