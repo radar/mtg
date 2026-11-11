@@ -202,7 +202,16 @@ module Magic
       @lost
     end
 
-    def lose!
+    # "You can't lose the game and your opponents can't win the game." (Herald of Eternal Dawn): a battlefield static
+    # ability answering `prevents_losing?(player)`. In a two-player game an opponent winning means this player losing,
+    # so both halves come down to this check. Conceding still works (rule 104.3a).
+    def can_lose?
+      game.battlefield.static_abilities.none? { |ability| ability.respond_to?(:prevents_losing?) && ability.prevents_losing?(self) }
+    end
+
+    def lose!(conceded: false)
+      return if !conceded && !can_lose?
+
       game.notify!(
         Events::PlayerLost.new(
           player: self,

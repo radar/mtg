@@ -6,7 +6,7 @@ module Magic
       end
 
       def perform!
-        player.lose!
+        player.lose!(conceded: true)
       end
     end
   end
