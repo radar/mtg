@@ -36,6 +36,40 @@ RSpec.describe "Whenever a creature you control deals combat damage during your 
     expect(counters_on(wurm)).to eq(0)
   end
 
+  def attack_with(attacker)
+    skip_to_combat!
+    current_turn.declare_attackers!
+    p1.declare_attacker(attacker:, target: p2)
+    current_turn.attackers_declared!
+  end
+
+  it "triggers once with the total when a trampler splits its damage between a blocker and the player" do
+    dreadmaw = ResolvePermanent("Colossal Dreadmaw", owner: p1)
+    blocker = ResolvePermanent("Grizzly Bears", owner: p2)
+    attack_with(dreadmaw)
+    current_turn.declare_blocker(blocker, attacker: dreadmaw)
+    expect_any_instance_of(Magic::Cards::ParsedQuilledWurm::CreatureCombatDamageOnYourTurnTrigger).to receive(:call).once.and_call_original
+    go_to_combat_damage!
+    game.settle!
+
+    expect(blocker.card.zone).to be_graveyard
+    expect(p2.life).to eq(16)
+    expect(counters_on(dreadmaw)).to eq(6)
+  end
+
+  it "triggers once per damage step for double strike" do
+    vindicator = ResolvePermanent("Swiftblade Vindicator", owner: p1)
+    attack_with(vindicator)
+    go_to_combat_damage!
+    game.settle!
+
+    steps = current_turn.events.grep(Magic::Events::CombatDamageStepDealt).select { _1.source == vindicator }
+    expect(steps.map(&:damage)).to eq([1, 2])
+    # 1 first-strike damage -> one counter, then 2 regular damage from the 2/2 -> two more.
+    expect(counters_on(vindicator)).to eq(3)
+    expect(p2.life).to eq(17)
+  end
+
   it "does nothing during an opponent's turn" do
     attacker = ResolvePermanent("Grizzly Bears", owner: p2)
     go_to_main_phase_for!(p2)

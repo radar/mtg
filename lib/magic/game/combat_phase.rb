@@ -380,7 +380,17 @@ module Magic
           division.each { |recipient, amount| assignments << [blocker, recipient, amount] }
         end
 
+        logged = game.current_turn.events.size
         assignments.each { |source, recipient, amount| source.fight(recipient, amount) }
+        notify_combat_damage_totals(game.current_turn.events.drop(logged))
+      end
+
+      # One `Events::CombatDamageStepDealt` per creature that dealt combat damage this step, with its total.
+      def notify_combat_damage_totals(events)
+        dealt = events.grep(Events::CombatDamageDealt).group_by(&:source)
+        dealt.each do |source, list|
+          game.notify!(Events::CombatDamageStepDealt.new(source:, targets: list.map(&:target), damage: list.sum(&:damage)))
+        end
       end
     end
   end

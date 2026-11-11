@@ -264,9 +264,10 @@ module Magic
                    },
                    PERMANENT_KINDS),
           # "Whenever a creature you control deals combat damage during your turn, put that many +1/+1 counters on it."
-          # (Quilled Greatwurm): "it" is the creature that dealt the damage (`event.source`).
+          # (Quilled Greatwurm): "it" is the creature that dealt the damage (`event.source`). Once per creature per damage
+          # step (`Events::CombatDamageStepDealt`), with the step's total damage, however it was divided.
           Kind.new(/#{WHEN} a creature you control deals combat damage during your turn/, "CreatureCombatDamageOnYourTurnTrigger",
-                   "TriggeredAbility", :event_handlers, "Events::CombatDamageDealt",
+                   "TriggeredAbility", :event_handlers, "Events::CombatDamageStepDealt",
                    "controllers_turn? && event.source.is_a?(Magic::Permanent) && event.source.creature? && event.source.controller == controller",
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<nontoken>nontoken )?(?<type>[\w-]+)/, "SacrificeTrigger",
