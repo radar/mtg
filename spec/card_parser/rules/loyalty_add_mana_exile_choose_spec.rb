@@ -8,7 +8,7 @@ RSpec.describe "+2: Add {R}{R}{R}. Exile the top three cards of your library. Ch
   include_context "two player game"
 
   let(:text) do
-    "Parsed Shaper {5}{R}{R}\nLegendary Planeswalker — Chandra\n" \
+    "Parsed Mana Chandra {5}{R}{R}\nLegendary Planeswalker — Chandra\n" \
       "+2: Add {R}{R}{R}. Exile the top three cards of your library. Choose one. You may play that card this turn.\n" \
       "Loyalty: 6\n"
   end
@@ -18,7 +18,7 @@ RSpec.describe "+2: Add {R}{R}{R}. Exile the top three cards of your library. Ch
     go_to_main_phase!
   end
 
-  let(:walker) { Magic::Permanent.resolve_spell(game: game, owner: p1, card: Card("Parsed Shaper", owner: p1)) }
+  let(:walker) { Magic::Permanent.resolve_spell(game: game, owner: p1, card: Card("Parsed Mana Chandra", owner: p1)) }
 
   it "is supported" do
     expect(Magic::CardParser::Coverage.check(text)).to be_supported
