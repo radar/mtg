@@ -35,9 +35,15 @@ module Magic
 
         # "~ deals damage equal to twice the number of creatures you control to target creature."
         EQUAL_TO = /\A(?:~|[Ii]t) deals damage equal to (?<what>.+?) to (?<targets>[\w ]+?)\.?\z/
+        # "it deals damage to target creature an opponent controls equal to the number of Goblins you control." (Volley Veteran)
+        EQUAL_TO_AFTER = /\A(?:~|[Ii]t) deals damage to (?<targets>[\w ]+?) equal to (?<what>[^.]+?)\.?\z/
 
         def self.parse(text)
-          if (m = EQUAL_TO.match(text)) && !m[:what].match?(/\Aits power\z/) && TARGETS.key?(m[:targets]) && (count = Count.parse(m[:what], this: Effect::THIS))
+          [EQUAL_TO, EQUAL_TO_AFTER].each do |pattern|
+            next unless (m = pattern.match(text)) && !m[:what].match?(/\Aits power\z/)
+            next unless TARGETS.key?(m[:targets]) || creature_target(m[:targets])
+            next unless (count = Count.parse(m[:what], this: Effect::THIS))
+
             return new(amount: "(#{count})", targets: m[:targets])
           end
           return unless (m = LINE.match(text)) && (TARGETS.key?(m[:targets]) || UNTARGETED.key?(m[:targets]) || m[:targets] == PLAYER_CREATURES || creature_target(m[:targets]))
