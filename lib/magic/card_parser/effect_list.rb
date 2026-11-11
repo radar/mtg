@@ -69,7 +69,7 @@ module Magic
 
       # ", where X is <count>" after an amount of X, or "draw cards / gain life equal to <count>".
       WHERE_X = /,? where X is (?<what>[^.]+)(?=\.|\z)/
-      EQUAL_TO = /\b(?<verb>draw|gain|mill) (?<noun>cards|life) equal to (?<what>[^.]+?)(?=\.|,|\z)/i
+      EQUAL_TO = /\b(?<verb>draw|gain|mill|loses?) (?<noun>cards|life) equal to (?<what>[^.]+?)(?=\.|,|\z)/i
 
       # "draw a card for each <count>" / "you gain 1 life for each <count>": N times the count.
       FOR_EACH = /\b(?<verb>draw|gain) (?<n>an?|\d+|\w+) (?<noun>cards?|life) for each (?<what>[^.]+?)(?=\.|,|\z)/i
