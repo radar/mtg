@@ -18,7 +18,8 @@ module Magic
                                Effects::TokenThenDamageForCreaturesIfRed::SPAN,
                                Effects::TokenThenMillDeathtouchIfBlack::SPAN,
                                Effects::ExchangeControlThenEnergyOrSacrifice::SPAN,
-                               Effects::SacrificeAnyCreaturesThenSearchForCreature::SPAN].freeze
+                               Effects::SacrificeAnyCreaturesThenSearchForCreature::SPAN,
+                               Effects::ReturnTwoCreaturesDifferentPlayers::SPAN].freeze
       # Clauses of one sentence, when the sentence isn't one effect as a whole
       # ("exile it, then return it" is one effect; "draw a card, then discard a card" two).
       CLAUSE = /,? then |,? and (?=you |get |lose |gain |draw|put |create |exile the top |~ endures )/i
