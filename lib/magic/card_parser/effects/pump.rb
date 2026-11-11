@@ -7,11 +7,12 @@ module Magic
       # trample", "[Other] creatures you control gain flying and haste", "It gains
       # haste" (an earlier target), "Target creature gets +1/+1 for each Elf you
       # control" (the count, `per`, may also follow "until end of turn"; it's
-      # taken once, as the effect resolves), "Creatures target player controls get +1/+1".
+      # taken once, as the effect resolves), "Creatures target player controls get +1/+1". "The attacking creature"
+      # is what Rules::Trigger rewrites "it" to for "Whenever a creature you control attacks alone" (the lone attacker).
       class Pump < Data.define(:who, :reference, :power, :toughness, :per, :keywords, :until_next_turn)
         include Effect
 
-        WHO = /(?:(?<self>~)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
+        WHO = /(?:(?<self>~)|(?<lone_attacker>the attacking creature)|(?<each>(?:other )?(?:modified )?creatures you control)|(?<typed>(?-i:[A-Z][a-z]+)) creatures you control|(?<player_creatures>creatures target player controls)|(?<opponent_creatures>creatures your opponents control)|#{PermanentTarget::REFERENCE})/i
         KEYWORDS = /[\w ,]+?/
         PER = /[^.]+?/
         LINE = %r{\A#{WHO} (?:gets? (?<power>[+-](?:\d+|X))/(?<toughness>[+-](?:\d+|X))(?: for each (?<per>#{PER}))?(?: and gains? (?<with>#{KEYWORDS}))?|(?:also )?gains? (?<only>#{KEYWORDS})) (?<duration>until end of turn|until your next turn)(?: for each (?<per_after>#{PER}))?\.?\z}i
@@ -38,7 +39,7 @@ module Magic
           if (phrase = m[:per] || m[:per_after])
             return unless m[:power] && (per = Count.parse(phrase, this: THIS))
           end
-          who = m[:self] ? :self : m[:each]&.downcase || (m[:typed] && "typed:#{m[:typed]}") || (:player_creatures if m[:player_creatures]) || (:opponent_creatures if m[:opponent_creatures]) || :target
+          who = m[:self] ? :self : m[:lone_attacker] ? :lone_attacker : m[:each]&.downcase || (m[:typed] && "typed:#{m[:typed]}") || (:player_creatures if m[:player_creatures]) || (:opponent_creatures if m[:opponent_creatures]) || :target
           reference = PermanentTarget.reference(m) if who == :target
           new(who:, reference:, power: stat(m[:power]), toughness: stat(m[:toughness]), per:,
               keywords:, until_next_turn:)
@@ -57,6 +58,7 @@ module Magic
         def resolve_call
           case who
           when :self then calls(THIS)
+          when :lone_attacker then calls("event.attacks.first.attacker")
           when :target then calls(reference.object)
           when :player_creatures then each("target.creatures")
           when :opponent_creatures then each("battlefield.not_controlled_by(controller).creatures")

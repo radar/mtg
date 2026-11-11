@@ -223,6 +223,10 @@ module Magic
                      ["event.attacker.controller == controller", *("event.attacker.colors.include?(:#{m[:color]})" if m[:color])].join(" && ")
                    },
                    PERMANENT_KINDS),
+          Kind.new(/#{WHEN} a creature you control attacks alone/, "CreatureAttacksAloneTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::FinalAttackersDeclared",
+                   "event.active_player == controller && event.attacks.one? && event.attacks.first.attacker.controller == controller",
+                   PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?:equipped|enchanted) creature attacks/, "AttachedCreatureAttacksTrigger", "TriggeredAbility", :event_handlers,
                    "Events::CreatureAttacked", "actor.attached_to && event.attacker == actor.attached_to", %i[equipment aura]),
           Kind.new(/#{WHEN} one or more creatures you control attack/, "CreaturesAttackTrigger", "TriggeredAbility", :event_handlers,
@@ -390,6 +394,8 @@ module Magic
             effects = effects.gsub(/\bon it\b/, "on ~") if %w[CombatDamageTrigger AttacksTrigger].include?(kind.name) && (!effects.include?("target") || effects.match?(/\Aput [^.]* on it\. When you do,/))
             # "Whenever ~ attacks, you may pay {E}{E}. If you do, it gains first strike": "it" is ~ (no target).
             effects = effects.gsub(/\bit (gains?|gets?) /, '~ \1 ') if %w[AttacksTrigger EntersTrigger CountersPutOnThisTrigger].include?(kind.name) && !effects.include?("target")
+            # "Whenever a creature you control attacks alone, it gets +1/+1 ...": "it" is the lone attacker (`event.attacks.first`).
+            effects = effects.gsub(/\bit (gains?|gets?) /, 'the attacking creature \1 ') if kind.name == "CreatureAttacksAloneTrigger" && !effects.include?("target")
             # "... target artifact or enchantment that player controls": the player damaged is the opponent (two-player games only).
             effects = effects.gsub("that player controls", "an opponent controls") if kind.name == "CombatDamageTrigger"
             # "... put a +1/+1 counter on that creature": the creature that entered (`event.permanent`).
