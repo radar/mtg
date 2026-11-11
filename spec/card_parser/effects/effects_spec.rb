@@ -359,7 +359,9 @@ RSpec.describe Magic::CardParser::Effect do
 
     forests = described_class.parse("Search your library for up to two Forest cards, put them onto the battlefield, then shuffle.")
     expect(forests.choice_args).to eq(["to_zone: :battlefield", "enters_tapped: false", "upto: 2", "filter: ->(card) { card.any_type?(\"Forest\") }"])
-    expect(described_class.parse("Search your library for two basic land cards, put them onto the battlefield, then shuffle.")).to be_nil
+    # A search for cards of a stated kind may find fewer, so "two" is "up to two".
+    two = described_class.parse("Search your library for two basic land cards, put them onto the battlefield, then shuffle.")
+    expect(two.choice_args).to include("upto: 2")
   end
 
   it "targets nonland permanents" do
