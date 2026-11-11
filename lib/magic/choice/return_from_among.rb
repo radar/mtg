@@ -23,8 +23,12 @@ module Magic
         invalid = chosen.reject { choices.include?(_1) }
         raise ArgumentError, "#{invalid.first.name} is not a valid choice" if invalid.any?
 
-        chosen.each(&:move_to_hand!)
+        chosen.each { put(_1) }
       end
+
+      private
+
+      def put(card) = card.move_to_hand!
     end
   end
 end
