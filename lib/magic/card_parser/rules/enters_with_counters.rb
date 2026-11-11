@@ -10,18 +10,29 @@ module Magic
       #
       # "~ enters with a divinity counter on it if you cast it from your hand." adds the counter only for a
       # spell cast from the hand (`if_cast_from_hand: true`; Myojin of Night's Reach).
-      class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand)
+      #
+      # "~ enters with a +1/+1 counter on it if you attacked this turn." (raid, Goblin Boarders): any other "if
+      # <condition>" `Condition` knows, checked as it enters (`condition`).
+      class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand, :condition)
         include Rule
 
-        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?<hand> if you cast it from your hand)?\.?\z}
+        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?:(?<hand> if you cast it from your hand)| if (?<if>[^.]+))?\.?\z}
 
-        def initialize(amount:, counter_type:, cast_from_hand: false) = super
+        def initialize(amount:, counter_type:, cast_from_hand: false, condition: nil) = super
 
         def self.parse(line)
           return unless (m = LINE.match(line))
 
           type = m[:type].downcase
           Magic::Counters[type]
+          if m[:if]
+            return if m[:where] || m[:equal] || m[:amount] == "X"
+            return unless (condition = Condition.parse(m[:if]))
+
+            # A card being cast may have no controller yet: the local `controller` stands in for it.
+            condition = condition.gsub(/\bsource\b/, "self").gsub(/\battacked_this_turn\?(?!\()/, "attacked_this_turn?(by: controller)")
+            return new(amount: Number.parse(m[:amount]), counter_type: type, condition:)
+          end
           if m[:where]
             return unless m[:amount] == "X" && (count = Count.parse(m[:where], this: "self"))
 
@@ -44,6 +55,10 @@ module Magic
 
         def body_source
           return "def entering_counters_for_x(x) = { #{counter_type.inspect} => x }\n" if amount == :x
+          if condition
+            return "def entering_counters\n  controller = self.controller || owner\n  " \
+                   "(#{condition}) ? { #{counter_type.inspect} => #{amount} } : {}\nend\n"
+          end
           return "enters_with_counters #{counter_type.inspect}, #{amount}#{', if_cast_from_hand: true' if cast_from_hand}\n" if amount.is_a?(Integer)
 
           # A card in hand has no controller yet; the one casting it is the owner (or its controller on the stack).
