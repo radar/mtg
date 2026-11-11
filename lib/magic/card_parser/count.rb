@@ -44,6 +44,9 @@ module Magic
       # "the greatest mana value among cards in exile" (Ulamog, the Defiler): every card in exile, whoever owns it.
       GREATEST_MANA_VALUE_IN_EXILE = /\Athe greatest mana value among cards in exile\z/
 
+      # "the greatest mana value among Elementals you control" (Sunderflock).
+      GREATEST_MANA_VALUE_AMONG = /\Athe greatest mana value among (?<type>[A-Z][\w-]*?)s you control\z/
+
       # "the number of counters on ~" (Warden of the Grove).
       COUNTERS_ON_THIS = /\A(?:the number of )?counters on ~\z/
 
@@ -126,6 +129,9 @@ module Magic
         return "controller.permanents.sum { _1.counters.count }" if COUNTERS_ON_YOUR_PERMANENTS.match?(text)
         return "#{this}.power" if ITS_POWER.match?(text)
         return "(game.exile.cards.map(&:mana_value).max || 0)" if GREATEST_MANA_VALUE_IN_EXILE.match?(text)
+        if (m = GREATEST_MANA_VALUE_AMONG.match(text))
+          return "(controller.creatures.by_type(#{CreatureType.singular(m[:type] + 's').inspect}).map(&:mana_value).max || 0)"
+        end
 
         text = text.delete_prefix("the number of ")
         if (m = COLORLESS.match(text))
