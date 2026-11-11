@@ -35,6 +35,9 @@ module Magic
       # "exile the top two cards of your library, then choose one of them. You may play that card this turn." -> one
       # sentence (ExileTopChooseOnePlayThisTurn); the ", then" would otherwise split it.
       EXILE_TOP_CHOOSE_PLAY = /(exile the top \w+ cards of your library), then choose one of them\. You may play that card this turn\./i
+      # "exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that
+      # card." (Strongbox Raider) -> one sentence (ExileTopChooseOnePlayThisTurn, until the end of your next turn).
+      EXILE_TOP_CHOOSE_PLAY_NEXT = /(exile the top \w+ cards of your library)\. Choose one of them\. Until the end of your next turn, you may play that card\./i
       # "exile the top two cards of your library. You may play them until the end of your next turn." -> one sentence
       # (ExileTopPlayUntilNextTurn).
       # "Exile target X. You may cast that card for as long as it remains exiled, and you may spend colorless mana as
@@ -105,6 +108,7 @@ module Magic
         text = text.gsub(EXILE_TOP_INSTEAD_PLAY, '\1, playable until the end of your next turn. \2exile the top \3 cards of your library, playable until the end of your next turn instead.')
                    .gsub(EXILE_TOP_PLAY, '\1, playable this turn')
                    .gsub(EXILE_TOP_CHOOSE_PLAY, '\1, choose one of them, playable this turn')
+                   .gsub(EXILE_TOP_CHOOSE_PLAY_NEXT, '\1, choose one of them, playable until the end of your next turn')
                    .gsub(EXILE_TOP_PLAY_NEXT, '\1, playable until the end of your next turn')
                    .gsub(EXILE_TOP_PLAY_NEXT_ONE, '\1, playable until the end of your next turn')
                    .gsub(EXILE_CAST_ANY_MANA, '\1, castable while exiled with any mana')
