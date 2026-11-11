@@ -30,6 +30,15 @@ module Magic
         end
       end
 
+      # "Hexproof from instants" (Elenda, Saint of Dusk): opponents' spells of that card type can't target it.
+      class HexproofFromType < Keyword
+        attr_reader :card_type
+
+        def initialize(card_type)
+          @card_type = card_type
+        end
+      end
+
       # "Hexproof from activated and triggered abilities": opponents' abilities can't target it (spells still can).
       class HexproofFromAbilities < Keyword; end
       INDESTRUCTIBLE = Class.new(Keyword)
@@ -138,6 +147,11 @@ module Magic
 
       def hexproof_from?(color)
         keywords.any? { |kw| kw.is_a?(Keywords::HexproofFrom) && kw.color == color }
+      end
+
+      # Hexproof from a card type ("instants"): does it stop `source` (a spell's card) targeting this?
+      def hexproof_from_type?(source)
+        source.respond_to?(:type?) && keywords.any? { |kw| kw.is_a?(Keywords::HexproofFromType) && source.type?(kw.card_type) }
       end
 
       def flying?

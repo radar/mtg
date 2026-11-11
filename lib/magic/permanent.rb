@@ -903,6 +903,7 @@ module Magic
       opposing = opponents.include?(controller)
       return false if opposing && hexproof? && !hexproof_ignored?
       return false if opposing && source.colors.any? { hexproof_from?(_1) }
+      return false if opposing && hexproof_from_type?(source)
       return false if opposing && face.respond_to?(:hexproof_from_abilities?) && face.hexproof_from_abilities? && !(spell.nil? ? spell_source?(source) : spell)
 
       !protected_from?(source, spell: spell)

@@ -94,6 +94,8 @@ module Magic
             COLORS.map { "Keywords::HexproofFrom.new(:#{_1})" }.join(", ")
           when /\AHexproof from (?<color>#{COLORS.join('|')})\z/i
             "Keywords::HexproofFrom.new(:#{$~[:color].downcase})"
+          when /\AHexproof from (?<type>instants|sorceries)\z/i
+            "Keywords::HexproofFromType.new(#{($~[:type].casecmp?('instants') ? 'Instant' : 'Sorcery').inspect})"
           when /\AWard (?<cost>\{\d+\})\z/i
             Extra.new("ward generic: #{ManaCost.parse($~[:cost])[:generic]}")
           when /\AWard[—-]Pay (?<life>\d+) life\.?\z/i
