@@ -136,6 +136,25 @@ module Magic
       end
     end
 
+    # Pyromancer's Goggles: "When that mana is spent to cast a red instant or sorcery spell, copy that spell and you may
+    # choose new targets for the copy." Not a restriction (any spend is allowed). Spending it on such a spell remembers
+    # the spell on the mana's source and gives the source a `TriggeredAbility::CopyWhenManaSpent` for the turn, which
+    # copies it once it has been cast.
+    class CopyColoredInstantOrSorcery < ManaRestriction
+      def initialize(source:, color:)
+        @source = source
+        @color = color
+      end
+
+      def permits?(_use) = true
+
+      def spent_on(use, _player)
+        return unless use.is_a?(Magic::Card) && (use.instant? || use.sorcery?) && use.colors.include?(@color)
+
+        TriggeredAbility::CopyWhenManaSpent.remember(@source, use)
+      end
+    end
+
     # "Spend this mana only to cast Elemental spells or activate abilities of Elemental sources."
     class OfType < ManaRestriction
       def initialize(type:)
