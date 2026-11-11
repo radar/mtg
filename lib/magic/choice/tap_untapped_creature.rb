@@ -8,8 +8,15 @@ module Magic
     class TapUntappedCreature < Magic::Choice::May
       attr_reader :tapped
 
+      # `type:` narrows it to one creature type ("another untapped Merfolk you control").
+      def initialize(actor:, type: nil)
+        @type = type
+        super(actor: actor)
+      end
+
       def candidates
-        chooser.creatures.untapped.reject { _1 == actor }
+        found = chooser.creatures.untapped.reject { _1 == actor }
+        @type ? found.select { _1.type?(@type) } : found
       end
 
       def resolve!(tap: nil)
