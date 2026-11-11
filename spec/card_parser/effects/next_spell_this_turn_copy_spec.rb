@@ -83,4 +83,62 @@ RSpec.describe "When you next cast an instant or sorcery spell this turn, copy i
 
     expect(game.choices).to be_empty
   end
+
+  context "from an instant (Teach by Example)" do
+    let(:teach) do
+      "Parsed Teach By Example {U/R}{U/R}\nInstant\n" \
+        "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.\n"
+    end
+
+    before do
+      unless Magic::Cards.const_defined?(:ParsedTeachByExample)
+        TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(teach)))
+      end
+    end
+
+    def cast_teach(player = p1)
+      card = Card("Parsed Teach By Example", owner: player).tap { player.hand.add(_1) }
+      player.add_mana(blue: 2)
+      player.cast(card:) { _1.pay_mana(blue: 2) }
+      game.stack.resolve!
+      game.settle!
+    end
+
+    it "is supported" do
+      expect(Magic::CardParser::Coverage.check(teach)).to be_supported
+    end
+
+    it "copies the next instant or sorcery you cast this turn, once" do
+      cast_teach
+      cast_bolt_at(p2)
+      game.skip_choice!
+      game.stack.resolve!
+      game.stack.resolve!
+      expect(p2.life).to eq(14)
+
+      cast_bolt_at(p2)
+      expect(game.choices).to be_empty
+      game.stack.resolve!
+      expect(p2.life).to eq(11)
+    end
+
+    it "doesn't copy an opponent's spell" do
+      cast_teach
+      bolt = Card("Lightning Bolt", owner: p2)
+      p2.hand.add(bolt)
+      p2.add_mana(red: 1)
+      p2.cast(card: bolt) { _1.pay_mana(red: 1).targeting(p1) }
+      game.settle!
+
+      expect(game.choices).to be_empty
+    end
+
+    it "ends with the turn" do
+      cast_teach
+      game.next_turn
+      cast_bolt_at(p2)
+
+      expect(game.choices).to be_empty
+    end
+  end
 end

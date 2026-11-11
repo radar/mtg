@@ -4,12 +4,14 @@ module Magic
   class CardParser
     module Effects
       # "When you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy."
-      # (Rimefire Torque.) A one-shot delayed trigger registered on the source for the rest of the turn
-      # (`register_turn_trigger`); it marks itself used as it triggers so only the next spell is copied.
+      # (Rimefire Torque), also "... copy that spell." (Teach by Example). A one-shot delayed trigger
+      # (`Game#add_delayed_trigger`, gone at the end of the turn): it works from a spell that has already resolved
+      # and outlives the permanent that made it (rule 603.7). Each registration gets its own subclass whose closure
+      # remembers the controller and whether it has fired, so only the next spell is copied.
       class NextSpellThisTurnCopy < Data.define
         include Effect
 
-        LINE = /\AWhen you next cast an instant or sorcery spell this turn, copy it\. You may choose new targets for the copy\.?\z/i
+        LINE = /\AWhen you next cast an instant or sorcery spell this turn, copy (?:it|that spell)\. You may choose new targets for the copy\.?\z/i
 
         def self.parse(text)
           new if LINE.match?(text)
@@ -18,12 +20,10 @@ module Magic
         def definitions
           <<~RUBY
             class NextSpellCopyTrigger < TriggeredAbility::SpellCast
-              KEY = :next_spell_copy
-
               def should_perform?
-                return false unless you? && (spell.instant? || spell.sorcery?) && !actor.triggered_once_this_turn?(KEY)
+                return false unless you? && (spell.instant? || spell.sorcery?) && !used?
 
-                actor.trigger_once_this_turn!(KEY)
+                use!
                 true
               end
 
@@ -34,7 +34,18 @@ module Magic
           RUBY
         end
 
-        def resolve_call = "#{Effect::THIS}.register_turn_trigger(Events::SpellCast, NextSpellCopyTrigger)"
+        def resolve_call
+          <<~RUBY.chomp
+            caster = controller
+            used = false
+            trigger_class = Class.new(NextSpellCopyTrigger) do
+              define_method(:controller) { caster }
+              define_method(:used?) { used }
+              define_method(:use!) { used = true }
+            end
+            game.add_delayed_trigger(source: #{THIS}, event_class: Events::SpellCast, trigger_class:)
+          RUBY
+        end
       end
     end
   end
