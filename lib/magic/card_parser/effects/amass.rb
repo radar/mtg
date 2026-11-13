@@ -12,7 +12,6 @@ module Magic
 
         def self.parse(text)
           return unless (m = LINE.match(text))
-          return unless Magic::Amass::TOKENS.key?(m[:subtype].capitalize)
 
           new(subtype: m[:subtype].capitalize, amount: m[:amount].to_i)
         end
