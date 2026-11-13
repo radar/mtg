@@ -436,7 +436,7 @@ module Magic
                    },
                    PERMANENT_KINDS),
           # "Whenever you cast a spell, ..." (Ramos, Dragon Engine): any spell.
-          Kind.new(/#{WHEN} you cast a spell/, "AnySpellCastTrigger", "TriggeredAbility::SpellCast",
+          Kind.new(/#{WHEN} you cast a spell/, "YouCastSpellTrigger", "TriggeredAbility::SpellCast",
                    :event_handlers, "Events::SpellCast", "you?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} an opponent casts an? (?:(?<color>#{COLORS.join('|')})(?: or (?<color2>#{COLORS.join('|')}))? )?(?:(?<type>instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?<type2>instant|sorcery|creature|artifact|enchantment|planeswalker))? )?spell/,
                    "OpponentSpellCastTrigger", "TriggeredAbility::SpellCast", :event_handlers, "Events::SpellCast", OPPONENT_SPELL, PERMANENT_KINDS),
