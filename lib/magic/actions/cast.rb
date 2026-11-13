@@ -217,7 +217,7 @@ module Magic
 
       # Instants and spells with flash can be cast any time the player has priority.
       def instant_speed?
-        card.instant? || card.flash? || adventure_instant? || (kicker_cost.respond_to?(:grants_flash?) && kicker_cost.grants_flash?) ||
+        card.instant? || card.flash? || adventure_instant? || @paid_for_flash || (kicker_cost.respond_to?(:grants_flash?) && kicker_cost.grants_flash?) ||
           static_alternative_grants_flash? ||
           static_ability_allows?(:may_cast_with_flash?) || static_ability_allows?(:grants_flash?)
       end
@@ -450,6 +450,17 @@ module Magic
 
         [first, second].each(&:tap!)
         @conspired = true
+        self
+      end
+
+      # "You may cast this spell as though it had flash if you pay {2} more to cast it." (`Card.flash_extra_cost`):
+      # raises the mana cost by that much and lets the spell be cast at instant speed. Call before paying the mana.
+      def pay_for_flash
+        raise "#{card.name} can't be cast with flash for an extra cost" unless card.flash_extra_cost
+        return self if @paid_for_flash
+
+        mana_cost.increase!(card.flash_extra_cost)
+        @paid_for_flash = true
         self
       end
 
