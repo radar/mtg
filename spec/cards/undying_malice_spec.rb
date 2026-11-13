@@ -45,6 +45,8 @@ RSpec.describe Magic::Cards::UndyingMalice do
       expect(returned.power).to eq(3)
       expect(returned.toughness).to eq(3)
       expect(p1.graveyard.cards.map(&:name)).not_to include("Grizzly Bears")
+      entered = game.current_turn.events.select { _1.is_a?(Magic::Events::EnteredTheBattlefield) && _1.permanent == returned }
+      expect(entered.map(&:from)).to eq([p1.graveyard])
     end
 
     it "returns it under its owner's control, not its controller's" do

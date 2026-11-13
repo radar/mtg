@@ -118,6 +118,22 @@ RSpec.describe Magic::CardParser::Effects::GrantDiesReturn do
       end
     end
 
+    context "with queue_triggers: false" do
+      let(:game) { Magic::Game.new(queue_triggers: false) }
+
+      it "still returns the creature tapped with a +1/+1 counter" do
+        bear = ResolvePermanent("Grizzly Bears", owner: p1)
+        cast!("Parsed Undying Malice", bear)
+        kill!(bear)
+
+        returned = bears(p1).first
+        expect(returned).not_to be_nil
+        expect(returned.tapped?).to be(true)
+        expect(returned.power).to eq(3)
+        expect(p1.graveyard.cards.map(&:name)).not_to include("Grizzly Bears")
+      end
+    end
+
     it "doesn't affect other creatures" do
       bear = ResolvePermanent("Grizzly Bears", owner: p1)
       other = ResolvePermanent("Grizzly Bears", owner: p1)

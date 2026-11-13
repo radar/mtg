@@ -10,11 +10,11 @@ module Magic
 
         def call
           card = actor.card
-          come_back = ->(zone) { Permanent.put_onto_battlefield(game:, card:, from_zone: zone, enters_tapped: true, counters: { "+1/+1" => 1 }) }
+          come_back = -> { reanimate(card, enters_tapped: true, counters: { "+1/+1" => 1 }) }
           if card.zone&.graveyard?
-            come_back.call(card.zone)
+            come_back.call
           elsif !actor.token? && !game.queue_triggers?
-            OnCardMoved.listen(game:, card:) { |zone| come_back.call(zone) if zone.graveyard? }
+            OnCardMoved.listen(game:, card:) { |zone| come_back.call if zone.graveyard? }
           end
         end
       end

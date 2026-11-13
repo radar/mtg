@@ -38,7 +38,7 @@ module Magic
         def optional_target? = !!reference.optional
 
         def definitions
-          args = ["game:", "card:", "from_zone: zone"]
+          args = ["card"]
           args << "enters_tapped: true" if tapped
           args << "counters: { #{counter.inspect} => 1 }" if counter
           # The trigger resolves from the stack, so the card is in the graveyard by then unless something moved it
@@ -46,11 +46,11 @@ module Magic
           # dies, maybe before its card reaches the graveyard (like DeathReturn), so wait for the card to arrive.
           call = [
             "card = actor.card",
-            "come_back = ->(zone) { Permanent.put_onto_battlefield(#{args.join(', ')}) }",
+            "come_back = -> { reanimate(#{args.join(', ')}) }",
             "if card.zone&.graveyard?",
-            "  come_back.call(card.zone)",
+            "  come_back.call",
             "elsif !actor.token? && !game.queue_triggers?",
-            "  OnCardMoved.listen(game:, card:) { |zone| come_back.call(zone) if zone.graveyard? }",
+            "  OnCardMoved.listen(game:, card:) { |zone| come_back.call if zone.graveyard? }",
             "end"
           ]
           call << "returned_effects" if rest
