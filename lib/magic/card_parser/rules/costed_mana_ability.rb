@@ -29,13 +29,18 @@ module Magic
         PHRASE_RESTRICTIONS = { "to cast a colorless spell or to activate an ability" => "ColorlessSpellOrAbility",
                                 "to cast a spell of the chosen type or activate an ability of a source of the chosen type" => "ChosenType" }.freeze
         RESTRICTION_ARGS = { "ChosenType" => "source: source" }.freeze
-        SPEND = /(?: Spend this mana only (?:to cast (?:an? )?(?<spend>#{RESTRICTIONS.keys.join('|')}) spells?|(?<phrase>#{PHRASE_RESTRICTIONS.keys.join('|')}))\.)/
+        # "Spend this mana only to cast an Angel spell." (Giada, Font of Hope): a creature type -> `SpellsOfType`.
+        SPEND = /(?: Spend this mana only (?:to cast (?:an? )?(?:(?<spend>#{RESTRICTIONS.keys.join('|')})|(?<spend_type>[A-Z][\w-]*)) spells?|(?<phrase>#{PHRASE_RESTRICTIONS.keys.join('|')}))\.)/
         LINE = /\A(?<costs>#{COST}(?:, #{COST})*): Add (?:#{HEAD})\.?(?: ~ deals (?<damage>\d+) damage to you\.?)?#{SPEND}?(?<recolor> ~ becomes that color until end of turn\.)?(?<once> Activate only once each turn\.)?\z/
 
         def self.parse(line)
           return unless (m = LINE.match(line))
-          return if m[:costs] == "{T}" && !m[:spend] && !m[:phrase] # a bare tap is left to the TapForMana rules
+          return if m[:costs] == "{T}" && !m[:spend] && !m[:spend_type] && !m[:phrase] # a bare tap is left to the TapForMana rules
           return if TapForMana.parse(line) || TapForManaChoice.parse(line) # those rules handle their own forms
+          return if m[:spend_type] && !Magic::Types::Creatures.values.include?(m[:spend_type])
+
+          restriction = RESTRICTIONS[m[:spend]&.downcase] || PHRASE_RESTRICTIONS[m[:phrase]]
+          restriction = "SpellsOfType.new(type: #{m[:spend_type].inspect})" if m[:spend_type]
 
           mana = ManaCost.parse(m[:fixed]) if m[:fixed]
           colors = if m[:any] then [:all]
@@ -44,7 +49,7 @@ module Magic
           return if m[:recolor] && !colors
 
           new(costs: ActivatedAbility.costs(m[:costs]), mana:, colors:, damage: m[:damage]&.to_i, once_each_turn: !m[:once].nil?,
-              restriction: RESTRICTIONS[m[:spend]&.downcase] || PHRASE_RESTRICTIONS[m[:phrase]], recolor: !m[:recolor].nil?)
+              restriction:, recolor: !m[:recolor].nil?)
         end
 
         def initialize(costs:, mana: nil, colors: nil, damage: nil, once_each_turn: false, restriction: nil, recolor: false) = super
@@ -56,7 +61,11 @@ module Magic
           body = ["costs #{costs.inspect}"]
           body << "once_each_turn" if once_each_turn
           body << (mana ? "def mana_produced = { #{mana.map { |color, amount| "#{color}: #{amount}" }.join(', ')} }" : "choices #{colors.map(&:inspect).join(', ')}")
-          body << "def mana_restriction = ManaRestriction::#{restriction}.new#{"(#{RESTRICTION_ARGS[restriction]})" if RESTRICTION_ARGS[restriction]}" if restriction
+          if restriction&.include?(".new")
+            body << "def mana_restriction = ManaRestriction::#{restriction}"
+          elsif restriction
+            body << "def mana_restriction = ManaRestriction::#{restriction}.new#{"(#{RESTRICTION_ARGS[restriction]})" if RESTRICTION_ARGS[restriction]}"
+          end
           effects = []
           effects << "deal_damage #{damage}, to: source.controller" if damage
           effects << "source.change_colors!([choice])" if recolor

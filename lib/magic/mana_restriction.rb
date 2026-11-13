@@ -166,6 +166,17 @@ module Magic
       end
     end
 
+    # "Spend this mana only to cast an Angel spell." (Giada, Font of Hope): spells of one type, no abilities.
+    class SpellsOfType < ManaRestriction
+      def initialize(type:)
+        @type = type
+      end
+
+      def permits?(use)
+        use.is_a?(Magic::Card) && use.type?(@type)
+      end
+    end
+
     # "Spend this mana only to cast a spell of the chosen type or activate an ability of a
     # source of the chosen type." `source` is the permanent holding the chosen creature type.
     class ChosenType < ManaRestriction
