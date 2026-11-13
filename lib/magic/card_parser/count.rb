@@ -43,6 +43,8 @@ module Magic
       # "the greatest power among Giants you control" (Pummeler for Hire) counts only that creature type.
       GREATEST_POWER = /\Athe greatest power among (?<other>other )?(?:creatures|(?<type>[A-Z][\w-]*)s) you control\z/
       ITS_POWER = /\A(?:its|~'s) power\z/
+      # "the total power of creatures you control" (Ghalta, Primal Hunger).
+      TOTAL_POWER = /\Athe total power of (?<other>other )?creatures you control\z/
 
       # "the sacrificed creature's toughness" (Ayli, Eternal Pilgrim): the permanent sacrificed to pay the cost, which
       # Costs::Sacrifice remembers as `state[:last_sacrificed]`.
@@ -147,6 +149,7 @@ module Magic
           by_type = ".by_type(#{CreatureType.singular($~[:type]).inspect})" if $~[:type]
           return "(controller.creatures#{by_type}#{".except(#{this})" if $~[:other]}.map(&:power).max || 0)"
         end
+        return "controller.creatures#{".except(#{this})" if $~[:other]}.sum(&:power)" if TOTAL_POWER.match(text)
         return "controller.permanents.sum { _1.counters.count }" if COUNTERS_ON_YOUR_PERMANENTS.match?(text)
         return "#{this}.power" if ITS_POWER.match?(text)
         return "#{this}.state[:last_sacrificed].#{$~[:stat].tr(' ', '_')}" if SACRIFICED_STAT.match(text)
