@@ -445,6 +445,21 @@ module Magic
       @control_change_effects ||= []
     end
 
+    # "You control enchanted permanent." (Confiscate): the Aura's controller controls this permanent for as long as the
+    # Aura stays attached to it (`Permanents::Enchantment#attach_to!` / `#detach!` and leaving the battlefield call
+    # these two).
+    def gain_control_while_attached!(attachment)
+      control_change_effects << Permanents::ControlChangeEffect.new(controller: attachment.controller, previous_controller: controller, until_eot: false, source: attachment)
+      self.controller = attachment.controller
+    end
+
+    def attachment_removed!(attachment)
+      lapsed, @control_change_effects = control_change_effects.partition { _1.source == attachment && !_1.until_eot? }
+      return if lapsed.empty?
+
+      self.controller = control_change_effects.max_by(&:timestamp)&.controller || lapsed.min_by(&:timestamp).previous_controller
+    end
+
     # Rule 302.6: a creature's {T} abilities and its ability to attack need it to have been under its
     # controller's control continuously since their most recent turn began, unless it has haste.
     def summoning_sick?

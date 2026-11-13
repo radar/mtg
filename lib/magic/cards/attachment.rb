@@ -20,6 +20,11 @@ module Magic
         []
       end
 
+      # "You control enchanted permanent." (Confiscate): `Permanent#gain_control_while_attached!`.
+      def grants_control_of_enchanted?
+        false
+      end
+
       # "Equipped creature is all creature types."
       def grants_all_creature_types?
         false

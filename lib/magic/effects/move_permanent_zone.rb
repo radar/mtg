@@ -31,7 +31,11 @@ module Magic
           game.unsubscribe(target)
           # An Aura or Equipment that leaves stops affecting its host. `attached_to` is
           # kept, so its leaves-the-battlefield triggers still know what it was on.
-          target.attached_to&.attachments&.delete(target) if target.respond_to?(:attached_to)
+          if target.respond_to?(:attached_to)
+            target.attached_to&.attachments&.delete(target)
+            # Control granted by the Aura ("You control enchanted permanent.") ends with it.
+            target.attached_to.attachment_removed!(target) if target.attached_to.respond_to?(:attachment_removed!)
+          end
         end
 
         from&.remove(target)
