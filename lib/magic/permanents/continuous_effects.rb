@@ -69,6 +69,7 @@ module Magic
 
         # Layer 5 (colour-changing)
         permanent.color_override = calculate_color
+        permanent.name_override = characteristic_settings.select(&:set_name).max_by(&:timestamp)&.set_name
 
         # Layer 6 (ability add/remove)
         permanent.activated_abilities = calculate_activated_abililities

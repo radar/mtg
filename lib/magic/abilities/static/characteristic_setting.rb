@@ -29,7 +29,10 @@ module Magic
         end
 
         def self.loses_all_abilities = define_method(:loses_all_abilities?) { true }
+        # "... named Legitimate Businessperson" (Witness Protection, layer 1-ish text change): `Permanent#name` reads it.
+        def self.sets_name(name) = define_method(:set_name) { name }
 
+        def set_name = nil
         def set_types = nil
         def set_colors = nil
         def set_base_power = nil

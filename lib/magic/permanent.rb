@@ -35,7 +35,7 @@ module Magic
     attr_accessor :copied_card, :chosen_creature_type, :chosen_card_name, :exile_cast_permission_turn, :ring_bearer, :prevent_opponent_lifegain_turn, :pending_mana_ability_uses
 
     # Set by ContinuousEffects from Abilities::Static::CharacteristicSetting.
-    attr_accessor :color_override, :lost_all_abilities_by_effect
+    attr_accessor :color_override, :name_override, :lost_all_abilities_by_effect
 
     # Set for a token copy that "has no mana cost" (Eternalize, Embalm): its mana value is 0 whatever it copies.
     attr_writer :mana_cost_removed
@@ -321,7 +321,8 @@ module Magic
       apply_continuous_effects!
     end
 
-    def name = copiable_card.name
+    # A `CharacteristicSetting#set_name` ("... named Legitimate Businessperson") overrides the card's name.
+    def name = name_override || copiable_card.name
     # A token has no mana cost, so its mana value is 0.
     def cmc = @mana_cost_removed || !copiable_card.respond_to?(:cmc) ? 0 : copiable_card.cmc
     def mana_value = @mana_cost_removed || !copiable_card.respond_to?(:mana_value) ? 0 : copiable_card.mana_value
