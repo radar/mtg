@@ -4,7 +4,9 @@ module Magic
   class CardParser
     module Effects
       # "~ can't be blocked this turn." (after "If you do, ...": Gravelgill Scoundrel)
-      # "Another target creature with power 2 or less can't be blocked this turn." (Goblin Smuggler): a target.
+      # "<target> can't be blocked this turn.": a required target ("Another target creature with power 2 or less",
+      # Goblin Smuggler) or an optional one ("Up to one target creature you control", Kaito's +1). Works in
+      # spells, activated and loyalty abilities and triggers.
       class CantBeBlockedThisTurn < Data.define(:targets, :optional)
         include Effect
 
