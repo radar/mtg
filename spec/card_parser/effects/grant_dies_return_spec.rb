@@ -81,6 +81,43 @@ RSpec.describe Magic::CardParser::Effects::GrantDiesReturn do
       expect(p1.graveyard.cards.map(&:name)).to include("Grizzly Bears")
     end
 
+    context "the granted trigger uses the stack" do
+      let!(:bear) { ResolvePermanent("Grizzly Bears", owner: p1) }
+
+      before do
+        cast!("Parsed Undying Malice", bear)
+        bear.destroy!
+        game.check_state_based_actions!
+      end
+
+      def triggers = game.stack.select { _1.is_a?(Magic::Cards::ParsedUndyingMalice::GrantedDiesReturnTrigger) }
+
+      it "goes on the stack when the creature dies, with the card still in the graveyard" do
+        expect(triggers.size).to eq(1)
+        expect(p1.graveyard.cards.map(&:name)).to include("Grizzly Bears")
+        expect(bears(p1)).to be_empty
+      end
+
+      it "doesn't return the creature if its card is exiled from the graveyard in response" do
+        p1.graveyard.cards.find { _1.name == "Grizzly Bears" }.exile!
+        game.settle!
+
+        expect(game.stack).to be_empty
+        expect(bears(p1)).to be_empty
+        expect(game.exile.cards.map(&:name)).to include("Grizzly Bears")
+      end
+
+      it "returns it tapped with a +1/+1 counter when nothing responds" do
+        game.settle!
+
+        returned = bears(p1).first
+        expect(returned).not_to be_nil
+        expect(returned.tapped?).to be(true)
+        expect(returned.counters.of_type(Magic::Counters::Plus1Plus1).count).to eq(1)
+        expect(p1.graveyard.cards.map(&:name)).not_to include("Grizzly Bears")
+      end
+    end
+
     it "doesn't affect other creatures" do
       bear = ResolvePermanent("Grizzly Bears", owner: p1)
       other = ResolvePermanent("Grizzly Bears", owner: p1)

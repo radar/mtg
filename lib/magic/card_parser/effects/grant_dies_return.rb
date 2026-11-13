@@ -9,7 +9,8 @@ module Magic
       # token."" (Fake Your Own Death). The duration may also come last.
       #
       # The granted ability is a `register_turn_trigger` on the creature for `Events::CreatureDied` (cleared at
-      # cleanup), so it belongs to the creature: its controller ("you") is the creature's last controller. The card
+      # cleanup), queued on the stack like a printed dies trigger, so a player can respond to it (exile the card from
+      # the graveyard). It belongs to the creature: its controller ("you") is the creature's last controller. The card
       # comes back only from the graveyard (a token doesn't); the effects after "and" (no targets) happen anyway.
       class GrantDiesReturn < Data.define(:reference, :power, :toughness, :tapped, :counter, :rest)
         include Effect
@@ -40,13 +41,15 @@ module Magic
           args = ["game:", "card:", "from_zone: zone"]
           args << "enters_tapped: true" if tapped
           args << "counters: { #{counter.inspect} => 1 }" if counter
-          # Turn triggers run as the creature dies, maybe before its card reaches the graveyard (like DeathReturn).
+          # The trigger resolves from the stack, so the card is in the graveyard by then unless something moved it
+          # (exiled in response: it doesn't come back). Only with `queue_triggers: false` does it run as the creature
+          # dies, maybe before its card reaches the graveyard (like DeathReturn), so wait for the card to arrive.
           call = [
             "card = actor.card",
             "come_back = ->(zone) { Permanent.put_onto_battlefield(#{args.join(', ')}) }",
             "if card.zone&.graveyard?",
             "  come_back.call(card.zone)",
-            "elsif !actor.token?",
+            "elsif !actor.token? && !game.queue_triggers?",
             "  OnCardMoved.listen(game:, card:) { |zone| come_back.call(zone) if zone.graveyard? }",
             "end"
           ]

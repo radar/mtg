@@ -1295,9 +1295,11 @@ module Magic
       until_eot_modifiers.each { |modifier| modifiers.delete(modifier) }
     end
 
+    # Triggered abilities granted until end of turn are ordinary triggered abilities (rule 603): `should_perform?` is
+    # checked now, and the ability is queued for the stack like a printed trigger (`perform_trigger!`).
     def dispatch_turn_triggers(event)
       Array(@turn_triggers[event.class]).each do |handler_class|
-        handler_class.new(actor: self, event: event).perform!
+        perform_trigger!(handler_class, event)
       end
     end
   end
