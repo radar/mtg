@@ -153,6 +153,9 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ becomes tapped/, "BecomesTappedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::PermanentTapped", "event.permanent == actor", PERMANENT_KINDS),
+          # "When this Class becomes level 2, ..." (Stormchaser's Talent): Permanent#level_up!'s event.
+          Kind.new(/When ~ becomes level (?<level>\d+)/, "LevelGainedTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::ClassLevelGained", ->(m) { "event.permanent == actor && event.level == #{m[:level].to_i}" }, %i[class]),
           # "Whenever ~ becomes tapped while it has a -1/-1 counter on it, ..." (Encumbered Reejerey).
           Kind.new(/#{WHEN} ~ becomes tapped while (?<state>it has an? [\w+\/-]+ counter on it)/, "BecomesTappedWhileTrigger",
                    "TriggeredAbility", :event_handlers, "Events::PermanentTapped",
