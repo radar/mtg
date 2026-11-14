@@ -13,20 +13,38 @@ module Magic
       #
       # "~ enters with a +1/+1 counter on it if you attacked this turn." (raid, Goblin Boarders): any other "if
       # <condition>" `Condition` knows, checked as it enters (`condition`).
-      class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand, :condition)
+      #
+      # "~ enters tapped with two charge counters on it." (Vivid Marsh) also enters tapped (`tapped`); "on him" / "on
+      # her" read like "on it"; "~ enters with a +1/+1 counter on it for each creature card in your graveyard." (Golgari
+      # Grave-Troll) scales the amount by a `Count`.
+      class EntersWithCounters < Data.define(:amount, :counter_type, :cast_from_hand, :condition, :tapped)
         include Rule
 
-        LINE = %r{\A~ enters(?: the battlefield)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on it(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+))?(?:(?<hand> if you cast it from your hand)|(?<cast> if you cast it)| if (?<if>[^.]+))?\.?\z}
+        LINE = %r{\A~ enters(?: the battlefield)?(?<tapped> tapped)? with (?<amount>a number of|\d+|\w+) (?<type>[\w+/-]+) counters? on (?:it|him|her)(?:, where X is (?<where>[^.]+)| equal to (?<equal>[^.]+)| for each (?<each>[^.]+?))?(?:(?<hand> if you cast it from your hand)|(?<cast> if you cast it)| if (?<if>[^.]+))?\.?\z}
 
         # "~ enters with eight revival counters on it if you cast it." (Nine-Lives Familiar): `cast_from_hand: :any`
         # renders `if_cast: true` (cast from any zone).
-        def initialize(amount:, counter_type:, cast_from_hand: false, condition: nil) = super
+        def initialize(amount:, counter_type:, cast_from_hand: false, condition: nil, tapped: false) = super
 
         def self.parse(line)
           return unless (m = LINE.match(line))
 
+          rule = parse_amount(m)
+          m[:tapped] ? rule&.with(tapped: true) : rule
+        rescue RuntimeError => e
+          raise unless e.message.start_with?("Unknown counter type")
+        end
+
+        def self.parse_amount(m)
           type = m[:type].downcase
           Magic::Counters[type]
+          if m[:each]
+            return if m[:where] || m[:equal] || m[:if] || m[:amount] == "X" || m[:amount] == "a number of"
+            return unless (count = Count.parse(m[:each], this: "self"))
+
+            amount = Number.parse(m[:amount])
+            return new(amount: amount == 1 ? count : "#{amount} * #{count}", counter_type: type)
+          end
           if m[:if]
             return if m[:where] || m[:equal] || m[:amount] == "X"
             return unless (condition = Condition.parse(m[:if]))
@@ -48,14 +66,15 @@ module Magic
           end
 
           new(amount: Number.parse(m[:amount]), counter_type: type, cast_from_hand: m[:cast] ? :any : !m[:hand].nil?)
-        rescue RuntimeError => e
-          raise unless e.message.start_with?("Unknown counter type")
         end
 
-        # +1/+1 counters only mean something on creatures.
-        def kinds = counter_type == "+1/+1" ? %i[creature] : PERMANENT_KINDS
+        # +1/+1 and +1/+0 counters only mean something on creatures.
+        def kinds = %w[+1/+1 +1/+0].include?(counter_type) ? %i[creature] : PERMANENT_KINDS
 
-        def body_source
+        # "~ enters tapped with two charge counters on it." (Vivid Marsh) is also "~ enters tapped.".
+        def body_source = "#{'enters_tapped' + "\n" if tapped}#{counters_source}"
+
+        def counters_source
           return "def entering_counters_for_x(x) = { #{counter_type.inspect} => x }\n" if amount == :x
           if condition
             return "def entering_counters\n  controller = self.controller || owner\n  " \

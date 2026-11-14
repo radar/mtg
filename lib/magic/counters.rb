@@ -6,6 +6,7 @@ module Magic
       case counter_type
       when "+1/+1" then Plus1Plus1
       when "-1/-1" then Minus1Minus1
+      when "+1/+0" then Plus1Plus0
       when "lore" then Lore
       when "incarnation" then Incarnation
       when "page" then Page
