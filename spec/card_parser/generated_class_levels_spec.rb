@@ -158,6 +158,41 @@ RSpec.describe "CardParser generated Class enchantments" do
     end
   end
 
+  describe "Cleric Class" do
+    let!(:cleric_class) do
+      load_card("Parsed Cleric Class {W}\nEnchantment — Class\n" \
+                "(Gain the next level as a sorcery to add its ability.)\n" \
+                "If you would gain life, you gain that much life plus 1 instead.\n" \
+                "{3}{W}: Level 2\n" \
+                "Whenever you gain life, put a +1/+1 counter on target creature you control.\n" \
+                "{4}{W}: Level 3\n" \
+                "When this Class becomes level 3, return target creature card from your graveyard to the battlefield. " \
+                "You gain life equal to that creature's toughness.\n")
+    end
+    let!(:cleric) { ResolvePermanent("Parsed Cleric Class", owner: p1) }
+
+    def plus_ones(permanent) = permanent.counters.of_type(Magic::Counters::Plus1Plus1).count
+
+    it "adds 1 to life gained, without counters at level 1" do
+      bears = ResolvePermanent("Grizzly Bears", owner: p1)
+
+      gain = Magic::Effects::GainLife.new(source: p1, target: p1, life: 2)
+      expect { game.add_effect(gain); game.settle! }.to change { p1.life }.by(3)
+      expect(plus_ones(bears)).to eq(0)
+    end
+
+    it "returns a creature card at level 3 and gains life equal to its toughness, which the level 2 trigger hears" do
+      bears = Card("Grizzly Bears", owner: p1)
+      p1.graveyard.add(bears)
+      level_up(cleric, { white: 4 }, { generic: { white: 3 }, white: 1 })
+
+      expect { level_up(cleric, { white: 5 }, { generic: { white: 4 }, white: 1 }) }.to change { p1.life }.by(3)
+      returned = p1.creatures.find { _1.card == bears }
+      expect(returned).not_to be_nil
+      expect(plus_ones(returned)).to eq(1)
+    end
+  end
+
   describe "an activated ability under a level" do
     let!(:test_class) { load_card("Parsed Scholar Class {U}\nEnchantment — Class\nWhen this Class enters, draw a card.\n{1}{U}: Level 2\n{2}: Draw a card.\n") }
     let!(:scholar) { ResolvePermanent("Parsed Scholar Class", owner: p1) }
