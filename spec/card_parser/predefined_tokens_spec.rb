@@ -164,4 +164,15 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(p1.mana_pool).to include(red: 1)
     end
   end
+
+  context "Shard" do
+    it "Niko, Light of Hope: creates two Shard enchantment tokens" do
+      load_card("Parsed Niko, Light of Hope {2}{W}{U}\nLegendary Creature — Human Wizard\n" \
+                "When Parsed Niko enters, create two Shard tokens.\n3/4\n")
+      ResolvePermanent("Parsed Niko Light Of Hope", owner: p1)
+
+      expect(tokens("Shard").size).to eq(2)
+      expect(tokens("Shard")).to all(have_attributes(enchantment?: true))
+    end
+  end
 end
