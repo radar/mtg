@@ -774,3 +774,4 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 `Effects::CreatePredefinedToken::TOKENS` names the engine's shared token classes (`lib/magic/tokens/`, one `Token.create` per file, its ability a nested class set with `const_set`); "tapped" was already read. Specs: `spec/card_parser/predefined_tokens_spec.rb` (parsing) and `spec/tokens/` (each token's own ability).
 - Powerstone: `TapManaAbility` with `ManaRestriction::NotNonartifactSpell` (a spell's card must be an artifact; abilities and special actions are fine). Like all restricted mana, it can only pay a `Costs::Mana` that has a `for_use`.
 - Blood (the token class already existed). The `SacrificeTrigger` row also reads "Whenever you sacrifice a Blood token" (an optional " token" after the type).
+- Mutagen: a targeted `activate_only_as_sorcery` ability (any creature).

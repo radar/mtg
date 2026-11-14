@@ -77,4 +77,21 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(tokens("Blood").size).to eq(2)
     end
   end
+
+  context "Mutagen" do
+    it "Raphael, the Muscle: creates a Mutagen that grows a creature" do
+      load_card("Parsed Raphael, the Muscle {2}{R}\nLegendary Creature — Mutant Ninja Turtle\n" \
+                "When Parsed Raphael enters, create a Mutagen token.\n3/3\n")
+      raphael = ResolvePermanent("Parsed Raphael The Muscle", owner: p1)
+      go_to_main_phase!
+      p1.add_mana(red: 1)
+      p1.activate_ability(ability: tokens("Mutagen").first.activated_abilities.first) do
+        _1.pay_mana(generic: { red: 1 }).targeting(raphael)
+      end
+      game.stack.resolve!
+
+      expect(raphael.power).to eq(4)
+      expect(tokens("Mutagen")).to be_empty
+    end
+  end
 end
