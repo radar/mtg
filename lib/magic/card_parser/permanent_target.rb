@@ -37,7 +37,7 @@ module Magic
       CREATURE_TYPES = Magic::Types::Creatures.values.sort_by { -_1.size }.join("|").freeze
       # "green", "green or white": the target must have one of these colours.
       COLOR_LIST = /(?:#{COLORS.join('|')})(?: or (?:#{COLORS.join('|')}))?/i
-      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLOR_LIST}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: that's (?<that_color>#{COLOR_LIST}))?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
+      PATTERN = /(?<up_to>up to one )?(?<another>another |other )?target (?<attacking>attacking (?<or_blocking>or blocking )?)?(?<tapped>tapped )?(?<modified>modified )?(?<multicolored>multicolored )?(?<legendary>legendary )?(?<artifact_creature>artifact (?=creature\b))?(?:non-?(?<negated>#{NEGATIONS.join('|')}) )?(?:(?<color>#{COLOR_LIST}) )?(?<kind>#{UNIONS.keys.join('|')}|#{KINDS.keys.join('|')}|(?-i:(?:#{CREATURE_TYPES})\b))(?: with #{WITH})?(?<colored> that's one or more colors)?(?: that's (?<that_color>#{COLOR_LIST}))?(?: (?<controller>#{CONTROLLERS.keys.compact.join('|')}))?(?: with #{WITH})?/i
 
       # Whether the match names creatures ("target creature", "target Elf"), not another card type.
       def self.creature?(match) = match[:kind].downcase == "creature" || creature_type?(match)
@@ -112,6 +112,8 @@ module Magic
         permanents += ".select(&:tapped?)" if match[:tapped]
         permanents += ".select(&:modified?)" if match[:modified]
         permanents += ".select(&:multi_colored?)" if match[:multicolored]
+        permanents += ".select(&:legendary?)" if match[:legendary]
+        permanents += ".select(&:artifact?)" if match[:artifact_creature]
         permanents += ".reject(&:colorless?)" if match[:colored]
         permanents += with_filter(match[:qualifier]) if match[:qualifier]
         match[:another] ? "(#{permanents} - [#{Effect::THIS}])" : permanents
