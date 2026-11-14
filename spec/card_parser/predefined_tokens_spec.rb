@@ -126,4 +126,24 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(p1.lands.map(&:card)).to eq([top])
     end
   end
+
+  context "Map" do
+    it "Cartographer's Companion: creates a Map that makes a creature explore" do
+      load_card("Parsed Companion {3}\nArtifact Creature — Gnome\nWhen this creature enters, create a Map token.\n2/1\n")
+      companion = ResolvePermanent("Parsed Companion", owner: p1)
+      go_to_main_phase!
+      p1.library.add(Card("Grizzly Bears", owner: p1))
+      p1.add_mana(blue: 1)
+      p1.activate_ability(ability: tokens("Map").first.activated_abilities.first) do
+        _1.pay_mana(generic: { blue: 1 }).targeting(companion)
+      end
+      game.stack.resolve!
+      game.resolve_choice!
+      game.tick!
+
+      expect(tokens("Map")).to be_empty
+      expect(companion.power).to eq(3)
+      expect(p1.graveyard.cards.map(&:name)).to include("Grizzly Bears")
+    end
+  end
 end
