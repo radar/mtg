@@ -768,3 +768,8 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 - Generator: plain artifacts with subtypes (`type T::Artifact, "Book"`) and legendary artifact/enchantment creatures (`type T::Super::Legendary, T::Artifact, T::Creature, ...`).
 - Engine: `DelayedReturn` now uses `Permanent.put_onto_battlefield` with the counters on entry (it used `card.resolve!`, which counted as casting).
 - Approximations: returned permanents get counters after entering where `ReturnDyingCreature` is used (as Undying); a "you may pay {B}. If you do, target ..." trigger chooses its target after paying; Fishing Pole with two copies attached uses the first untapped one.
+
+### Predefined tokens
+
+`Effects::CreatePredefinedToken::TOKENS` names the engine's shared token classes (`lib/magic/tokens/`, one `Token.create` per file, its ability a nested class set with `const_set`); "tapped" was already read. Specs: `spec/card_parser/predefined_tokens_spec.rb` (parsing) and `spec/tokens/` (each token's own ability).
+- Powerstone: `TapManaAbility` with `ManaRestriction::NotNonartifactSpell` (a spell's card must be an artifact; abilities and special actions are fine). Like all restricted mana, it can only pay a `Costs::Mana` that has a `for_use`.
