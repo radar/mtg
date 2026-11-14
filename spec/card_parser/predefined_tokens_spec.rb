@@ -40,4 +40,41 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(tokens("Powerstone")).to all(be_tapped)
     end
   end
+
+  context "Blood" do
+    it "Gluttonous Guest: creates a Blood on entering and gains 1 life when a Blood token is sacrificed" do
+      load_card("Parsed Guest {2}{B}\nCreature — Vampire\nWhen this creature enters, create a Blood token.\n" \
+                "Whenever you sacrifice a Blood token, you gain 1 life.\n1/4\n")
+      ResolvePermanent("Parsed Guest", owner: p1)
+      blood = tokens("Blood").first
+      discarded = Card("Island", owner: p1)
+      p1.hand.add(discarded)
+      p1.add_mana(black: 1)
+
+      p1.activate_ability(ability: blood.activated_abilities.first) do
+        _1.pay_mana(generic: { black: 1 }).pay_discard(discarded)
+      end
+      game.settle!
+      game.stack.resolve! until game.stack.empty?
+
+      expect(tokens("Blood")).to be_empty
+      expect(p1.life).to eq(21)
+      expect(p1.hand.count).to eq(8)
+    end
+
+    it "Blood Petal Celebrant: creates a Blood when it dies" do
+      load_card("Parsed Celebrant {1}{R}\nCreature — Vampire\nWhen this creature dies, create a Blood token.\n2/1\n")
+      ResolvePermanent("Parsed Celebrant", owner: p1).destroy!
+      game.settle!
+
+      expect(tokens("Blood").size).to eq(1)
+    end
+
+    it "Falkenrath Celebrants: creates two Blood tokens" do
+      load_card("Parsed Celebrants {4}{R}{R}\nCreature — Vampire\nMenace\nWhen this creature enters, create two Blood tokens.\n4/4\n")
+      ResolvePermanent("Parsed Celebrants", owner: p1)
+
+      expect(tokens("Blood").size).to eq(2)
+    end
+  end
 end
