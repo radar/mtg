@@ -11,6 +11,8 @@ module Magic
 
       def paid? = !!@paid
 
+      def can_pay?(_player = nil) = true
+
       def pay
         return if paid?
 

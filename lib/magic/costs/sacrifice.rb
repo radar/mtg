@@ -7,6 +7,8 @@ module Magic
         @choices = choices
       end
 
+      def can_pay?(_player = nil) = choices.any?
+
       # The last permanent sacrificed to pay this cost is remembered on the source ("damage equal to the
       # sacrificed creature's power"): `source.state[:last_sacrificed]`.
       def pay(payment:)

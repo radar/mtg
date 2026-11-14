@@ -6,6 +6,8 @@ module Magic
         @permanent = permanent
       end
 
+      def can_pay?(_player = nil) = true
+
       def pay
         permanent.sacrifice!
       end

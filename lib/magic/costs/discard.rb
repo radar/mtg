@@ -7,7 +7,8 @@ module Magic
         @predicate = predicate || -> (c) { true }
       end
 
-      def can_pay?
+      # Takes the player like every other cost (`ActivateAbility#can_be_activated?` passes it); the discarder is fixed.
+      def can_pay?(_player = nil)
         valid_targets.any?
       end
 
