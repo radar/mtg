@@ -30,8 +30,8 @@ module Magic
         # targeted, e.g. "Tap target creature. Put a stun counter on it.") works too, via
         # #earlier_target? -- see PermanentTarget::Reference. "... for each <Count>" scales
         # the amount.
-        ITEM = %r{(?:\d+|\w+) (?:[+-]1/[+-]1|first strike|[a-z]+) counters?}i
-        ITEM_PARTS = %r{\A(?<amount>\d+|\w+) (?<type>[+-]1/[+-]1|first strike|[a-z]+) counters?\z}i
+        ITEM = %r{(?:\d+|\w+) (?:[+-]1/[+-]1|first strike|double strike|[a-z]+) counters?}i
+        ITEM_PARTS = %r{\A(?<amount>\d+|\w+) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters?\z}i
         LIST = /#{ITEM}(?:, #{ITEM})*(?:,? and #{ITEM})?/
         # "the entering creature" is what Rules::Trigger rewrites "that creature" to for "Whenever
         # another creature you control enters": `event.permanent`. "the damaging creature" is what it rewrites "it" to
