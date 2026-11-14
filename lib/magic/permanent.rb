@@ -1097,6 +1097,9 @@ module Magic
       return change_loyalty!(amount) if planeswalker? && resolved.name == "Magic::Counters::Loyalty"
 
       @counters = Counters::Collection.new(@counters + Array.new(amount) { resolved.new })
+      # Like a pump (Permanents::Modifications), a +1/+1 counter changes power and toughness at once, not at the next
+      # state-based-action check: that check waits while a choice is pending (explore's graveyard choice, a scry, ...).
+      apply_continuous_effects!
     end
 
     def take_counters!(counter_type, amount: 1)
@@ -1106,6 +1109,7 @@ module Magic
       end
 
       removable_counters.each { |counter| @counters.delete(counter) }
+      apply_continuous_effects!
     end
 
     def target_choices

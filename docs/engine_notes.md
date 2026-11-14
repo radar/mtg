@@ -165,6 +165,10 @@ For a card that isn't on the stack (exiled by an effect), add `Magic::Choice::Ma
 
 "Return it to the battlefield with a finality counter on it": `Permanent.put_onto_battlefield(game:, card:, from_zone:, counters: { "finality" => 1 })` (any `counters:` hash works the same way, added before the permanent enters). `Permanent#finality_replacements` makes a creature with a finality counter exiled instead of dying (a `MovePermanentZone` replacement with `ExileInsteadOfDying`), even if it lost all abilities. Delirium graveyard abilities check `controller.graveyard.delirium?` (see `ResurrectedCultist`). "Each player sacrifices X creatures": `Choice::SacrificeCreatures.each_player(actor:, amount:)`.
 
+## Counters recompute power and toughness at once
+
+`Permanent#put_counters!` / `#take_counters!` call `apply_continuous_effects!`, like a pump (`Permanents::Modifications`) does. Before that, a +1/+1 counter only showed in `power` at the next state-based-action check, and that check waits while any choice is pending (explore's graveyard choice, a scry, a "you may" after "put a counter"). It was not specific to explore. Other permanents whose P/T *depends* on those counters ("gets +1/+1 for each +1/+1 counter on creatures you control") still update at the next check.
+
 ## Face-down permanents (manifest, manifest dread)
 
 A face-down permanent is a normal `Permanent` whose `face` is a `Cards::FaceDownCreature` (a 2/2 colourless creature with no name, cost, abilities or subtypes) while `card` stays the real card, so it goes to the graveyard as itself. Everything that reads characteristics or abilities through `face`/`copiable_card` (types, keywords, triggers, static and replacement abilities, `can_attack?`) sees the blank 2/2.

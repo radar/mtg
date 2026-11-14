@@ -52,6 +52,7 @@ RSpec.describe Magic::Tokens::Map do
       expect(game.choices).to be_empty
       expect(p1.permanents.by_name("Map")).to be_empty
       expect(explored_events.map(&:permanent)).to eq([bears])
+      expect(explored_events.first).to be_land
     end
 
     context "revealing a nonland card" do
@@ -63,13 +64,15 @@ RSpec.describe Magic::Tokens::Map do
       end
 
       it "puts a +1/+1 counter on the creature and may put the card into the graveyard" do
-        game.tick! # the choice is still pending, so power isn't recomputed yet
+        # The counter counts at once, while the graveyard choice is still pending.
         expect(bears.power).to eq(3)
         expect(explored_events).to be_empty
 
         game.resolve_choice!
         expect(p1.graveyard.cards).to include(elves)
         expect(explored_events.size).to eq(1)
+        expect(explored_events.first.card).to eq(elves)
+        expect(explored_events.first).to be_nonland
       end
 
       it "may leave the card on top" do
@@ -86,6 +89,40 @@ RSpec.describe Magic::Tokens::Map do
       expect(bears.power).to eq(3)
       expect(game.choices).to be_empty
       expect(explored_events.size).to eq(1)
+      expect(explored_events.first.card).to be_nil
+      expect(explored_events.first).not_to be_land
+      expect(explored_events.first).not_to be_nonland
     end
+  end
+
+  describe "exploring more than once" do
+    it "explores again once the first graveyard choice is made" do
+      elves = Card("Wood Elves", owner: p1)
+      island = Card("Island", owner: p1)
+      p1.library.add(island)
+      p1.library.add(elves)
+
+      Magic::Choice::Explore.add(game:, actor: bears, times: 2)
+      expect(bears.power).to eq(3)
+      game.resolve_choice!
+
+      expect(p1.graveyard.cards).to include(elves)
+      expect(p1.hand.cards).to include(island)
+      expect(bears.power).to eq(3)
+      expect(explored_events.map(&:card)).to eq([elves, island])
+    end
+  end
+
+  it "still reveals and fires the explore event when the creature has left the battlefield" do
+    elves = Card("Wood Elves", owner: p1)
+    p1.library.add(elves)
+    bears.destroy!
+    game.settle!
+
+    Magic::Choice::Explore.add(game:, actor: bears)
+    game.skip_choice!
+
+    expect(bears.counters.of_type(Magic::Counters::Plus1Plus1)).to be_empty
+    expect(explored_events.map(&:card)).to eq([elves])
   end
 end
