@@ -146,4 +146,22 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(p1.graveyard.cards.map(&:name)).to include("Grizzly Bears")
     end
   end
+
+  context "Gold" do
+    it "Gild: exiles a creature and creates a Gold" do
+      load_card("Parsed Gild {3}{B}\nSorcery\nExile target creature. Create a Gold token.\n")
+      bears = ResolvePermanent("Grizzly Bears", owner: p2)
+      go_to_main_phase!
+      gild = Card("Parsed Gild", owner: p1)
+      p1.hand.add(gild)
+      p1.add_mana(black: 4)
+      p1.cast(card: gild) { _1.pay_mana(generic: { black: 3 }, black: 1).targeting(bears) }
+      game.stack.resolve!
+
+      expect(game.exile.cards).to include(bears.card)
+      gold = tokens("Gold").first
+      p1.activate_ability(ability: gold.activated_abilities.first) { _1.choose(:red) }
+      expect(p1.mana_pool).to include(red: 1)
+    end
+  end
 end

@@ -778,3 +778,4 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 - Lander: `game.search_library(source, find: :basic_lands, to: :battlefield, tapped: true)`, as Evolving Wilds.
 - Junk: exile the top card and `game.play_permissions.grant_until_end_of_turn` (the same Ruby as `Effects::ExileTopPlayThisTurn`), sorcery speed.
 - Map: new engine keyword action explore, `Choice::Explore.add(game:, actor: creature)` (rule 701.44: a land goes to hand; otherwise a +1/+1 counter if the creature is still on the battlefield, also when the library is empty, then a `May` choice: `resolve_choice!` mills the revealed card, `skip_choice!` keeps it on top). `Events::PermanentExplored` fires once that is settled. No parser rule reads "explores" yet, nor explore replacement effects (Topography Tracker).
+- Gold: a `ManaAbility` costing only "Sacrifice {this}" (no tap, so a tapped Gold still works).
