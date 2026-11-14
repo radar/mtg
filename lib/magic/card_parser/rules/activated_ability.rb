@@ -65,7 +65,9 @@ module Magic
             end
           end
 
-          effects = m[:effects]
+          # "Remove two +1/+1 counters from ~: It gets +4/+4 until end of turn." / "He gains indestructible ...": an
+          # effect that opens with a pronoun has nothing before it to refer to but ~.
+          effects = m[:effects].sub(/\A(?:It|He|She) (?=[a-z])/, "~ ")
           if (becomes = BECOMES_THEN_IT.match(effects)) && !effects.include?("target")
             effects = becomes[:becomes] + becomes[:rest].gsub(/\bon it\b/, "on ~")
           end

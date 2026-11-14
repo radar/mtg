@@ -9,7 +9,7 @@ module Magic
         @amount = amount
       end
 
-      def can_pay?
+      def can_pay?(_player = nil)
         source.counters.of_type(Magic::Counters[counter_type]).count >= amount
       end
 

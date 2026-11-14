@@ -55,6 +55,11 @@ module Magic
       end
     end
 
+    # "Spend this mana only to activate abilities." (Cryptic Trilobite): any ability, no spell.
+    class Abilities < ManaRestriction
+      def permits?(use) = use.is_a?(Magic::Actions::AbilityUse)
+    end
+
     # "Spend this mana only on costs that contain {X}": a spell with {X} in its mana cost, or an ability whose mana cost
     # has {X}.
     class CostsWithX < ManaRestriction

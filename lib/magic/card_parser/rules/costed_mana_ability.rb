@@ -27,7 +27,8 @@ module Magic
         # "...a spell of the chosen type or activate an ability of a source of the chosen type" (Eclipsed Realms) reads the
         # type stored by `Rules::ChooseCreatureType` on this permanent, so its restriction is built with `source:`.
         PHRASE_RESTRICTIONS = { "to cast a colorless spell or to activate an ability" => "ColorlessSpellOrAbility",
-                                "to cast a spell of the chosen type or activate an ability of a source of the chosen type" => "ChosenType" }.freeze
+                                "to cast a spell of the chosen type or activate an ability of a source of the chosen type" => "ChosenType",
+                                "to activate abilities" => "Abilities" }.freeze
         RESTRICTION_ARGS = { "ChosenType" => "source: source" }.freeze
         # "Spend this mana only to cast an Angel spell." (Giada, Font of Hope): a creature type -> `SpellsOfType`.
         SPEND = /(?: Spend this mana only (?:to cast (?:an? )?(?:(?<spend>#{RESTRICTIONS.keys.join('|')})|(?<spend_type>[A-Z][\w-]*)) spells?|(?<phrase>#{PHRASE_RESTRICTIONS.keys.join('|')}))\.)/
