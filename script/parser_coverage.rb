@@ -44,7 +44,12 @@ FAMILIES = [
   ["Return / bounce / transform", /\A(return|transform|~ phases out)/]
 ].freeze
 
-def clean(line, name) = line.gsub(/\s*\([^)]*\)/, "").strip.gsub(name, "~").gsub(Magic::CardParser::THIS_OBJECT, "~")
+def this_object(face)
+  left, right = face["type_line"].to_s.split(" — ", 2)
+  Magic::CardParser.self_reference(left.to_s.split - Magic::CardParser::SUPERTYPES, right.to_s.split)
+end
+
+def clean(line, face) = line.gsub(/\s*\([^)]*\)/, "").strip.gsub(face["name"], "~").gsub(this_object(face), "~")
 
 def faces
   Magic::Oracle.new.all_cards.reject { _1["layout"].to_s.match?(/token|emblem|art_series|vanguard|scheme|planar/) || _1["type_line"].to_s.start_with?("Basic Land") }
@@ -61,7 +66,7 @@ by_phase = Hash.new { |h, k| h[k] = { total: 0, parsed: 0, sole: 0 } }
 families = Hash.new { |h, k| h[k] = { lines: 0, sole: 0, examples: [] } }
 
 faces.each do |face|
-  lines = (face["oracle_text"] || "").lines.map { clean(_1, face["name"]) }.reject(&:empty?)
+  lines = (face["oracle_text"] || "").lines.map { clean(_1, face) }.reject(&:empty?)
   bad = lines.reject { |line| rules.any? { |rule| (rule.parse(line) rescue nil) } }
   face_count += 1
   total += lines.size

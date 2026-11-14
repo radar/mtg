@@ -38,6 +38,16 @@ module Magic
     NAME_AND_COST = /\A(?<name>.+?)(?:\s+(?<cost>(?:\{[^}]+\})+))?\z/
     # Current card text says "this creature" where older text used the card's name.
     THIS_OBJECT = /\b[Tt]his (?:creature|artifact|enchantment|land|permanent|Equipment|Aura|Saga|spell|card|Vehicle)\b/
+    # A card may also call itself by one of its own subtypes or card types ("When this Class enters",
+    # "this Siege", "This Spacecraft gets +2/+0", "this battle"): only the card's own, so "this Siege" on a
+    # non-Siege stays as written.
+    def self.self_reference(types, subtypes)
+      words = subtypes + types.map(&:downcase)
+      return THIS_OBJECT if words.empty?
+
+      /#{THIS_OBJECT}|\b[Tt]his (?:#{words.map { Regexp.escape(_1) }.join('|')})\b/
+    end
+
     # "*/1+*": the toughness is the number plus a characteristic-defining amount, so its base is the number.
     PT = %r{\A(?<power>-?\d+|\*)/(?<toughness>-?\d+(?:\+\*)?|\*)\z}
     LOYALTY = /\ALoyalty: (?<loyalty>\d+)\z/i
@@ -88,10 +98,10 @@ module Magic
       type_line, *rest = rest
       pt_line = rest.pop if rest.last&.match?(PT)
       loyalty = LOYALTY.match(rest.pop)[:loyalty].to_i if rest.last&.match?(LOYALTY)
+      supertypes, types, subtypes = parse_type_line(type_line)
       rules = parse_rules(rest.map { |line| own_name_to_tilde(line) })
 
       header_match = NAME_AND_COST.match(header) or raise ParseError, "bad name line: #{header}"
-      supertypes, types, subtypes = parse_type_line(type_line)
       pt = PT.match(pt_line) if pt_line
       raise ParseError, "creature needs power/toughness" if types.include?("Creature") && pt.nil?
       raise UnsupportedCard, "a * power needs a rule defining it" if pt && pt[:power] == "*" && rules.none? { _1.is_a?(Rules::CharacteristicPower) || _1.defines_star_stats? }
@@ -132,7 +142,16 @@ module Magic
       line = line.gsub(/(?<=tokens named |token named )[^.]+/) { token_names << $&; "\u0000" }
       line = line.gsub(@name, "~")
       @short_names.each { |short| line = line.gsub(/\b#{Regexp.escape(short)}\b/, "~") }
-      line.gsub(THIS_OBJECT, "~").gsub("\u0000") { token_names.shift }
+      line.gsub(this_object, "~").gsub("\u0000") { token_names.shift }
+    end
+
+    # THIS_OBJECT plus the card's own types and subtypes (from the type line, after any colour indicator).
+    def this_object
+      @this_object ||= begin
+        type_line = @lines[1].to_s.match?(COLOR_INDICATOR) ? @lines[2] : @lines[1]
+        _supertypes, types, subtypes = type_line ? parse_type_line(type_line) : [[], [], []]
+        self.class.self_reference(types, subtypes)
+      end
     end
 
     # "Color Indicator: Black" / "Blue and Red" -> [:black] / [:blue, :red]

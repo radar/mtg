@@ -72,6 +72,22 @@ RSpec.describe Magic::CardParser do
       expect(result.abilities.first.effect_list.effects.first.who).to eq(:self)
     end
 
+    it "reads \"this <own subtype>\" (Class, Siege, Spacecraft, Case, Vehicle) as the card itself" do
+      # Sorcerer Class's level 1 line (its "Level N" lines are not parsed yet).
+      result = described_class.parse("Sorcerer Class {U}{R}\nEnchantment — Class\nWhen this Class enters, draw two cards, then discard two cards.")
+      expect(result.abilities.first).to be_a(described_class::Rules::Trigger)
+    end
+
+    it "reads \"this <own card type>\" (this battle) as the card itself" do
+      result = described_class.parse("Occupation of Kulrath {1}{R}\nBattle — Siege\nWhen this battle enters, you may discard a card. If you do, draw a card.")
+      expect(result.abilities.first).to be_a(described_class::Rules::Trigger)
+    end
+
+    it "leaves \"this <subtype>\" alone when the card doesn't have that subtype" do
+      expect { described_class.parse("Rammer {3}\nArtifact\nWhen this Spacecraft enters, draw a card.") }
+        .to raise_error(described_class::UnsupportedCard)
+    end
+
     it "rejects rules text no rule recognises" do
       expect { described_class.parse("Bear {1}{G}\nCreature — Bear\nWhenever Bear becomes blocked, draw a card.\n2/2") }
         .to raise_error(described_class::UnsupportedCard)
