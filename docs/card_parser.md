@@ -776,3 +776,4 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 - Blood (the token class already existed). The `SacrificeTrigger` row also reads "Whenever you sacrifice a Blood token" (an optional " token" after the type).
 - Mutagen: a targeted `activate_only_as_sorcery` ability (any creature).
 - Lander: `game.search_library(source, find: :basic_lands, to: :battlefield, tapped: true)`, as Evolving Wilds.
+- Junk: exile the top card and `game.play_permissions.grant_until_end_of_turn` (the same Ruby as `Effects::ExileTopPlayThisTurn`), sorcery speed.

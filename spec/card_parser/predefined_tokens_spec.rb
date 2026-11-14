@@ -110,4 +110,20 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(p1.lands.first).to be_tapped
     end
   end
+
+  context "Junk" do
+    it "Junk Jet: creates a Junk that exiles the top card, playable this turn" do
+      load_card("Parsed Jet {1}{R}\nArtifact — Equipment\nWhen this Equipment enters, create a Junk token.\nEquip {1}\n")
+      ResolvePermanent("Parsed Jet", owner: p1)
+      go_to_main_phase!
+      top = Card("Island", owner: p1)
+      p1.library.add(top)
+      p1.activate_ability(ability: tokens("Junk").first.activated_abilities.first)
+      game.stack.resolve!
+      p1.play_land(land: top)
+
+      expect(tokens("Junk")).to be_empty
+      expect(p1.lands.map(&:card)).to eq([top])
+    end
+  end
 end
