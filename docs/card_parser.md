@@ -775,3 +775,4 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 - Powerstone: `TapManaAbility` with `ManaRestriction::NotNonartifactSpell` (a spell's card must be an artifact; abilities and special actions are fine). Like all restricted mana, it can only pay a `Costs::Mana` that has a `for_use`.
 - Blood (the token class already existed). The `SacrificeTrigger` row also reads "Whenever you sacrifice a Blood token" (an optional " token" after the type).
 - Mutagen: a targeted `activate_only_as_sorcery` ability (any creature).
+- Lander: `game.search_library(source, find: :basic_lands, to: :battlefield, tapped: true)`, as Evolving Wilds.

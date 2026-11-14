@@ -94,4 +94,20 @@ RSpec.describe "CardParser predefined tokens in play" do
       expect(tokens("Mutagen")).to be_empty
     end
   end
+
+  context "Lander" do
+    it "Glacier Godmaw: creates a Lander that fetches a basic land" do
+      load_card("Parsed Godmaw {5}{G}{G}\nCreature — Leviathan\nTrample\nWhen this creature enters, create a Lander token.\n6/6\n")
+      ResolvePermanent("Parsed Godmaw", owner: p1)
+      p1.library.add(Card("Island", owner: p1))
+      p1.add_mana(green: 2)
+      p1.activate_ability(ability: tokens("Lander").first.activated_abilities.first) { _1.pay_mana(generic: { green: 2 }) }
+      game.stack.resolve!
+      game.resolve_choice!(targets: [game.choices.last.choices.first])
+
+      expect(tokens("Lander")).to be_empty
+      expect(p1.lands.size).to eq(1)
+      expect(p1.lands.first).to be_tapped
+    end
+  end
 end
