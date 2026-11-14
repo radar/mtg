@@ -71,7 +71,13 @@ module Magic
         @requirements_verified = true
       end
 
+      # "{X}, {T}: Tap X target lands.": an ability answering `targets_equal_x?` takes exactly X different targets, X
+      # being this activation's `value_for_x` (the ability itself is shared between activations).
       def valid_targets?(*targets)
+        if ability.respond_to?(:targets_equal_x?) && ability.targets_equal_x?
+          return false unless targets.size == value_for_x.to_i && targets.uniq.size == targets.size
+        end
+
         ability.valid_targets?(*targets)
       end
 

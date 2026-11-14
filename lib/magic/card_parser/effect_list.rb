@@ -316,7 +316,13 @@ module Magic
           sections << method("resolve!(targets:#{x_param})", statements)
         else
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n" if targeted.any?
-          if ability_up_to
+          if targeted.one? && targeted.first.respond_to?(:x_targets?)
+            # "{X}, {T}: Tap X target lands." (Effects::XTargets): `ActivateAbility#targeting` takes exactly X targets.
+            raise UnsupportedCard, "X targets are only supported in activated abilities" unless this == "source" && !x_param.empty?
+
+            sections << "def targets_equal_x? = true\n"
+            sections << method("resolve!(targets:#{x_param})", statements)
+          elsif ability_up_to
             sections << "def max_targets = #{optional.first.max_targets}\n"
             sections << method("resolve!(targets:#{x_param})", statements)
           elsif spell_up_to
