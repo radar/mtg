@@ -274,8 +274,12 @@ module Magic
       # targeted; with several targets, multi_target? with one list of choices per
       # target and resolve!(targets:), each effect using its own targets[i]. Targets
       # are chosen on casting, so they must come before any choice point.
-      def spell_source(this: "self")
+      #
+      # `x: true` (an activated ability with {X} in its cost) makes `resolve!` take `value_for_x:` whatever the
+      # effects are, since any "X" in them was parsed as `value_for_x`.
+      def spell_source(this: "self", x: false)
         raise UnsupportedCard, "\"if this spell was kicked\" only works on instants and sorceries" if this == "source" && kicked?
+        x_param = x || uses_x? ? ", value_for_x: 0" : ""
         optional = leaves(effects).select(&:optional_target?)
         # Abilities (a planeswalker's, an activated one's) may leave "up to one target" unchosen; a spell can't.
         # ... but "up to N target ..." (an effect with max_targets) is fine on a spell: `targeting(a, b)` takes any number.
@@ -299,24 +303,24 @@ module Magic
 
         if divided
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"
-          sections << method("resolve!(distribution:)", statements)
+          sections << method("resolve!(distribution:#{x_param})", statements)
         elsif single_multi
           sections << "def multi_target? = true\n"
           sections << "def distinct_targets? = true\n" if targeted.first.distinct_targets?
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n"
-          sections << method("resolve!(targets:#{', value_for_x: 0' if uses_x?})", statements)
+          sections << method("resolve!(targets:#{x_param})", statements)
         elsif targeted.size > 1
           lists = targeted.map { "  #{expand(_1.target_choices, this)},\n" }.join
           sections << "def multi_target? = true\n"
           sections << "def target_choices\n  [\n#{lists.gsub(/^/, '  ')}  ]\nend\n"
-          sections << method("resolve!(targets:)", statements)
+          sections << method("resolve!(targets:#{x_param})", statements)
         else
           sections << "def target_choices\n  #{expand(targeted.first.target_choices, this)}\nend\n" if targeted.any?
           if ability_up_to
             sections << "def max_targets = #{optional.first.max_targets}\n"
-            sections << method("resolve!(targets:)", statements)
+            sections << method("resolve!(targets:#{x_param})", statements)
           elsif spell_up_to
-            sections << method("resolve!(targets:)", statements)
+            sections << method("resolve!(targets:#{x_param})", statements)
           elsif optional.any?
             # Only the statements acting on the target are skipped without one: "Up to one target creature you control
             # can't be blocked this turn. Draw a card, then discard a card." still loots (Kaito, Cunning Infiltrator).
@@ -326,11 +330,11 @@ module Magic
               statement.include?("\n") ? "if target\n#{statement.gsub(/^(?=.)/, '  ')}\nend" : "#{statement} if target"
             end
             guarded = ["return unless target", *statements] if guarded.all? { _1.match?(/\btarget\b(?!:)/) }
-            sections << method("resolve!(target: nil)", guarded)
+            sections << method("resolve!(target: nil#{x_param})", guarded)
           else
             # An effect reading the spell's X ("Each player mills X cards") asks for it as a keyword
             # (`Cast#resolve!` passes it; the default keeps a direct `resolve!` call working).
-            params = [("target:" if targeted.any?), ("value_for_x: 0" if uses_x?)].compact
+            params = [("target:" if targeted.any?), ("value_for_x: 0" unless x_param.empty?)].compact
             sections << method("resolve!#{"(#{params.join(', ')})" if params.any?}", statements)
           end
         end
