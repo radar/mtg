@@ -392,6 +392,9 @@ module Magic
 
       # [choice classes, statements] for `list` in `context`.
       def render(list, context)
+        # An explore may leave a choice pending: what follows it would run before it finished.
+        raise UnsupportedCard, "effects after an explore are not supported" if leaves(list[...-1].to_a).any? { _1.respond_to?(:last_only?) && _1.last_only? }
+
         index = list.index { choice_point?(_1, context) } or return statements(list, context)
 
         point, rest = list[index], list[(index + 1)..]
@@ -443,7 +446,7 @@ module Magic
         accepted_classes, accepted = render(point.effects, INSIDE_CHOICE)
         rest_classes, after = render(rest, INSIDE_CHOICE)
         # They would run before that choice resolved.
-        if after.any? && point.effects.any? { choice_point?(_1, INSIDE_CHOICE) }
+        if after.any? && point.effects.any? { choice_point?(_1, INSIDE_CHOICE) || (_1.respond_to?(:last_only?) && _1.last_only?) }
           raise UnsupportedCard, "effects after an optional effect that makes a choice are not supported"
         end
 

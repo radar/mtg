@@ -165,6 +165,12 @@ module Magic
           Kind.new(/#{WHEN} a creature #{ENTERS_UNDER_YOUR_CONTROL}/, "AnyCreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "creature? && under_your_control?", PERMANENT_KINDS),
+          # "Whenever a creature you control explores [a land card / a nonland card], ..." (Wildgrowth Walker): the event
+          # carries the revealed card (none when the library was empty, which is neither).
+          Kind.new(/#{WHEN} a creature you control explores(?: an? (?<revealed>land|nonland) card)?/, "CreatureExploresTrigger",
+                   "TriggeredAbility", :event_handlers, "Events::PermanentExplored",
+                   ->(m) { ["event.permanent.controller == controller", ("event.#{m[:revealed]}?" if m[:revealed])].compact.join(" && ") },
+                   PERMANENT_KINDS),
           # "... enters while ~ has a -1/-1 counter on it, ..." (Reluctant Dounguard): a state condition on ~ as well.
           Kind.new(/#{WHEN} another creature #{ENTERS_UNDER_YOUR_CONTROL} while (?<state>~ has an? [\w+\/-]+ counter on it)/, "CreatureEntersWhileTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
@@ -504,6 +510,15 @@ module Magic
             effects = m[:effects]
             # "Whenever another nontoken creature you control enters, it endures X": "it" is the creature that entered.
             effects = effects.gsub(/\bit endures\b/, "that creature endures") if kind.name == "NontokenCreatureEntersTrigger"
+            # "When ~ enters, it explores." / "Whenever a creature you control enters, it explores.": "it" opens the
+            # effects, so it can't be an earlier target; it is ~, or the creature that entered (`event.permanent`).
+            if effects.match?(/\A(?:it|that creature) explores\b/)
+              if %w[CreatureEntersTrigger AnyCreatureEntersTrigger NontokenCreatureEntersTrigger].include?(kind.name)
+                effects = effects.sub(/\A(?:it|that creature) explores/, "the entering creature explores")
+              elsif text.match?(/\A#{WHEN} ~ /)
+                effects = effects.sub(/\Ait explores/, "~ explores")
+              end
+            end
             # "Whenever ~ deals combat damage to a player, put a +1/+1 counter on it": "it" is ~ (no target).
             effects = effects.gsub(/\bon it\b/, "on ~") if %w[CombatDamageTrigger AttacksTrigger].include?(kind.name) && (!effects.include?("target") || effects.match?(/\Aput [^.]* on it\. When you do,/))
             # "Whenever ~ attacks, you may pay {E}{E}. If you do, it gains first strike": "it" is ~ (no target).
@@ -571,6 +586,12 @@ module Magic
             # "~ deals that much damage to any target": the energy gained / the life lost.
             if (that_much = THAT_MUCH[kind.name]) && effects.match?(/\bthat much\b/)
               effect_list = Number.with_x(that_much) { EffectList.parse(effects.gsub(/\bthat much\b/, "X")) } or return
+              return new(kind:, condition:, effect_list:)
+            end
+
+            # "When ~ enters, it explores X times." (Jadelight Spelunker): the X paid to cast it.
+            if kind.name == "EntersTrigger" && effects.match?(/\A~ explores X times\.?\z/)
+              effect_list = Number.with_x("actor.x_value.to_i") { EffectList.parse(effects) } or return
               return new(kind:, condition:, effect_list:)
             end
 

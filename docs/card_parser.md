@@ -793,6 +793,15 @@ Specs in `spec/card_parser/rules/` and `spec/card_parser/effects/` (one per card
 - Mutagen: a targeted `activate_only_as_sorcery` ability (any creature).
 - Lander: `game.search_library(source, find: :basic_lands, to: :battlefield, tapped: true)`, as Evolving Wilds.
 - Junk: exile the top card and `game.play_permissions.grant_until_end_of_turn` (the same Ruby as `Effects::ExileTopPlayThisTurn`), sorcery speed.
-- Map: new engine keyword action explore, `Choice::Explore.add(game:, actor: creature)` (rule 701.44: a land goes to hand; otherwise a +1/+1 counter if the creature is still on the battlefield, also when the library is empty, then a `May` choice: `resolve_choice!` mills the revealed card, `skip_choice!` keeps it on top). `Events::PermanentExplored` fires once that is settled. No parser rule reads "explores" yet, nor explore replacement effects (Topography Tracker).
+- Map: new engine keyword action explore, `Choice::Explore.add(game:, actor: creature)` (rule 701.44: a land goes to hand; otherwise a +1/+1 counter if the creature is still on the battlefield, also when the library is empty, then a `May` choice: `resolve_choice!` mills the revealed card, `skip_choice!` keeps it on top). `Events::PermanentExplored` fires once that is settled. The parser reads "explores" now (see "Explore" below); explore replacement effects (Topography Tracker) are still unsupported.
 - Gold: a `ManaAbility` costing only "Sacrifice {this}" (no tap, so a tapped Gold still works).
 - Shard (the enchantment token class already existed).
+
+### Explore
+
+Spec: `spec/card_parser/explore_spec.rb`.
+- `Effects::Explore`: "~ explores", "target creature you control explores", "that creature explores", "each [other] [<Type>] creature you control explores", with ", then it explores again" or " X times" (`Choice::Explore.add(..., times:)`, `Choice::Explore.each(game:, actors:)`: each explore starts once the previous one's graveyard choice is answered). "That creature" after a reanimation (Defossilize) is a card, so the generated code finds its permanent on the battlefield.
+- Explore can leave a choice pending, so it must be the last effect of its ability (`last_only?`; `EffectList#render` raises `UnsupportedCard` otherwise). That leaves "~ explores. Then ..." lines unparsed.
+- `Rules::Trigger` rewrites an opening "it explores" to "~ explores" for "When(ever) ~ ..." triggers, and "it/that creature explores" to "the entering creature explores" (`event.permanent`) for the creature-enters kinds. "When ~ enters, it explores X times." binds X to `actor.x_value` (Jadelight Spelunker).
+- `CreatureExploresTrigger`: "Whenever a creature you control explores [a land card / a nonland card], ..." on `Events::PermanentExplored`, which now carries the revealed `card` (`land?` / `nonland?`; an empty library is neither).
+- Not parsed: "target creature that crewed it this turn", "Whenever one or more Pirates you control deal damage", explore replacement effects, "explored this turn" conditions, and lines whose other half isn't supported ("can't be blocked this turn", "put a land card from your hand onto the battlefield tapped", "exile two target cards from an opponent's graveyard").
