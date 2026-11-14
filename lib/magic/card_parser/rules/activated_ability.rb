@@ -21,7 +21,9 @@ module Magic
         COST = /(?:\{(?:\d+|[WUBRGC]|[WUBRG]\/[WUBRG]|\d+\/[WUBRG])\})+|\{T\}|Sacrifice ~|Sacrifice six Blood tokens|Sacrifice a creature|Sacrifice another artifact or creature|Sacrifice another creature or enchantment|Sacrifice another creature|Sacrifice a (?:land|token|Treasure|Food)|Sacrifice an? (?:artifact|enchantment)|Sacrifice an? (?:Mountain|Island|Swamp|Forest|Plains)|Sacrifice an? (?!Mountain|Island|Swamp|Forest|Plains|Room|Snail)[A-Z][\w-]*|Discard another card named ~|Return an? [A-Z][\w-]* you control to its owner's hand|Return ~ to its owner's hand|Exile ~|Exile \w+ cards from your graveyard|Discard an? (?:land|creature|artifact|enchantment|instant|sorcery) card|Discard a card|Pay \d+ life|Pay (?:\{E\})+|Pay \w+ \{E\}|Blight \d+|Tap (?:an|another) untapped creature you control|Tap (?:two|three|four|five|six|seven|eight|nine|ten) untapped creatures you control|Tap (?:two|three|four|five|six|seven|eight|nine|ten) untapped [A-Z][a-z]+s you control|Remove (?:\d+|\w+) (?:[\w+\/-]+ )?counters? from ~(?: and sacrifice it)?|Put an? [\w+\/-]+ counter on ~/
         # "Sacrifice two artifacts" is "Sacrifice an artifact" paid twice.
         TWO = /Sacrifice two (?<type>[a-zA-Z-]+)/
-        LINE = /\A(?<costs>#{COST}(?:, #{COST})*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate (?:if (?<less_if>[^.]+)|for each (?<less_each>[^.]+))\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only (?:if (?<only_if>[^.]+)|(?<during_turn>during your turn))\.)?\z/
+        # A mana cost with {X} ("{X}{X}", "{X}{G}"): only here, where X is bound to the ability's X (see .parse).
+        X_COST = /(?:\{(?:\d+|[WUBRGC])\})*\{X\}(?:\{(?:X|\d+|[WUBRGC])\})*/
+        LINE = /\A(?<costs>(?:#{X_COST}|#{COST})(?:, (?:#{X_COST}|#{COST}))*): (?<effects>.+?)(?: This ability costs (?<less>(?:\{[^}]+\})+) less to activate (?:if (?<less_if>[^.]+)|for each (?<less_each>[^.]+))\.)?(?<sorcery> Activate only as a sorcery\.)?(?<once> Activate only once each turn\.)?(?<ever> Activate only once\.)?(?: Activate only (?:if (?<only_if>[^.]+)|(?<during_turn>during your turn))\.)?\z/
         # "~ becomes a Werewolf. Put two +1/+1 counters on it and ...": "it" is ~, since nothing was targeted.
         BECOMES_THEN_IT = /\A(?<becomes>~ becomes an? [A-Z][\w-]*\. )(?<rest>.*)\z/
 
@@ -75,7 +77,13 @@ module Magic
           effects = effects.gsub(/\bTap it\b/, "Tap ~") if !effects.include?("target") && effects.start_with?("~")
           # "Put two +1/+1 counters on ~. Then you may have it become a 0/0 Elemental creature ...": "it" is ~.
           effects = effects.gsub(/\bhave it become\b/, "have ~ become") unless effects.include?("target")
-          effect_list = EffectList.parse(effects) or return
+          # "{X}{X}, {T}, Sacrifice ~: Create X Treasure tokens.": X is the ability's X (`resolve!(value_for_x:)`).
+          x_cost = m[:costs].include?("{X}")
+          effect_list = (x_cost ? Number.with_x("value_for_x") { EffectList.parse(effects) } : EffectList.parse(effects)) or return
+          # A choice class (scry, "you may", a target chosen later) has no `value_for_x` in scope.
+          if x_cost && effect_list.spell_source(this: "source").scan(/^class .*?^end$/m).any? { _1.include?("value_for_x") }
+            raise UnsupportedCard, "X inside a choice of an activated ability is not supported"
+          end
           m[:costs].scan(/Remove \w+ (?:([\w+\/-]+) )?counters? from/) { Magic::Counters[($1 || "-1/-1").downcase] } # raises for an unknown counter type
           m[:costs].scan(/Put an? ([\w+\/-]+) counter on/) { Magic::Counters[$1.downcase] }
           new(costs: costs(m[:costs]), effect_list:, sorcery_speed: !m[:sorcery].nil?, once_each_turn: !m[:once].nil?, only_if:, once_ever: !m[:ever].nil?, less:, less_if:)

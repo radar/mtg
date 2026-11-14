@@ -371,7 +371,8 @@ module Magic
 
       def kicked? = effects.any?(KickedEffect)
 
-      def uses_x? = leaves(effects).any? { _1.respond_to?(:uses_x?) && _1.uses_x? }
+      # Also an X bound to `value_for_x` with `Number.with_x` (an activated ability's {X}: Rules::ActivatedAbility).
+      def uses_x? = leaves(effects).any? { (_1.respond_to?(:uses_x?) && _1.uses_x?) || (_1.respond_to?(:resolve_call) && _1.resolve_call.to_s.include?("value_for_x")) }
 
       def definitions = leaves(effects).filter_map(&:definitions).uniq
 

@@ -34,9 +34,14 @@ RSpec.describe Magic::CardParser::Rules::ActivatedAbility do
     expect(rule.class_source("ActivatedAbility")).to include("costs \"{1}\"\n\n  once_each_turn\n")
   end
 
+  it "reads {X} in the cost as the ability's X" do
+    source = described_class.parse("{X}{R}: ~ deals X damage to any target.").class_source("ActivatedAbility")
+    expect(source).to include("costs \"{X}{R}\"", "def resolve!(target:, value_for_x: 0)", "value_for_x")
+  end
+
   it "ignores mana abilities, unknown costs and unknown effects" do
     expect(described_class.parse("{T}: Add {G}.")).to be_nil
-    expect(described_class.parse("{X}{R}: ~ deals X damage to any target.")).to be_nil
+    expect(described_class.parse("{Q}: ~ deals 1 damage to any target.")).to be_nil
     expect(described_class.parse("Remove a +2/+2 counter from ~: Draw a card.")).to be_nil
     expect(described_class.parse("Pay 2 life: Draw a card.").costs).to eq("Pay 2 life")
     expect(described_class.parse("{1}: ~ gains protection from red until end of turn.")).to be_nil

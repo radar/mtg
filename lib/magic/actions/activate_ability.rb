@@ -309,7 +309,7 @@ module Magic
       end
 
       def resolve!
-        resolve_with_args(ability, target: targets.first, targets: targets, sacrificed: sacrificed, tapped: tapped, x: energy_x || value_for_x, value_for_x: value_for_x, distribution: @distribution)
+        resolve_with_args(ability, target: targets.first, targets: targets, sacrificed: sacrificed, tapped: tapped, x: energy_x || value_for_x, value_for_x: value_for_x.to_i, distribution: @distribution)
       end
     end
   end
