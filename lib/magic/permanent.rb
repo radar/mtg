@@ -23,7 +23,6 @@ module Magic
       :modifiers,
       :keyword_grants,
       :counters,
-      :activated_abilities,
       :state_triggered_abilities,
       :exiled_cards,
       :cannot_untap_next_turn,
@@ -285,6 +284,17 @@ module Magic
     def level_up!
       state[:level] = level + 1
       game.notify!(Events::ClassLevelGained.new(permanent: self, level: level))
+    end
+
+    # False for a Class's ability (class or instance) from a level it hasn't reached (ClassEnchantment.level_abilities).
+    def ability_level_reached?(ability)
+      !face.respond_to?(:ability_level) || face.ability_level(ability.is_a?(Class) ? ability : ability.class) <= level
+    end
+
+    def activated_abilities
+      return @activated_abilities unless face.respond_to?(:ability_level)
+
+      @activated_abilities.select { ability_level_reached?(_1) }
     end
 
     def mana_spent = @mana_spent || {}
@@ -787,7 +797,7 @@ module Magic
     def static_abilities
       return [] if lost_all_abilities?
 
-      (face.static_abilities + station_static_abilities).map { |ability| ability.new(source: self) }
+      (face.static_abilities.select { ability_level_reached?(_1) } + station_static_abilities).map { |ability| ability.new(source: self) }
     end
 
     def charge_counters = counters.of_type(Counters::Charge).size
@@ -1222,7 +1232,7 @@ module Magic
       return if lost_all_abilities?
       return unless event.respond_to?(:permanent) && event.permanent == self
 
-      lifecycle_triggers_for(event).each do |trigger_class|
+      lifecycle_triggers_for(event).select { ability_level_reached?(_1) }.each do |trigger_class|
         perform_trigger!(trigger_class, event)
       end
     end
@@ -1250,7 +1260,7 @@ module Magic
 
       # A copy has the copied card's handlers plus only the "except it has ..." handlers of its own card.
       handler_sources = copied_card && copied_card != face ? [copied_card.event_handlers, face.copy_exception_handlers] : [face.event_handlers]
-      handler_classes = handler_sources.flat_map { |handlers| Array(handlers[event.class]) }.uniq
+      handler_classes = handler_sources.flat_map { |handlers| Array(handlers[event.class]) }.uniq.select { ability_level_reached?(_1) }
       handler_classes += Array(granted_triggers[event.class])
       handler_classes += [Counters::Exalted::Trigger] if event.is_a?(Events::FinalAttackersDeclared) && (counters.of_type(Counters::Exalted).any? || has_keyword?(Keywords::EXALTED))
       handler_classes += [TriggeredAbility::BattleCry] if event.is_a?(Events::CreatureAttacked) && has_keyword?(Keywords::BATTLE_CRY)

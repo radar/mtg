@@ -15,7 +15,10 @@ module Magic
     class ParseError < StandardError; end
     class UnsupportedCard < ParseError; end
 
-    Result = Struct.new(:name, :mana_cost, :supertypes, :types, :subtypes, :rules, :power, :toughness, :loyalty, :color_indicator, :back_face, keyword_init: true) do
+    Result = Struct.new(:name, :mana_cost, :supertypes, :types, :subtypes, :rules, :power, :toughness, :loyalty, :color_indicator, :back_face, :levels, keyword_init: true) do
+      # The Class level (2, 3, ...) a rule was printed under (Rules::ClassLevel); 1 for every other rule.
+      def level_of(rule) = levels&.fetch(rule, nil) || 1
+
       def creature?
         types.include?("Creature")
       end
@@ -114,7 +117,8 @@ module Magic
         power: pt && pt[:power].to_i, # "*" is 0 here; Rules::CharacteristicPower supplies the value
         toughness: pt && pt[:toughness].to_i,
         loyalty:,
-        color_indicator:
+        color_indicator:,
+        levels: @levels
       )
     end
 
@@ -173,12 +177,23 @@ module Magic
     # An italic ability word ("Vivid — ", "Landfall — ") is flavour.
     ABILITY_WORD = /\A[A-Z][a-z]+(?: [a-z]+)* — /
 
+    # A Class's "{cost}: Level N" line starts level N's section (Rules::ClassLevel): each section merges on its own
+    # and its rules are recorded in @levels, so the generator can gate them. Other cards have one section, level 1.
     def parse_rules(lines)
-      parsed = lines.map { _1.sub(ABILITY_WORD, "") }.map do |line|
-        rule_for(line) or
+      level = 1
+      sections = Hash.new { |hash, key| hash[key] = [] }
+      lines.map { _1.sub(ABILITY_WORD, "") }.each do |line|
+        rule = rule_for(line) or
           raise UnsupportedCard, "rules text not supported: #{line}"
+        level = rule.level if rule.is_a?(Rules::ClassLevel)
+        sections[rule.is_a?(Rules::ClassLevel) ? 1 : level] << rule
       end
-      parsed.group_by(&:class).flat_map { |klass, rules| klass.merge(rules) }
+      @levels = {}.compare_by_identity
+      sections.flat_map do |section_level, parsed|
+        merged = parsed.group_by(&:class).flat_map { |klass, rules| klass.merge(rules) }
+        merged.each { @levels[_1] = section_level } if section_level > 1
+        merged
+      end
     end
   end
 end

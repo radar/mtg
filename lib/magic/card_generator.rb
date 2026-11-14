@@ -33,6 +33,7 @@ module Magic
       when :basic_land then basic_land_source
       when :land then land_source
       when :planeswalker then planeswalker_source
+      when :class then wrap(class_enchantment_body)
       else builder_source
       end
     end
@@ -49,7 +50,7 @@ module Magic
       case types.first
       when "Land" then land_kind
       when "Planeswalker" then :planeswalker
-      when "Enchantment" then subtypes == ["Aura"] ? :aura : subtypes == ["Saga"] ? :saga : plain(:enchantment)
+      when "Enchantment" then { ["Aura"] => :aura, ["Saga"] => :saga, ["Class"] => :class }.fetch(subtypes) { plain(:enchantment) }
       when "Artifact" then artifact_kind(subtypes)
       when "Instant" then plain(:instant)
       when "Sorcery" then plain(:sorcery)
@@ -175,6 +176,29 @@ module Magic
       "class #{const} < Planeswalker\n#{indent(body)}\nend\n"
     end
 
+    # A Class is a ClassEnchantment subclass like the hand-written ones (StormchasersTalent): card_name / cost,
+    # Rules::ClassLevel's `level_costs`, the ability classes, then `level_abilities` naming the classes printed
+    # under each "Level N" line, which Permanent leaves out until the Class reaches that level.
+    def class_enchantment_body
+      require_rule(:class)
+      check_rule_kinds(:class)
+      raise CardParser::UnsupportedCard, "legendary Class not supported" if @result.legendary?
+
+      leveled = @result.rules.select { @result.level_of(_1) > 1 }
+      # Only hooked ability classes can be gated; a rule that generates nothing (LookAtTopCard) needs no gate.
+      unsupported = leveled.find { _1.body_source || _1.replacement_source }
+      raise CardParser::UnsupportedCard, "#{unsupported.class.name.split('::').last} can't be gated by a Class level" if unsupported
+      raise CardParser::UnsupportedCard, "DSL lines not supported on a Class" if @result.rules.any? { _1.dsl_lines.any? }
+
+      header = ["card_name #{@result.name.inspect}"]
+      header << "cost #{cost_args}" if @result.mana_cost.any?
+      header << @result.rules.grep(CardParser::Rules::ClassLevel).first.level_costs_line
+      @class_names = Hash.new { |hash, key| hash[key] = [] }
+      body = [header.join("\n"), *class_sections]
+      body << "level_abilities #{@class_names.sort.map { |level, names| "#{level} => [#{names.join(', ')}]" }.join(', ')}" if @class_names.any?
+      "class #{const} < ClassEnchantment\n#{indent(body.join("\n\n"))}\nend\n"
+    end
+
     private
 
     def land_source
@@ -246,7 +270,8 @@ module Magic
     # A rule that only makes sense on some kinds (spell effects on instants/sorceries).
     def check_rule_kinds(kind)
       @result.rules.each do |rule|
-        next if rule.kinds.nil? || rule.kinds.include?(kind)
+        # A Class is an enchantment: rules for enchantments apply to it too.
+        next if rule.kinds.nil? || rule.kinds.include?(kind) || (kind == :class && rule.kinds.include?(:enchantment))
 
         raise CardParser::UnsupportedCard, "#{rule.class.name.split('::').last} not supported on #{kind}"
       end
@@ -254,7 +279,7 @@ module Magic
 
     # Kinds whose Oracle text always includes a particular line.
     REQUIRED_RULE = {
-      equipment: %w[Equip], aura: %w[Enchant], instant: %w[SpellEffect Modal], sorcery: %w[SpellEffect Modal], saga: %w[Chapter], planeswalker: %w[LoyaltyAbility]
+      equipment: %w[Equip], aura: %w[Enchant], instant: %w[SpellEffect Modal], sorcery: %w[SpellEffect Modal], saga: %w[Chapter], class: %w[ClassLevel], planeswalker: %w[LoyaltyAbility]
     }.freeze
 
     def require_rule(kind)
@@ -294,6 +319,8 @@ module Magic
         base = rule.class_base_name
         [rule, totals[base] > 1 ? "#{base}#{seen[base] += 1}" : base]
       end
+      # A Class's abilities from a "Level N" section, for `level_abilities` (see class_enchantment_body).
+      named.each { |rule, name| @class_names[@result.level_of(rule)].concat(rule.hook_names(name)) if @result.level_of(rule) > 1 }
       classes = named.filter_map { |rule, name| rule.class_source(name) unless rule.class_reference }
       (classes + [hook_definition(hook, named)]).join("\n")
     end
@@ -303,8 +330,8 @@ module Magic
     def hook_definition(hook, named)
       # Graveyard abilities are instances on the card (Card#graveyard_abilities), not classes.
       return "def #{hook} = [#{named.map { "#{_1.last}.new(source: self)" }.join(', ')}]\n" if hook == :graveyard_abilities
-      # A Vehicle's own list holds its Crew ability; extra abilities are added to it, not put in its place.
-      return "def #{hook} = super + [#{named.map(&:last).join(', ')}]\n" if hook == :activated_abilities && kind == :vehicle
+      # A Vehicle's own list holds its Crew ability (a Class's its LevelUp); extra abilities are added to it, not put in its place.
+      return "def #{hook} = super + [#{named.map(&:last).join(', ')}]\n" if hook == :activated_abilities && %i[vehicle class].include?(kind)
       return "def #{hook} = [#{named.flat_map { |rule, name| rule.hook_names(name) }.join(', ')}]\n" unless hook == :event_handlers
 
       pairs = named.flat_map { |rule, name| rule.handled_events.map { [_1, name] } }.group_by(&:first).map do |event, handlers|
