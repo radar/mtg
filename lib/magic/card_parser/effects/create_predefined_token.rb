@@ -9,7 +9,7 @@ module Magic
       class CreatePredefinedToken < Data.define(:amount, :token, :who, :tapped)
         include Effect
 
-        TOKENS = ["Treasure", "Food", "Clue", "Spellgorger Weird", "Mutavault"].freeze
+        TOKENS = ["Treasure", "Food", "Clue", "Spellgorger Weird", "Mutavault", "Powerstone", "Blood", "Mutagen", "Lander", "Junk", "Map", "Gold", "Shard"].freeze
         SPAWN = '0/1 colorless Eldrazi Spawn creature tokens? with "Sacrifice this token: Add \{C\}\."'
         # "For each land you control, create a Treasure token." (Brass's Bounty): the amount is counted on resolution.
         LINE = /\A(?:For each (?<each>[^,]+), create|(?<who>Target player|Target opponent|Its controller) creates|Create) (?<amount>\d+|\w+) (?<tapped>tapped )?(?:(?<token>#{TOKENS.join('|')}) tokens?|(?<spawn>#{SPAWN}))\.?\z/

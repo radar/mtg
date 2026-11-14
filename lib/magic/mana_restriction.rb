@@ -68,6 +68,12 @@ module Magic
       end
     end
 
+    # "This mana can't be spent to cast a nonartifact spell" (Powerstone). Artifact spells and everything that isn't
+    # casting a spell (abilities, unlocking doors, turning face up, suspend) may use it.
+    class NotNonartifactSpell < ManaRestriction
+      def permits?(use) = !use.is_a?(Magic::Card) || use.artifact?
+    end
+
     # "Spend this mana only to cast a legendary spell" (Plaza of Heroes). Only spells, not abilities.
     class LegendarySpell < ManaRestriction
       def permits?(use)

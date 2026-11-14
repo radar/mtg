@@ -593,7 +593,8 @@ RSpec.describe Magic::CardParser::Effect do
     expect(described_class.parse("Create a Treasure token.").resolve_call).to eq("create_token(token: Tokens::Treasure)")
     expect(described_class.parse("Create two Food tokens.").resolve_call).to eq("create_token(token: Tokens::Food, amount: 2)")
     expect(described_class.parse("Create a Clue token.").resolve_call).to include("Tokens::Clue")
-    expect(described_class.parse("Create a Blood token.")).to be_nil
+    expect(described_class.parse("Create a Blood token.").resolve_call).to eq("create_token(token: Tokens::Blood)")
+    expect(described_class.parse("Create a Walrus token.")).to be_nil
   end
 
   it "has no targets for untargeted effects" do

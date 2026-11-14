@@ -311,7 +311,7 @@ module Magic
                    "TriggeredAbility", :event_handlers, "Events::CombatDamageStepDealt",
                    "controllers_turn? && event.source.is_a?(Magic::Permanent) && event.source.creature? && event.source.controller == controller",
                    PERMANENT_KINDS),
-          Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<nontoken>nontoken )?(?<type>[\w-]+)/, "SacrificeTrigger",
+          Kind.new(/#{WHEN} (?<who>you sacrifice|a player sacrifices) (?:an?|(?<another>another)) (?<nontoken>nontoken )?(?<type>[\w-]+)(?: token)?/, "SacrificeTrigger",
                    "TriggeredAbility", :event_handlers, "Events::PermanentSacrificed",
                    lambda { |m|
                      checks = []
