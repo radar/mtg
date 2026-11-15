@@ -22,11 +22,15 @@ module Magic
       when "flying" then Flying
       when "indestructible" then Indestructible
       when "first strike" then FirstStrike
+      when "double strike" then DoubleStrike
       when "lifelink" then Lifelink
       when "reach" then Reach
       when "trample" then Trample
       when "deathtouch" then Deathtouch
       when "vigilance" then Vigilance
+      when "hexproof" then Hexproof
+      when "menace" then Menace
+      when "haste" then Haste
       else
         named(counter_type)
       end
