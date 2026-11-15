@@ -32,6 +32,7 @@ module Magic
           "another modified creature you control" => "you? && event.permanent != actor && event.permanent.modified?",
           "a creature you control" => "you?",
           "a creature an opponent controls" => "opponent?",
+          "a nontoken creature an opponent controls" => "opponent? && !event.permanent.token?",
           "another creature" => "event.permanent != actor",
           "a creature" => nil
         }.freeze
@@ -74,6 +75,15 @@ module Magic
         ENTERS_OR_TRANSFORMS = "EntersOrTransformsTrigger"
         # "Whenever ~ enters or becomes tapped" (see merge).
         ENTERS_OR_TAPPED = "EntersOrBecomesTappedTrigger"
+        # "Whenever you scry or surveil" (see merge).
+        SCRY_OR_SURVEIL = "ScryOrSurveilTrigger"
+        # "Whenever a legendary creature you control enters", "... another green creature ...", "a nontoken creature ...":
+        # qualifiers on the creature that entered -> checks on `event.permanent`.
+        ENTERING_QUALIFIERS = {
+          "legendary" => "event.permanent.legendary?", "token" => "event.permanent.token?", "nontoken" => "!event.permanent.token?",
+          "artifact" => "event.permanent.artifact?", "enchantment" => "event.permanent.enchantment?",
+          **COLORS.to_h { [_1, "event.permanent.colors.include?(:#{_1})"] }
+        }.freeze
 
         KINDS = [
           Kind.new(/#{WHEN} ~ enters(?: the battlefield)?/, "EntersTrigger", "TriggeredAbility::EnterTheBattlefield",
@@ -92,6 +102,11 @@ module Magic
                    "Events::PermanentTransformed", "event.permanent == actor", %i[creature planeswalker]),
           Kind.new(/When ~ exploits a creature/, "ExploitedTrigger", "TriggeredAbility", :event_handlers,
                    "Events::Exploited", "event.permanent == actor", %i[creature]),
+          Kind.new(/#{WHEN} a creature you control exploits a creature/, "CreatureExploitedTrigger", "TriggeredAbility", :event_handlers,
+                   "Events::Exploited", "event.permanent.controller == controller", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you scry or surveil/, SCRY_OR_SURVEIL, nil, nil, nil, "you?", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you scry/, "ScryTrigger", "TriggeredAbility", :event_handlers, "Events::Scry", "you?", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} you surveil/, "SurveilTrigger", "TriggeredAbility", :event_handlers, "Events::Surveil", "you?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} ~ dies/, "DiesTrigger", "TriggeredAbility::Death", :death_triggers, nil, nil, %i[creature]),
           Kind.new(/#{WHEN} ~ leaves the battlefield/, "LeavesTrigger", "TriggeredAbility::LeaveTheBattlefield",
                    :ltb_triggers, nil, nil, PERMANENT_KINDS),
@@ -126,6 +141,9 @@ module Magic
                    PERMANENT_KINDS),
           Kind.new(/#{WHEN} an? #{TYPES} creature you control dies/, "TribalCreatureDiesTrigger", "TriggeredAbility",
                    :event_handlers, "Events::CreatureDied", ->(m) { "you? && #{TYPE_CHECK.(m)}" }, PERMANENT_KINDS),
+          # "Whenever a Rat dies, ..." (anyone's).
+          Kind.new(/#{WHEN} an? #{TYPES} dies/, "AnyTribalDiesTrigger", "TriggeredAbility",
+                   :event_handlers, "Events::CreatureDied", ->(m) { TYPE_CHECK.(m) }, PERMANENT_KINDS),
           Kind.new(/#{WHEN} (?<itself>~ or )?another (?<nontoken>nontoken )?#{TYPES} you control enters/, "TribalEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    lambda { |m|
@@ -192,6 +210,15 @@ module Magic
           Kind.new(/#{WHEN} a creature an opponent controls enters/, "OpponentCreatureEntersTrigger",
                    "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
                    "creature? && event.permanent.controller != controller", PERMANENT_KINDS),
+          Kind.new(/#{WHEN} (?<who>another|an?) (?<quals>(?:(?:#{ENTERING_QUALIFIERS.keys.join('|')}) )+)creature #{ENTERS_UNDER_YOUR_CONTROL}/,
+                   "QualifiedCreatureEntersTrigger", "TriggeredAbility::EnterTheBattlefield", :event_handlers, "Events::EnteredTheBattlefield",
+                   lambda { |m|
+                     checks = m[:quals].split.map { ENTERING_QUALIFIERS.fetch(_1) }
+                     [m[:who] == "another" ? "another_creature?" : "creature?", "under_your_control?", *checks].join(" && ")
+                   },
+                   PERMANENT_KINDS),
+          Kind.new(/#{WHEN} a token #{ENTERS_UNDER_YOUR_CONTROL}/, "TokenEntersTrigger", "TriggeredAbility::EnterTheBattlefield",
+                   :event_handlers, "Events::EnteredTheBattlefield", "under_your_control? && event.permanent.token?", PERMANENT_KINDS),
           Kind.new(/#{WHEN} a Gate you control enters/, "GateEntersTrigger", "TriggeredAbility::EnterTheBattlefield",
                    :event_handlers, "Events::EnteredTheBattlefield", 'under_your_control? && event.permanent.type?("Gate")',
                    PERMANENT_KINDS),
@@ -531,7 +558,7 @@ module Magic
             # "... target artifact or enchantment that player controls": the player damaged is the opponent (two-player games only).
             effects = effects.gsub("that player controls", "an opponent controls") if kind.name == "CombatDamageTrigger"
             # "... put a +1/+1 counter on that creature": the creature that entered (`event.permanent`).
-            effects = effects.gsub(/\bon that creature\b/, "on the entering creature") if %w[CreatureEntersTrigger NontokenCreatureEntersTrigger].include?(kind.name)
+            effects = effects.gsub(/\bon that creature\b/, "on the entering creature") if %w[CreatureEntersTrigger NontokenCreatureEntersTrigger QualifiedCreatureEntersTrigger].include?(kind.name)
             # "Whenever enchanted creature attacks, put a +1/+1 counter on it. Then if it has three or more ..." (Ordeal
             # of Nylea): "it" is the enchanted/equipped creature.
             if kind.name == "AttachedCreatureAttacksTrigger" && !effects.include?("target")
@@ -609,8 +636,10 @@ module Magic
         # "When ~ enters or attacks" / "enters or dies" are two triggers with the same effects.
         SPLIT_KINDS = { ENTERS_OR_ATTACKS => "AttacksTrigger", ENTERS_OR_DIES => "DiesTrigger", ENTERS_OR_TRANSFORMS => "TransformedTrigger",
                        ENTERS_OR_TAPPED => "BecomesTappedTrigger", CAST_AND_ATTACKS => "AttacksTrigger", CAST_AND_DIES => "DiesTrigger", CAST_OR_CYCLE => CYCLED,
-                       ENTERS_AND_THIRD_DRAW => "ThirdCardDrawTrigger", ENTERS_AND_BIG_CAST => "BigSpellCastTrigger" }.freeze
-        SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger", CAST_OR_CYCLE => "CastTrigger" }.freeze
+                       ENTERS_AND_THIRD_DRAW => "ThirdCardDrawTrigger", ENTERS_AND_BIG_CAST => "BigSpellCastTrigger",
+                       SCRY_OR_SURVEIL => "SurveilTrigger" }.freeze
+        SPLIT_FIRST = { CAST_AND_ATTACKS => "CastTrigger", CAST_AND_DIES => "CastTrigger", CAST_OR_CYCLE => "CastTrigger",
+                        SCRY_OR_SURVEIL => "ScryTrigger" }.freeze
 
         def self.merge(rules)
           rules.flat_map do |rule|
