@@ -81,6 +81,8 @@ module Magic
         else
           card.move_to_graveyard!(card.owner)
         end
+        # A countered buyback spell isn't bought back (rule 702.27a), and its next cast starts unpaid.
+        card.reset_kicker_cost! if card.buyback?
       end
 
       def return_to_hand!
@@ -995,6 +997,7 @@ module Magic
           card.exile!
         elsif card.buyback? && kicker_cost.paid?
           card.move_to_hand!(card.owner)
+          card.reset_kicker_cost!
         else
           card.move_to_graveyard!(card.owner)
         end

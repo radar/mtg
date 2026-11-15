@@ -920,6 +920,12 @@ module Magic
       false
     end
 
+    # Forgets that the kicker (or buyback) cost was paid: the next cast starts unpaid. `Costs::Kicker#paid?` reads its
+    # balance, which stays zero once paid, so a buyback spell back in hand would otherwise count as bought back again.
+    def reset_kicker_cost!
+      @kicker_cost = Costs::Kicker.new(self.class::KICKER_COST.dup)
+    end
+
     # A nonland card printed with no mana cost (Ancestral Vision, Lotus Bloom): see `Card.no_mana_cost`.
     def no_mana_cost? = false
 

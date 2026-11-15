@@ -47,7 +47,16 @@ module Magic
         BESTOW_COLLECT_EVIDENCE = /\ABestow[—-](?<cost>#{MANA}), Collect evidence (?<n>\d+)\.?\z/i
         BESTOW_FROM_GRAVEYARD = /\AYou may cast ~ from your graveyard using its bestow ability\.?\z/i
 
+        # "Buyback {3}": the buyback cost is the card's optional `kicker_cost`, and `buyback` returns the spell to its
+        # owner's hand as it resolves when that was paid (as hand-written `Reiterate`). Non-mana buyback costs
+        # ("Buyback—Sacrifice a land.") aren't read: `Costs::Kicker` is a mana cost.
+        BUYBACK = /\ABuyback (?<cost>#{MANA})\z/i
+
         def self.parse(line)
+          if (m = BUYBACK.match(line))
+            return new(keywords: [], extras: [Extra.new("kicker_cost #{cost_hash(m[:cost])}"), Extra.new("buyback")])
+          end
+
           if (m = BESTOW_COLLECT_EVIDENCE.match(line))
             return new(keywords: [], extras: [Extra.new("bestow Costs::Mana.new(#{cost_hash(m[:cost])})"),
                                               Extra.new("bestow_collect_evidence #{m[:n]}")])
