@@ -95,7 +95,7 @@ module Magic
 
       # "the number of creatures that died this turn" (Spymaster's Vault), from the turn's event log.
       # "for each creature that died this turn" (Bloodcrazed Paladin) is the singular form.
-      CREATURES_DIED_THIS_TURN = /\A(?:the number of )?creatures? that died this turn\z/
+      CREATURES_DIED_THIS_TURN = /\A(?:the number of )?(?<nontoken>nontoken )?creatures? that died this turn\z/
       # "the total mana value of instant and sorcery cards in your graveyard" (Inferno Project).
       TOTAL_MANA_VALUE_IN_GRAVEYARD = /\Athe total mana value of (?<type>#{INSTANT_OR_SORCERY}|#{TYPE}) cards in your graveyard\z/
       # "the number of creatures that entered the battlefield under your control this turn" (Kinbinding).
@@ -103,6 +103,24 @@ module Magic
 
       # "your life total" (Ajani, Caller of the Pride's −8), never below zero.
       YOUR_LIFE_TOTAL = /\Ayour life total\z/
+
+      # "the number of opponents you have" / "opponent you have" / "for each opponent": counted, not a literal 1, though
+      # the engine plays two-player games.
+      OPPONENTS = /\A(?:the number of )?opponents?(?: you have)?\z/
+      # "your devotion to white" (Evangel of Heliod): mana symbols of the color among your permanents' mana costs.
+      DEVOTION = /\Ayour devotion to (?<color>white|blue|black|red|green)\z/
+      # "basic land type among lands you control" (domain: Spore Burst, Ordered Migration).
+      BASIC_LAND_TYPES_AMONG = /\A(?:the number of )?basic land types? among lands you control\z/
+      # "creature your opponents control" (Ezuri's Predation).
+      OPPONENTS_CREATURES = /\A(?:the number of )?creatures? your opponents control\z/
+      # "nontoken creature you control" / "legendary creature you control" / "tapped creature you control" / "basic land
+      # you control" / "token you control" / "multicolored permanent you control": your permanents with one quality.
+      QUALIFIED = /\A(?<other>other )?(?<quality>nontoken|legendary|tapped|untapped|basic|multicolored) (?<type>#{TYPE}) you control\z/
+      QUALITIES = { "nontoken" => "!_1.token?", "legendary" => "_1.legendary?", "tapped" => "_1.tapped?", "untapped" => "_1.untapped?",
+                    "basic" => "_1.basic_land?", "multicolored" => "_1.multi_colored?" }.freeze
+      TOKENS = /\A(?:the number of )?tokens? you control\z/
+      # "card named ~ in your graveyard" (Undead Servant).
+      NAMED_THIS_IN_GRAVEYARD = /\A(?:the number of )?cards? named ~ in your graveyard\z/
 
       # "half the number of artifacts you control, rounded down" (or up).
       HALF = /\Ahalf (?<what>.+?), rounded (?<direction>down|up)\z/
@@ -138,7 +156,19 @@ module Magic
         return "event.spell.mana_value" if MANA_VALUE_OF_SPELL.match?(text)
         return "event.spell.colors.size" if COLORS_OF_SPELL.match?(text)
         return "game.current_turn.events.count { |e| e.is_a?(Events::CardDraw) && e.player == controller }" if CARDS_DRAWN_THIS_TURN.match?(text)
-        return "game.current_turn.events.count { _1.is_a?(Events::CreatureDied) }" if CREATURES_DIED_THIS_TURN.match?(text)
+        if (m = CREATURES_DIED_THIS_TURN.match(text))
+          return "game.current_turn.events.count { _1.is_a?(Events::CreatureDied)#{' && !_1.permanent.token?' if m[:nontoken]} }"
+        end
+        return "game.opponents(controller).count" if OPPONENTS.match?(text)
+        return "controller.devotion(:#{$~[:color]})" if DEVOTION.match(text)
+        return "%w[Plains Island Swamp Mountain Forest].count { |type| controller.lands.any? { _1.type?(type) } }" if BASIC_LAND_TYPES_AMONG.match?(text)
+        return "game.opponents(controller).sum { _1.creatures.count }" if OPPONENTS_CREATURES.match?(text)
+        return "controller.permanents.count(&:token?)" if TOKENS.match?(text)
+        return "controller.graveyard.cards.count { _1.name == #{this}.name }" if NAMED_THIS_IN_GRAVEYARD.match?(text)
+        if (m = QUALIFIED.match(text.delete_prefix("the number of "))) && (m[:quality] != "basic" || m[:type] == "land")
+          permanents = collection("controller", YOUR_PERMANENTS, Condition.singular(m[:type]), all: "controller.permanents")
+          return "#{permanents}#{".except(#{this})" if m[:other]}.count { #{QUALITIES.fetch(m[:quality])} }"
+        end
         return "game.current_turn.events.count { |e| e.is_a?(Events::EnteredTheBattlefield) && e.permanent.creature? && e.permanent.controller == controller }" if CREATURES_ENTERED_THIS_TURN.match?(text)
         return "#{graveyard_cards($~[:type])}.sum(&:mana_value)" if TOTAL_MANA_VALUE_IN_GRAVEYARD.match(text)
         return "controller.opponents_life_lost_this_turn" if OPPONENTS_LIFE_LOST_THIS_TURN.match?(text)

@@ -43,8 +43,13 @@ RSpec.describe Magic::CardParser::Count do
     expect(described_class.parse("oil counter on it", this: "actor")).to eq("actor.counters.of_type(Counters::Oil).count")
   end
 
+  it "counts opponents rather than assuming one" do
+    expect(described_class.parse("opponent you have")).to eq("game.opponents(controller).count")
+    expect(described_class.parse("the number of opponents you have")).to eq("game.opponents(controller).count")
+  end
+
   it "doesn't count what it doesn't know" do
-    expect(described_class.parse("opponent you have")).to be_nil
+    expect(described_class.parse("experience counter you have")).to be_nil
     expect(described_class.parse("card in target player's graveyard")).to be_nil
   end
 end

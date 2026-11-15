@@ -34,7 +34,7 @@ RSpec.describe Magic::CardParser::Rules::StaticBuff do
     expect([blade.power, blade.toughness, blade.per]).to eq([1, 1, "controller.equipment.count"])
     expect(described_class.parse("~ gets +1/+1 for each other Elf you control.").subject).to eq("~")
     expect(described_class.parse("~ gets +1/+1 for each other Elf you control.").kinds).to eq(%i[creature])
-    expect(described_class.parse("Equipped creature gets +1/+1 for each opponent you have.")).to be_nil
+    expect(described_class.parse("Equipped creature gets +1/+1 for each experience counter you have.")).to be_nil
   end
 
   it "renders a counted buff as methods, leaving out a zero change" do

@@ -8,7 +8,11 @@ module Magic
       class InvalidModes < StandardError; end
 
       def_delegators :@card, :enchantment?, :artifact?, :multi_target?
-      attr_reader :card, :targets, :value_for_x, :controller, :modes, :additional_costs
+      attr_reader :card, :targets, :value_for_x, :modes, :additional_costs
+
+      # A spell's controller is the player who cast it (rule 110.2), so a spell and a permanent both answer
+      # `controller` ("Its controller creates ..." after either "Counter target spell" or "Destroy target creature").
+      def controller = player
 
       # The class that casts a spell in a given way (`:flashback`, `:harmonize`, `:blitz`, `:evoked`, `:adventure`,
       # `:alternative`, `:impending`, `:spectacle`, `:door` for a Room), or a plain `Cast` for `:normal`. See `Player#cast_as`.

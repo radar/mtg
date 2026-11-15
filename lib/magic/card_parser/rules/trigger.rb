@@ -477,6 +477,9 @@ module Magic
         ABILITY_WORD = /\A[A-Z][a-z]+(?: [a-z]+)* — /
         # Triggers whose event has `damage`, for "that many".
         DAMAGE_KINDS = %w[CombatDamageTrigger AttachedCreatureCombatDamageTrigger CreatureCombatDamageOnYourTurnTrigger KeywordCreatureCombatDamageTrigger NoncombatDamageToOpponentTrigger].freeze
+        # Other triggers whose "that many" is a number on the event: "Whenever you attack with one or more creatures,
+        # create that many ..." (Rabble Rousing) is the number of attackers.
+        THAT_MANY = { "AttackWithManyTrigger" => "event.attacks.count" }.freeze
         # Triggers whose "that much" is an amount on the event.
         THAT_MUCH = { "EnergyGainedTrigger" => "event.amount", "LifeLossTrigger" => "event.life" }.freeze
         PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
@@ -581,8 +584,8 @@ module Magic
             end
 
             # "put that many incubation counters on it" / "you draw that many cards": the damage dealt.
-            if DAMAGE_KINDS.include?(kind.name) && effects.match?(/\bthat many\b/)
-              effect_list = Number.with_x("event.damage") { EffectList.parse(effects.gsub(/\bthat many\b/, "X")) } or return
+            if (DAMAGE_KINDS.include?(kind.name) || THAT_MANY.key?(kind.name)) && effects.match?(/\bthat many\b/)
+              effect_list = Number.with_x(THAT_MANY.fetch(kind.name, "event.damage")) { EffectList.parse(effects.gsub(/\bthat many\b/, "X")) } or return
               return new(kind:, condition:, effect_list:)
             end
 

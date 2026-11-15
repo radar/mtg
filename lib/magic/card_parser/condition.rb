@@ -159,6 +159,8 @@ module Magic
 
       def self.permanents(type) = Count.collection("controller", Count::YOUR_PERMANENTS, type, all: "controller.permanents")
 
+      NONCREATURE_SUBTYPES = %w[Food Treasure Clue Blood Map Powerstone Gold Junk Shrine Vehicle Aura Saga].freeze
+
       # "creatures" -> "creature", "Elves" -> "Elf", "Equipment" stays.
       def self.singular(word)
         return word if Count::YOUR_PERMANENTS.key?(word.downcase)
@@ -168,6 +170,8 @@ module Magic
         return Magic::Types::Lands::Gate if plural.capitalize == Magic::Types::Lands::Gate
         return plural.capitalize if %w[plains island swamp mountain forest].include?(plural)
         return word.capitalize if word.downcase == "plains"
+        # Artifact and enchantment subtypes ("Food you control", "Shrines you control").
+        return word.delete_suffix("s") if NONCREATURE_SUBTYPES.include?(word.delete_suffix("s"))
 
         CreatureType.singular(word)
       end

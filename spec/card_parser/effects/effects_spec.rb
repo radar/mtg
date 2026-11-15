@@ -312,7 +312,7 @@ RSpec.describe Magic::CardParser::Effect do
     other = described_class.parse("~ gets +2/+0 until end of turn for each other Goblin you control.")
     expect(other.resolve_call).to include("pump #{this}, 2 * controller.permanents.by_type(\"Goblin\").except(#{this}).count, 0")
     expect(described_class.parse("~ gains flying until end of turn for each Elf you control.")).to be_nil
-    expect(described_class.parse("~ gets +1/+1 until end of turn for each opponent you have.")).to be_nil
+    expect(described_class.parse("~ gets +1/+1 until end of turn for each experience counter you have.")).to be_nil
   end
 
   it "parses returning a card from your graveyard" do
