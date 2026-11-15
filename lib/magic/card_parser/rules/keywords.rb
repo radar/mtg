@@ -14,6 +14,7 @@ module Magic
       #   Flashback {2}{R}                    -> flashback Costs::Mana.new(generic: 2, red: 1)
       #   Harmonize {4}{R}                    -> harmonize Costs::Mana.new(generic: 4, red: 1)
       #   Cycling {2}                       -> cycling generic: 2
+      #   Suspend 4—{U}                       -> suspend 4, { blue: 1 }
       #   Convoke                             -> convoke
       class Keywords < Data.define(:keywords, :extras)
         include Rule
@@ -122,6 +123,9 @@ module Magic
             Extra.new("flashback Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\AHarmonize (?<cost>#{MANA})\z/i
             Extra.new("harmonize Costs::Mana.new(#{cost_hash($~[:cost])})")
+          when /\ASuspend (?<count>\d+)\s*[—-]\s*(?<cost>#{MANA})\z/i
+            # `Card.suspend`: `Actions::Suspend` exiles it from hand, `Suspend::UpkeepTrigger` counts down and casts it.
+            Extra.new("suspend #{$~[:count]}, { #{cost_hash($~[:cost])} }")
           when /\ACycling (?<cost>#{MANA})\z/i
             Extra.new("cycling #{cost_hash($~[:cost])}")
           when /\ABasic landcycling (?<cost>#{MANA})\z/i
@@ -187,7 +191,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback escape harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype].each do |call|
+          %w[ward protections kicker_cost flashback escape harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype suspend].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]

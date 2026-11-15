@@ -109,13 +109,12 @@ module Magic
 
       # "Suspend N--{cost}": from your hand, pay it to exile this card with N time counters (`player.suspend(card:)`). At the
       # beginning of its owner's upkeep a counter comes off; when the last does, its owner may cast it without paying its
-      # mana cost. A card with `suspend` also handles the upkeep from exile (`Suspend::UpkeepTrigger`).
+      # mana cost. A card with `suspend` also handles the upkeep from exile (`Suspend::UpkeepTrigger`), through an included
+      # module so a card that defines its own `event_handlers` (calling `super`) keeps it.
       def suspend(count, cost)
         define_method(:suspend_count) { count }
         define_method(:suspend_cost) { cost }
-        define_method(:event_handlers) do
-          super().merge(Events::BeginningOfUpkeep => Suspend::UpkeepTrigger) { |_, old, new| [*old, *new] }
-        end
+        include Suspend::EventHandlers
       end
 
       # "Ninjutsu {cost}": from your hand, pay it and return an unblocked attacker you control to hand to put this card
@@ -249,6 +248,12 @@ module Magic
       # "This spell can't be countered."
       def cant_be_countered
         define_method(:can_be_countered?) { false }
+      end
+
+      # A card with no mana cost (rule 118.6 / 202.1b) can't be cast by paying it: only an alternative cost or an effect
+      # that casts it "without paying its mana cost" (suspend) can. `Actions::Cast#illegal_reason` checks it.
+      def no_mana_cost
+        define_method(:no_mana_cost?) { true }
       end
 
       def buyback
@@ -914,6 +919,9 @@ module Magic
     def buyback?
       false
     end
+
+    # A nonland card printed with no mana cost (Ancestral Vision, Lotus Bloom): see `Card.no_mana_cost`.
+    def no_mana_cost? = false
 
     def convoke?
       false

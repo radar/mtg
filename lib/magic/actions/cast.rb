@@ -92,7 +92,8 @@ module Magic
       end
 
       def mana_cost=(cost)
-        @mana_cost = Costs::Mana.new(cost).tap { |mana_cost| mana_cost.for_use = card }
+        @mana_cost_replaced = true
+        @mana_cost =Costs::Mana.new(cost).tap { |mana_cost| mana_cost.for_use = card }
       end
 
       def mana_cost
@@ -195,6 +196,7 @@ module Magic
           return "#{card.name} is already on the stack" if already_on_stack?
           return "#{card.name} is not in a zone it can be cast from" unless castable_from_current_zone?
           return cost_mode_illegal_reason if cost_mode_illegal_reason
+          return "#{card.name} has no mana cost to pay" if no_mana_cost_to_pay?
           return card.cast_prohibited_reason(player) if card.cast_prohibited_reason(player)
           # "Target creature ... If this spell was kicked, instead any number of target creatures ..." (Divine
           # Resilience): how many targets are allowed depends on the kicker, known only once everything is chosen.
@@ -945,6 +947,11 @@ module Magic
 
       # False for every mode that replaces the card's mana cost (so no paying life instead of it).
       def plain_cost? = true
+
+      # Rule 118.6: a card with no mana cost is cast only for an alternative cost or "without paying its mana cost".
+      def no_mana_cost_to_pay?
+        card.no_mana_cost? && plain_cost? && !@mana_cost_replaced && !pays_nothing_instead? && !pays_life_instead? && !static_alternative_cost
+      end
 
       def casts_from_graveyard? = false
 

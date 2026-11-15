@@ -2,10 +2,20 @@ module Magic
   # Suspend (rule 702.62). `Actions::Suspend` exiles the card with time counters; this trigger runs from exile at the
   # beginning of its owner's upkeep.
   module Suspend
-    # Casts +card+ from exile without paying its mana cost, at +target+ when it needs one.
+    # Included by `Card.suspend`: adds the upkeep trigger to the card's own event handlers.
+    module EventHandlers
+      def event_handlers
+        super.merge(Events::BeginningOfUpkeep => UpkeepTrigger) { |_, old, new| [*old, *new] }
+      end
+    end
+
+    # Casts +card+ from exile without paying its mana cost, at +target+ when it needs one. A creature cast this way has
+    # haste (rule 702.62a). `gain_haste_on_resolve!` grants it until end of turn, which is the turn it was cast: from its
+    # controller's next turn on it isn't summoning sick anyway.
     def self.cast_free(card, target: nil)
       card.owner.cast(card: card, by_effect: true) do |action|
         action.mana_cost = 0
+        action.gain_haste_on_resolve! if card.creature?
         action.targeting(target) if target
       end
     end

@@ -23,7 +23,7 @@ module Magic
     end
 
     def call
-      [*castable_spells, *playable_lands, *cyclable_cards, *unlockable_doors, *turnable_face_up, *ninjutsu_activations, *activatable_abilities, *activatable_loyalty_abilities,
+      [*castable_spells, *playable_lands, *cyclable_cards, *unlockable_doors, *turnable_face_up, *suspendable_cards, *ninjutsu_activations, *activatable_abilities, *activatable_loyalty_abilities,
        *declarable_attackers, *declarable_blockers, nil]
     end
 
@@ -81,6 +81,11 @@ module Magic
       player.permanents.select(&:room?).flat_map do |room|
         room.card.locked_doors.filter_map { |door| keep(Actions::UnlockDoor.new(game: game, player: player, permanent: room, door: door)) }
       end
+    end
+
+    def suspendable_cards
+      player.hand.cards.select { _1.respond_to?(:suspend_cost) }
+        .filter_map { |card| keep(Actions::Suspend.new(game: game, player: player, card: card)) }
     end
 
     def ninjutsu_activations

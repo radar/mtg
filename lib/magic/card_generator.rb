@@ -110,7 +110,7 @@ module Magic
 
     # Instant("Name") do ... end plus an optional class reopening for nested classes.
     def builder_source
-      wrap(builder_body)
+      wrap(builder_body(single_face: true))
     end
 
     # Planeswalkers are written as a Planeswalker subclass, not a DSL block:
@@ -138,12 +138,15 @@ module Magic
     # This face's class(es), unwrapped.
     def body_source = kind == :planeswalker ? planeswalker_body : builder_body
 
-    def builder_body
+    # +single_face+: a card with one face, so a missing mana cost is printed as such (Ancestral Vision, `no_mana_cost`)
+    # rather than being a back face's.
+    def builder_body(single_face: false)
       kind = self.kind
       require_rule(kind)
       check_rule_kinds(kind)
       lines = []
       lines << "cost #{cost_args}" if @result.mana_cost.any?
+      lines << "no_mana_cost" if single_face && @result.mana_cost.empty?
       lines.concat(type_lines(kind))
       lines << "color_indicator #{@result.color_indicator.map(&:inspect).join(', ')}" if @result.color_indicator
       lines << "back_face #{self.class.const_name(@result.back_face.name)}" if @result.back_face
