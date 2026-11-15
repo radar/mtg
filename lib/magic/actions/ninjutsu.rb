@@ -7,6 +7,12 @@ module Magic
     class Ninjutsu < Action
       attr_reader :card, :attacker
 
+      # Unblocked attackers exist from the declare blockers step until combat ends (rules 509.1h, 506.4): ninjutsu can be
+      # activated in the declare blockers, combat damage and end of combat steps.
+      STEPS = %i[declare_blockers combat_damage end_of_combat].freeze
+
+      def self.after_blockers?(turn) = STEPS.any? { turn.step?(_1) }
+
       def initialize(card:, attacker:, **args)
         @card = card
         @attacker = attacker
@@ -32,7 +38,7 @@ module Magic
       def illegal_reason
         return "#{card.name} has no ninjutsu" unless card.respond_to?(:ninjutsu_cost)
         return "#{card.name} is not in #{player.inspect}'s hand" unless card.zone&.hand? && card.owner == player
-        return "ninjutsu can only be activated after blockers are declared" unless game.current_turn.step?(:declare_blockers)
+        return "ninjutsu can only be activated after blockers are declared" unless self.class.after_blockers?(game.current_turn)
 
         attack = game.current_turn.combat.attack_for_attacker(attacker)
         return "#{attacker.name} is not attacking" unless attack

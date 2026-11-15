@@ -15,6 +15,7 @@ module Magic
       #   Harmonize {4}{R}                    -> harmonize Costs::Mana.new(generic: 4, red: 1)
       #   Cycling {2}                       -> cycling generic: 2
       #   Suspend 4—{U}                       -> suspend 4, { blue: 1 }
+      #   Ninjutsu {1}{U}                     -> ninjutsu Costs::Mana.new(generic: 1, blue: 1)
       #   Convoke                             -> convoke
       class Keywords < Data.define(:keywords, :extras)
         include Rule
@@ -126,6 +127,10 @@ module Magic
           when /\ASuspend (?<count>\d+)\s*[—-]\s*(?<cost>#{MANA})\z/i
             # `Card.suspend`: `Actions::Suspend` exiles it from hand, `Suspend::UpkeepTrigger` counts down and casts it.
             Extra.new("suspend #{$~[:count]}, { #{cost_hash($~[:cost])} }")
+          when /\ANinjutsu (?<cost>#{MANA})\z/i
+            # `Card.ninjutsu`: `Actions::Ninjutsu` (`player.ninjutsu(card:, attacker:)`). Commander ninjutsu isn't read: the
+            # engine has no command zone to activate it from.
+            Extra.new("ninjutsu Costs::Mana.new(#{cost_hash($~[:cost])})")
           when /\ACycling (?<cost>#{MANA})\z/i
             Extra.new("cycling #{cost_hash($~[:cost])}")
           when /\ABasic landcycling (?<cost>#{MANA})\z/i
@@ -191,7 +196,7 @@ module Magic
           return [] if rules.empty?
 
           extras = rules.flat_map(&:extras)
-          %w[ward protections kicker_cost flashback escape harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype suspend].each do |call|
+          %w[ward protections kicker_cost flashback escape harmonize cycling bestow evoke overload replicate_mana replicate_energy prototype suspend ninjutsu].each do |call|
             raise UnsupportedCard, "more than one #{call}" if extras.count { _1.dsl_line.start_with?("#{call} ") } > 1
           end
           [new(keywords: rules.flat_map(&:keywords), extras:)]

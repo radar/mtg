@@ -89,7 +89,7 @@ module Magic
     end
 
     def ninjutsu_activations
-      return [] unless game.current_turn.step?(:declare_blockers)
+      return [] unless Actions::Ninjutsu.after_blockers?(game.current_turn)
 
       ninjas = player.hand.cards.select { _1.respond_to?(:ninjutsu_cost) }
       attackers = game.current_turn.attacks.map(&:attacker).select { _1.controller == player }
