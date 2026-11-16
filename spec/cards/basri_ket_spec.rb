@@ -38,6 +38,38 @@ RSpec.describe Magic::Cards::BasriKet do
         Magic::Events::PreliminaryAttackersDeclared => [Magic::Cards::BasriKet::SoldierTokensTrigger]
       )
     end
+
+    it "creates a tapped, attacking Soldier for each nontoken attacker" do
+      bears = Array.new(2) { ResolvePermanent("Grizzly Bears", owner: p1) }
+      token_bear = ResolvePermanent("Grizzly Bears", owner: p1, token: true)
+      p1.activate_loyalty_ability(ability: ability)
+      game.stack.resolve!
+
+      skip_to_combat!
+      current_turn.declare_attackers!
+      [*bears, token_bear].each { p1.declare_attacker(attacker: _1, target: p2) }
+      current_turn.attackers_declared!
+      game.tick!
+
+      soldiers = p1.creatures.select { _1.name == "Soldier" }
+      expect(soldiers.size).to eq(2)
+      expect(soldiers).to all(be_tapped)
+      expect(soldiers.map { current_turn.combat.attacking?(_1) }).to all(be(true))
+    end
+
+    it "creates no Soldiers when only tokens attack" do
+      token_bear = ResolvePermanent("Grizzly Bears", owner: p1, token: true)
+      p1.activate_loyalty_ability(ability: ability)
+      game.stack.resolve!
+
+      skip_to_combat!
+      current_turn.declare_attackers!
+      p1.declare_attacker(attacker: token_bear, target: p2)
+      current_turn.attackers_declared!
+      game.tick!
+
+      expect(p1.creatures.select { _1.name == "Soldier" }).to be_empty
+    end
   end
 
   context "-6 triggered ability" do

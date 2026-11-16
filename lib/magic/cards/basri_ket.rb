@@ -42,11 +42,18 @@ module Magic
         end
       end
 
+      # "Whenever one or more nontoken creatures attack this turn, create that many 1/1 white Soldier creature tokens
+      # that are tapped and attacking." "That many" is the nontoken attackers declared, recorded when it triggers.
       class SoldierTokensTrigger < TriggeredAbility
-        def call
-          attackers = game.current_turn.attacks.count
+        attr_reader :attackers
 
-          attackers.times do
+        def trigger!
+          @attackers = event.attacks.map(&:attacker).reject(&:token?)
+          @attackers.any?
+        end
+
+        def call
+          attackers.count.times do
             create_token(token:SoldierToken, enters_tapped: true, attacking: true)
           end
         end
