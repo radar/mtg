@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "When you draw your third card in a turn, exile ~, then return her to the battlefield transformed under her owner's control." do
   include_context "two player game"
+  include CardParserHelpers
 
   let(:text) do
     <<~TEXT
@@ -20,9 +21,7 @@ RSpec.describe "When you draw your third card in a turn, exile ~, then return he
   end
 
   before do
-    unless Magic::Cards.const_defined?(:ParsedStudent)
-      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(text)))
-    end
+    load_card(text)
     go_to_main_phase!
   end
 

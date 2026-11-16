@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "Whenever ~ or another creature you control enters, if it entered from your graveyard or you cast it from your graveyard, you may pay {G}. If you do, exile ~, then return it to the battlefield transformed under its owner's control." do
   include_context "two player game"
+  include CardParserHelpers
 
   let(:text) do
     <<~TEXT
@@ -20,9 +21,7 @@ RSpec.describe "Whenever ~ or another creature you control enters, if it entered
   end
 
   before do
-    unless Magic::Cards.const_defined?(:ParsedLarva)
-      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(text)))
-    end
+    load_card(text)
     go_to_main_phase!
   end
 

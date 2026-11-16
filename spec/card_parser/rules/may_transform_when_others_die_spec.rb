@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "Whenever one or more other Cats you control die, you may exile ~, then return him to the battlefield transformed under his owner's control." do
   include_context "two player game"
+  include CardParserHelpers
 
   let(:text) do
     <<~TEXT
@@ -20,9 +21,7 @@ RSpec.describe "Whenever one or more other Cats you control die, you may exile ~
   end
 
   before do
-    unless Magic::Cards.const_defined?(:ParsedPariah)
-      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(text)))
-    end
+    load_card(text)
     unless Magic::Cards.const_defined?(:ParsedTabby)
       TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse("Parsed Tabby {W}\nCreature — Cat\n1/1\n")))
     end
