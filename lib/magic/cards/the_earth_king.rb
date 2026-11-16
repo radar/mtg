@@ -35,19 +35,19 @@ module Magic
 
       # "Whenever one or more creatures you control with power 4 or greater attack, search your library for up to
       # that many basic land cards, put them onto the battlefield tapped, then shuffle."
+      # "That many" is the number of big attackers when the ability triggers; a power change before it resolves
+      # doesn't alter it.
       class BigAttackersTrigger < TriggeredAbility
+        trigger_time_value(:big_attackers) do
+          event.attacks.map(&:attacker).select { _1.controller == controller && _1.power >= 4 }
+        end
+
         def should_perform?
           big_attackers.any?
         end
 
         def call
           game.add_choice(LandSearch.new(actor: actor, amount: big_attackers.count))
-        end
-
-        private
-
-        def big_attackers
-          event.attacks.map(&:attacker).select { _1.controller == controller && _1.power >= 4 }
         end
       end
 

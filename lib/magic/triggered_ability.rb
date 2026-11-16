@@ -8,15 +8,63 @@ module Magic
 
     def_delegators :@actor, :trigger_effect
 
+    # Captures every `trigger_time_value` once `trigger!` says the ability triggers. Prepended to each subclass (see
+    # `inherited`), so it wraps a subclass's own `trigger!` override too; capturing is idempotent.
+    module CapturesTriggerTimeValues
+      def trigger!
+        super.tap { |triggered| capture_trigger_time_values! if triggered }
+      end
+    end
+
+    def self.inherited(subclass)
+      super
+      subclass.prepend(CapturesTriggerTimeValues)
+    end
+
+    # A value fixed when the ability triggers, not when it resolves ("search for up to that many", "X is the number
+    # of attacking creatures with power 4 or greater"). The block runs in the ability's scope the first time the
+    # value is read or when the ability triggers, whichever comes first; later reads (in `call`) return that value
+    # even if the game state has changed in between.
+    #
+    #   trigger_time_value(:big_attackers) { event.attacks.map(&:attacker).select { _1.power >= 4 } }
+    def self.trigger_time_value(name, &block)
+      own_trigger_time_values << name
+      define_method(name) do
+        @trigger_time_values ||= {}
+        return @trigger_time_values[name] if @trigger_time_values.key?(name)
+
+        @trigger_time_values[name] = instance_exec(&block)
+      end
+    end
+
+    def self.own_trigger_time_values = (@own_trigger_time_values ||= [])
+
+    def self.trigger_time_value_names
+      ancestors.grep(Class).select { _1 <= TriggeredAbility }.flat_map(&:own_trigger_time_values).uniq
+    end
+
     def initialize(event:, actor:)
       @event = event
       @actor = actor
     end
 
-    # A copy of this triggered ability (Kirol): the same trigger, resolving again for the same event.
-    def copy_and_call!
-      self.class.new(event:, actor:).call
+    def capture_trigger_time_values!
+      self.class.trigger_time_value_names.each { public_send(_1) }
     end
+
+    # A copy of this triggered ability (Kirol): the same trigger, resolving again for the same event, with the same
+    # trigger-time values.
+    def copy_and_call!
+      copy = self.class.new(event:, actor:)
+      copy.trigger_time_values = @trigger_time_values&.dup
+      copy.call
+    end
+
+    protected
+
+    attr_writer :trigger_time_values
+
+    public
 
     def you?
       controller == event.player

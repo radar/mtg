@@ -46,6 +46,27 @@ RSpec.describe Magic::Cards::TheEarthKing do
     expect(lands).to all(be_tapped)
   end
 
+  it "counts big attackers when the ability triggers, not when it resolves" do
+    dreadmaws = Array.new(2) { ResolvePermanent("Colossal Dreadmaw", owner: p1) }
+    skip_to_combat!
+    current_turn.declare_attackers!
+    dreadmaws.each { p1.declare_attacker(attacker: _1, target: p2) }
+    current_turn.attackers_declared!
+    game.tick!
+    game.choices.clear
+
+    # Turn flow resolves the trigger at once, so replay it from the real event with a power drop in between.
+    event = current_turn.events.find { _1.is_a?(Magic::Events::FinalAttackersDeclared) }
+    trigger = described_class::BigAttackersTrigger.new(event: event, actor: earth_king)
+    expect(trigger.trigger!).to be(true)
+    dreadmaws.first.modify_power(-4, until_eot: true)
+    game.tick!
+    trigger.call
+
+    expect(dreadmaws.first.power).to eq(2)
+    expect(game.choices.last.upto).to eq(2)
+  end
+
   it "does not trigger when only small creatures attack" do
     attack_with(earth_king)
 
