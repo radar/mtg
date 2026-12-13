@@ -157,6 +157,16 @@ Done when: an agent can cast an X spell with X > 0, and choose its payment, thro
 
 ## Gap 4: blocks are offered one pair at a time
 
+**Status (2026-12-14): done** (branch `engine-gaps/combat-questions`). As built: `Actions::DeclareAttackers`,
+`Actions::DeclareBlockers` and `Actions::AssignCombatDamage`, a new question kind `Questions::Assign`
+(`{ option => choice or [choices] }`), and `Distribute#default`. Whole-set rules live in
+`CombatPhase#attack_set_illegal_reason` / `#block_set_illegal_reason`, used both for proposals and by
+`validate_attackers!` / `validate_blocks!`. `GameRunner#prepare!` re-asks a rejected answer (3 attempts).
+`Agent#choose_blockers` is now used (via `Agent#answer`), and `Agent#choose_attackers` is new. Details in
+`docs/engine_notes.md`, "Combat". Not done: the defending player dividing a multi-blocker's damage among
+several attackers (still the engine's default), "attacks a player other than the goading player" (goad is
+still modelled as "attacks each combat if able"), and battles as attack targets in `DeclareAttackers`.
+
 Today: `legal_actions` emits a `DeclareBlocker` per (attacker, creature) pair. An agent declares blocks
 one action at a time and passes when done. `Agent#choose_blockers` exists but is never called. Menace is
 only validated when leaving the step (`CombatPhase#validate_blocks!`), so a half-finished menace block
