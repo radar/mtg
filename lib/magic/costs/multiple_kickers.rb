@@ -13,6 +13,18 @@ module Magic
         reset!
       end
 
+      def can_pay?(player) = options.any? { !_1.paid? && _1.can_pay?(player) }
+
+      # Which kickers to pay, as indexes into `options` (each paid from the pool as the engine picks).
+      def question(player, id: :cost)
+        unpaid = options.each_index.select { !options[_1].paid? && options[_1].can_pay?(player) }
+        Questions::PickMany.new(id:, prompt: "Choose which kickers to pay", options: unpaid, min: 1, max: unpaid.size)
+      end
+
+      def pay_answer(player, answer)
+        Array(answer).each { |index| options.fetch(index).auto_pay(player:) }
+      end
+
       def pay(player:, payment:)
         option = options.find { |candidate| !candidate.paid? && same_colors?(candidate, payment) }
         raise ArgumentError, "no unpaid kicker matches #{payment}" unless option

@@ -16,6 +16,11 @@ module Magic
       # The cost is nothing, so it can always be promised.
       def can_pay?(_player) = true
 
+      # Nothing to choose: the opponent to promise it to is the only one there is.
+      def question(_player, id: :cost) = nil
+
+      def pay_answer(player, _answer = nil) = pay(player:)
+
       # `payment` is unused: promising a gift needs nothing.
       def pay(player:, payment: nil)
         @paid = true
