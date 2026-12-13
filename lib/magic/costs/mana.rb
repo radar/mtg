@@ -109,12 +109,15 @@ module Magic
         pay_colors(payment.slice(*Magic::Mana::COST_SYMBOLS))
       end
 
+      # Pays the colored, hybrid and generic parts from the pool, then a chosen X (`x=`/`choose_x!`) with whatever is
+      # left. An X still at its printed placeholder (nothing chosen) is left unpaid, as before X could be chosen.
       def auto_pay(player:)
         raise CannotPay.new(cost, player) unless can_pay?(player)
 
         pay_colors(color_costs)
         auto_pay_hybrid_costs(player)
         auto_pay_generic_costs(player) if cost[:generic]
+        auto_pay_x(player) if @x_chosen && balance[:x].to_i.positive?
       end
 
       # The mana this cost was paid with, as { color => amount } (generic and X payments included, by the
@@ -157,9 +160,13 @@ module Magic
       end
 
       def x=(value)
+        @x_chosen = true
         cost[:x] = value
         balance[:x] = value
       end
+
+      # How many {X} symbols the cost was printed with ({X}{X} is 2): X itself is the amount owed divided by this.
+      def x_symbols = @x_symbols || 1
 
       def x
         cost[:x]
@@ -230,6 +237,20 @@ module Magic
         end
 
         pay_generic(available_mana.take(cost[:generic]).tally)
+      end
+
+      # X is paid like generic mana, from what the rest of the cost didn't use. Unlike generic, running short raises:
+      # a spell's `can_pay?` doesn't count X, so this is the first place a too-large X shows up.
+      def auto_pay_x(player)
+        pool = player.spendable_mana_for(for_use)
+        deduct_from_pool(pool, color_costs)
+        deduct_from_pool(pool, @hybrid_actual_payments)
+        deduct_from_pool(pool, @payments[:generic])
+        deduct_from_pool(pool, @payments[:x])
+        available_mana = pool.flat_map { |color, amount| [color] * [amount, 0].max }
+        raise CannotPay.new(cost, player) if available_mana.size < balance[:x]
+
+        pay_x(available_mana.take(balance[:x]).tally)
       end
 
       # Pays each hybrid symbol ({B/R}) with whichever of its colors the pool has, first color first.
