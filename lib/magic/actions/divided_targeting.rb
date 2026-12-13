@@ -4,6 +4,9 @@ module Magic
     # two targets", "3 damage divided as you choose among one, two, or three targets"). The ability defines
     # `divided_amount` and `max_divided_targets`; the division is chosen on activation as `distribution: { target => amount }`.
     module DividedTargeting
+      # A RuntimeError, as the untyped `raise` it replaces was: what callers rescued before still catches it.
+      class InvalidDistribution < RuntimeError; end
+
       # A single target takes the whole amount by default. Returns the distribution to store, or nil when the ability
       # doesn't divide an amount.
       def divided_distribution(targets, distribution)
@@ -22,7 +25,7 @@ module Magic
           distribution.values.sum == ability.divided_amount
         return if valid
 
-        raise "#{ability.class} must divide #{ability.divided_amount} among 1 to #{ability.max_divided_targets} different targets, at least 1 each: #{distribution.inspect}"
+        raise InvalidDistribution, "#{ability.class} must divide #{ability.divided_amount} among 1 to #{ability.max_divided_targets} different targets, at least 1 each: #{distribution.inspect}"
       end
     end
   end

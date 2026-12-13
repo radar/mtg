@@ -1,6 +1,7 @@
 module Magic
   module Actions
     class Cast < Action
+      include TargetQuestions
       extend Forwardable
 
       class InvalidTarget < StandardError; end
@@ -864,10 +865,11 @@ module Magic
       # question waits until the earlier ones are answered, since modes (escalate) and targets (cost changes
       # that depend on targets) can change the cost.
       #
-      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets, X, additional and
-      # optional costs.
+      # The spell's own targets come from `TargetQuestions` (single, `multi_target?` slots, X targets).
+      #
+      # Not asked yet (see docs/engine_gaps_plan.md): X, additional and optional costs.
       def questions
-        earlier = [*mode_questions, *mode_target_questions, *single_target_questions]
+        earlier = [*mode_questions, *mode_target_questions, *target_questions]
         return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
 
         [*earlier, *mana_questions]
@@ -898,14 +900,15 @@ module Magic
         end
       end
 
-      def single_target_questions
-        return [] unless card.respond_to?(:target_choices)
-        return [] if card.respond_to?(:multi_target?) && card.multi_target?
+      # TargetQuestions hooks.
+      def target_source = card
+      def target_pools = target_choices
+      def legal_target_option?(target, slot) = can_target?(target, slot)
+      def targets_x = value_for_x || mana_cost.x || 0
+      def invalid_target_error = InvalidTarget
 
-        choices = Array(target_choices)
-        return [] if choices.empty?
-
-        [Questions::PickOne.new(id: :target, prompt: "Choose a target for #{card.name}", options: choices)]
+      def apply_targets(targets, _distribution)
+        targeting(*targets)
       end
 
       def mana_questions
@@ -919,9 +922,8 @@ module Magic
         in :modes then answer.each { |mode_class| choose_mode(mode_class) }
         in [:mode_target, index] then @modes[index].targeting(answer)
         in [:mode_target, index, slot] then answer_mode_target_slot(index, slot, answer)
-        in :target then targeting(answer)
         in :mana then answer == :auto ? auto_pay_mana : pay_mana(answer)
-        else super
+        else super unless apply_target_answer(question, answer)
         end
       end
 
