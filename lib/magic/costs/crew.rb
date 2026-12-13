@@ -7,6 +7,13 @@ module Magic
     class Crew < MultiTap
       def can_pay?(_player = nil) = candidates.sum(&:power) >= count
 
+      # Any number of them; the total power is checked as it is paid.
+      def question(_player, id: :cost)
+        options = candidates.to_a
+        Questions::PickMany.new(id:, prompt: "Choose creatures with total power #{count} or more to tap", options:,
+          min: 1, max: options.size)
+      end
+
       def pay(player:, payment:)
         payment = Array(payment)
         unless payment.uniq.size == payment.size && payment.all? { candidates.include?(_1) } && payment.sum(&:power) >= count
