@@ -268,40 +268,125 @@ module Magic
         game.notify!(Events::CreatureBlocked.new(attacker: attacker, blocker: blocker))
       end
 
-      # Rule 508.1d: a creature that "attacks each combat if able" and could attack (untapped, not summoning
-      # sick, not a defender) has to be declared as an attacker; checked when leaving declare attackers.
+      # Checked when leaving declare attackers, against everything declared.
       def validate_attackers!(active_player)
-        game.battlefield.creatures.each do |creature|
-          next unless creature.controller == active_player && creature.must_attack?
-          next if attacking?(creature) || creature.tapped? || creature.summoning_sick? || !creature.can_attack?
+        reason = attack_set_illegal_reason(active_player, @attacks.map(&:attacker))
+        raise IllegalAttack, reason if reason
+      end
 
-          raise IllegalAttack, "#{creature.name} attacks each combat if able"
+      # The rules that depend on the whole set of attackers, for a set that may only be proposed so far
+      # (`Actions::DeclareAttackers` checks a proposal with this before declaring anything):
+      # - Rule 508.1d: a creature that "attacks each combat if able" (goad, `must_attack?`) and could attack
+      #   (untapped, not summoning sick, not a defender) has to be among them.
+      # - Rule 508.1c: "can't attack alone".
+      def attack_set_illegal_reason(active_player, attackers)
+        forced = game.battlefield.creatures.find do |creature|
+          creature.controller == active_player && creature.must_attack? && !attackers.include?(creature) &&
+            !creature.tapped? && !creature.summoning_sick? && creature.can_attack?
+        end
+        return "#{forced.name} attacks each combat if able" if forced
+
+        "#{attackers.first.name} can't attack alone" if attackers.one? && attackers.first.cant_attack_alone?
+      end
+
+      # Why +active_player+ can't attack with exactly these `[attacker, target]` pairs (on top of anything
+      # already attacking), or nil if they can. Each pair must be a legal `Actions::DeclareAttacker`, and the
+      # set as a whole must pass `attack_set_illegal_reason`.
+      def proposed_attacks_illegal_reason(active_player, pairs)
+        attackers = pairs.map(&:first)
+        return "#{attackers.find { |a| attackers.count(a) > 1 }.name} can attack only once" if attackers.uniq.size != attackers.size
+
+        pairs.each do |attacker, target|
+          action = Actions::DeclareAttacker.new(game: game, player: active_player, attacker: attacker, target: target)
+          reason = action.illegal_reason
+          return reason if reason
         end
 
-        # Rule 508.1c: "can't attack alone" is checked against everything declared as an attacker.
-        attackers = @attacks.map(&:attacker)
-        if attackers.one? && attackers.first.cant_attack_alone?
-          raise IllegalAttack, "#{attackers.first.name} can't attack alone"
-        end
+        attack_set_illegal_reason(active_player, (@attacks.map(&:attacker) + attackers).uniq)
       end
 
       # Rule 509.1c: checked once all blockers are declared.
       def validate_blocks!
-        @attacks.each do |attack|
-          if attack.attacker.must_be_blocked? && attack.blockers.empty? && any_possible_blocker?(attack)
-            raise IllegalBlock, "#{attack.attacker.name} must be blocked if able"
+        reason = block_set_illegal_reason(@attacks.to_h { |attack| [attack, attack.blockers] })
+        raise IllegalBlock, reason if reason
+      end
+
+      # The rules that depend on the whole set of blocks (rule 509.1c), for `{ attack => blockers }` that may
+      # only be proposed so far (`Actions::DeclareBlockers` checks a proposal with this before declaring
+      # anything): "must be blocked if able", menace, and "can't block alone" (checked per player, against
+      # everything that player blocks with).
+      def block_set_illegal_reason(blocks)
+        blocks.each do |attack, blockers|
+          if attack.attacker.must_be_blocked? && blockers.empty? && any_possible_blocker?(attack)
+            return "#{attack.attacker.name} must be blocked if able"
           end
-          if attack.attacker.menace? && attack.blockers.count == 1
-            raise IllegalBlock, "#{attack.attacker.name} has menace and can't be blocked except by two or more creatures"
+          if attack.attacker.menace? && blockers.count == 1
+            return "#{attack.attacker.name} has menace and can't be blocked except by two or more creatures"
           end
         end
 
-        # Rule 509.1c: "can't block alone" is checked against everything a player declared as a blocker.
-        @attacks.flat_map(&:blockers).uniq.group_by(&:controller).each_value do |blockers|
-          if blockers.one? && blockers.first.cant_block_alone?
-            raise IllegalBlock, "#{blockers.first.name} can't block alone"
+        alone = blocks.values.flatten.uniq.group_by(&:controller).values.find { |blockers| blockers.one? && blockers.first.cant_block_alone? }
+        "#{alone.first.name} can't block alone" if alone
+      end
+
+      # Why +defending_player+ can't block with exactly these `[blocker, attacker]` pairs (on top of any
+      # blocks already declared), or nil if they can. Each pair is checked as `illegal_block_reason` would as
+      # it is declared, counting the earlier pairs, then the attacks +defending_player+ defends are checked
+      # as a whole with `block_set_illegal_reason`.
+      def proposed_blocks_illegal_reason(defending_player, pairs)
+        return "the same block is proposed twice" if pairs.uniq.size != pairs.size
+
+        proposed = Hash.new { |hash, attack| hash[attack] = [] }
+        pairs.each do |blocker, attacker|
+          return "#{defending_player.inspect} does not control #{blocker.name}" unless blocker.controller == defending_player
+
+          reason = illegal_block_reason(attacker: attacker, blocker: blocker)
+          return reason if reason
+
+          attack = attack_for_attacker(attacker)
+          if attacks_blocked_by(blocker).count + proposed.count { |_, blockers| blockers.include?(blocker) } >= blocker.maximum_attackers_blocked
+            return "#{blocker.name} can't block that many attackers"
           end
+          if attacker.maximum_blockers && attack.blockers.count + proposed[attack].count >= attacker.maximum_blockers
+            return "#{attacker.name} can't be blocked by more than #{attacker.maximum_blockers} creature#{'s' unless attacker.maximum_blockers == 1}"
+          end
+
+          proposed[attack] << blocker
         end
+
+        defended = @attacks.select { |attack| attack.defending_player == defending_player }
+        block_set_illegal_reason(defended.to_h { |attack| [attack, attack.blockers + proposed.fetch(attack, [])] })
+      end
+
+      # The attacks +player+ is defending: what `Actions::DeclareBlockers` lets them block.
+      def attacks_against(player)
+        @attacks.select { |attack| attack.defending_player == player }
+      end
+
+      # Whether +player+ has made their combined attack or block declaration (`Actions::DeclareAttackers`,
+      # `Actions::DeclareBlockers`) this combat, so `Game#legal_actions` doesn't offer it again.
+      def assignment_made?(kind, player)
+        assignments_made.include?([kind, player])
+      end
+
+      def assignment_made!(kind, player)
+        assignments_made << [kind, player]
+      end
+
+      # Why +attacker+ can't divide its combat damage as +assignment+ (`{ recipient => amount }`), or nil if it
+      # can. The check `assign_combat_damage` makes, without making the assignment.
+      def damage_assignment_illegal_reason(attacker, assignment)
+        attack = attack_for_attacker(attacker)
+        return "#{attacker.name} isn't attacking" unless attack
+
+        attack.assignment_illegal_reason(assignment, pending_from_chosen_assignments(except: attack))
+      end
+
+      # How +attacker+'s damage is divided if its controller doesn't choose (rule 510.1c's default: lethal to
+      # each blocker in order, the rest to the last blocker or, with trample, to what it attacks).
+      def default_damage_assignment(attacker)
+        attack = attack_for_attacker(attacker)
+        attack.default_damage_assignments(pending_from_chosen_assignments(except: attack))
       end
 
       # Rule 510.5: lets the attacking player choose how a blocked attacker divides its damage
@@ -325,6 +410,10 @@ module Magic
       end
 
       private
+
+      def assignments_made
+        @assignments_made ||= []
+      end
 
       # Whether some creature could block this attack as things stand (rule 509.1c).
       def any_possible_blocker?(attack)
