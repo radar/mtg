@@ -62,6 +62,52 @@ RSpec.describe Magic::GameRunner, "rolling back a rejected action" do
     runner.step!
   end
 
+  describe "Game#run! after a rollback" do
+    # Plays like FirstLegalAgent, except that its first decision is an illegal one: a land "played" from the top
+    # of its library, which the runner rejects and rolls back.
+    let(:agent_class) do
+      Class.new(Magic::Agents::FirstLegalAgent) do
+        attr_reader :rejections
+
+        def choose_action(game, legal_actions)
+          return super if @tried_illegal
+
+          @tried_illegal = true
+          player = game.priority_player
+          Magic::Actions::PlayLand.new(game: game, player: player, card: player.library.first)
+        end
+
+        def action_rejected(_game, _action, _error)
+          @rejections = rejections.to_i + 1
+        end
+      end
+    end
+
+    it "returns the game that was actually played, a different object from the one it was called on" do
+      agent = agent_class.new
+      p1.agent = agent
+      p2.agent = agent
+
+      finished_game = game.run!(max_actions: 2_000)
+
+      expect(agent.rejections).to eq(1)
+      expect(finished_game).not_to equal(game)
+      expect(finished_game).to be_over
+      expect(finished_game.players.one?(&:lost?)).to be(true)
+    end
+
+    it "leaves references taken before run! stale: frozen at the rollback, not part of the game played" do
+      p1.agent = agent_class.new
+      p2.agent = p1.agent
+
+      finished_game = game.run!(max_actions: 2_000)
+
+      expect(game).not_to be_over
+      expect([p1, p2].none?(&:lost?)).to be(true)
+      expect(finished_game.players).not_to include(satisfy { |player| player.equal?(p1) || player.equal?(p2) })
+    end
+  end
+
   it "re-raises once an agent's actions are rejected more than max_rejections times in a row" do
     p1.agent = Magic::Agents::ScriptedAgent.new(answers: [cast, [shock]])
     runner = described_class.new(game: game, max_rejections: 0)

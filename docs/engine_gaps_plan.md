@@ -232,6 +232,14 @@ as it is answered (targets are still validated together by `targeting`, which ga
 checks for `UnlockDoor`, `Ninjutsu`, `Suspend` and `TurnFaceUp` (they only get the early priority check).
 Details: `docs/engine_notes.md`, "Action Legality".
 
+After a rollback the runner keeps playing the Marshal copy, and `Game#run!` returns that new `Game`
+(decided 2026-12-14; specs pin it down). Follow-up:
+
+- **Two-phase preparation**: record answers without changing the game, then apply every cost and payment
+  at the end (rule 601.2 order). A bad answer then changes nothing, so asking again is always safe and the
+  per-action Marshal snapshot is only needed for failures during the final payment. Makes Gap 4's
+  re-asking and this rollback compatible, and removes the copy cost.
+
 The original plan:
 
 `docs/engine_notes.md` (Action Legality): `illegal_reason` runs after costs are paid, so an illegal cast

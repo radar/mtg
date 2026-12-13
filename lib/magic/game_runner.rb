@@ -35,10 +35,12 @@ module Magic
   # with Marshal (as arena's `Table` does). If the action is rejected -- an illegal
   # proposal, an answer the action refuses (`InvalidAnswer`), a cost it can't pay, or the
   # final legality check in `Turn#take_action` -- the runner carries on from that copy, so
-  # nothing half-paid is left behind, and tells the agent (`Agent#action_rejected`). The
-  # copy is a different `Game` object: `#call` (and so `Game#run!`) returns the game the
-  # runner finished with, which is not the one passed in once anything has been rolled
-  # back. More than `max_rejections` rejections in a row re-raise the last error, so an
+  # nothing half-paid is left behind, and tells the agent (`Agent#action_rejected`).
+  #
+  # Contract: after any rollback, the game being played is the copy, so the `Game` that
+  # `#call` (and `Game#run!`) returns -- and its players, cards and permanents -- are new
+  # objects. Callers must use that return value (or `#game`), never references taken
+  # before the run: those stay frozen at the moment of the rollback. More than `max_rejections` rejections in a row re-raise the last error, so an
   # agent that keeps choosing the same bad action (or a `legal_actions` bug) still
   # surfaces instead of looping until `max_actions`.
   class GameRunner
