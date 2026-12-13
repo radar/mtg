@@ -25,13 +25,19 @@ module Magic
       end
 
       def illegal_reason
-        return "#{player.inspect} does not control #{planeswalker.name}" if planeswalker.controller != player
-        if !ability.instant_speed? && (reason = sorcery_speed_reason)
-        return "loyalty abilities can only be activated at sorcery speed, but #{reason}"
+        return proposal_illegal_reason if proposal_illegal_reason
+
+        "#{planeswalker.name} does not have enough loyalty" if planeswalker.loyalty + loyalty_change < 0
       end
 
-        return "#{planeswalker.name} has already activated a loyalty ability this turn" if activated_this_turn?
-        return "#{planeswalker.name} does not have enough loyalty" if planeswalker.loyalty + loyalty_change < 0
+      # Everything but the loyalty check: a -X ability's X is chosen in the block, after the proposal is checked.
+      def proposal_illegal_reason
+        return "#{player.inspect} does not control #{planeswalker.name}" if planeswalker.controller != player
+        if !ability.instant_speed? && (reason = sorcery_speed_reason)
+          return "loyalty abilities can only be activated at sorcery speed, but #{reason}"
+        end
+
+        "#{planeswalker.name} has already activated a loyalty ability this turn" if activated_this_turn?
       end
 
       # An ability that divides an amount among its targets ("2 damage divided as you choose among one or two

@@ -25,6 +25,9 @@ module Magic
         "#{card.name} is not in hand" unless in_permitted_zone?(card) && (card.zone.nil? || card.zone.hand?)
       end
 
+      # Paying the cycling cost doesn't move the card, so the whole check can run before it is paid.
+      def proposal_illegal_reason = illegal_reason
+
       def perform
         mana_cost.finalize!(player)
         card.discard!

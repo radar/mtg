@@ -37,6 +37,8 @@ RSpec.describe Magic::Cards::DazzlingTheaterPropRoom do
     it "does not give convoke to your opponent" do
       spell = Card("Courser Of Kruphix", owner: p2)
       p2.hand.add(spell)
+      # A sorcery-speed creature spell must be legal to propose before convoke is even asked about.
+      go_to_main_phase_for!(p2)
 
       expect { p2.cast(card: spell) { _1.convoke(helper) } }.to raise_error(/does not have convoke/)
     end

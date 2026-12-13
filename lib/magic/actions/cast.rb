@@ -182,24 +182,62 @@ module Magic
       end
 
       def illegal_reason
-        return "#{card.name} is a Room, so it is cast as one of its doors" if card.is_a?(Cards::Room) && !casts_as_door?
+        return room_illegal_reason if room_illegal_reason
 
         unless @by_effect
-          return "#{card.name} is a land, and lands are played, not cast" if card.land? && !adventure?
-          return "#{card.name} can't be cast while a spell with split second is on the stack" if game.stack.split_second?
-          return "#{card.name} is already on the stack" if already_on_stack?
-          return "#{card.name} is not in a zone it can be cast from" unless castable_from_current_zone?
+          return casting_illegal_reason if casting_illegal_reason
           return cost_mode_illegal_reason if cost_mode_illegal_reason
           return card.cast_prohibited_reason(player) if card.cast_prohibited_reason(player)
-
-          if !instant_speed? && (reason = sorcery_speed_reason)
-            return "#{card.name} can only be cast at sorcery speed, but #{reason}"
-          end
+          return timing_illegal_reason if timing_illegal_reason
         end
 
+        life_and_limit_illegal_reason
+      end
+
+      # Everything in #illegal_reason but the cost mode's own checks (an escape cost's exiled cards, bestow's
+      # collected evidence: paid in the cost block) and, when a cost paid in that block could grant flash (a
+      # kicker that does, OptionalBehold), the timing check. Both are still checked after payment.
+      def proposal_illegal_reason
+        return room_illegal_reason if room_illegal_reason
+
+        unless @by_effect
+          return casting_illegal_reason if casting_illegal_reason
+          return card.cast_prohibited_reason(player) if card.cast_prohibited_reason(player)
+          return timing_illegal_reason if !may_gain_flash_while_paying? && timing_illegal_reason
+        end
+
+        life_and_limit_illegal_reason
+      end
+
+      def room_illegal_reason
+        "#{card.name} is a Room, so it is cast as one of its doors" if card.is_a?(Cards::Room) && !casts_as_door?
+      end
+
+      def casting_illegal_reason
+        return "#{card.name} is a land, and lands are played, not cast" if card.land? && !adventure?
+        return "#{card.name} can't be cast while a spell with split second is on the stack" if game.stack.split_second?
+        return "#{card.name} is already on the stack" if already_on_stack?
+
+        "#{card.name} is not in a zone it can be cast from" unless castable_from_current_zone?
+      end
+
+      def timing_illegal_reason
+        return if instant_speed?
+
+        reason = sorcery_speed_reason
+        "#{card.name} can only be cast at sorcery speed, but #{reason}" if reason
+      end
+
+      def life_and_limit_illegal_reason
         return "#{player.inspect} cannot pay #{life_payment} life for #{card.name}" if player.life < life_payment
 
         "#{player.inspect} cannot cast any more spells this turn" if player.spell_cast_limit_reached?
+      end
+
+      # A kicker-style cost that grants flash once paid ("If you beheld, you may cast this as though it had flash")
+      # is paid in the cost block, after the proposal is checked.
+      def may_gain_flash_while_paying?
+        kicker_cost.respond_to?(:grants_flash?)
       end
 
       # Triggers that paying a cost sets off (a creature sacrificed as a cost dying) go on the stack before the spell does,

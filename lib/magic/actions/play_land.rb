@@ -37,6 +37,9 @@ module Magic
         "#{player.inspect} cannot play any more lands this turn" unless player.can_play_lands?
       end
 
+      # Playing a land has no cost, so nothing can change between proposing it and playing it.
+      def proposal_illegal_reason = illegal_reason
+
       def perform
         # A land played from an opponent's exile (Valgavoth) comes under the control of whoever plays it.
         # A back face enters as the back face (a spell // land card's land), with the back face's "enters tapped".
