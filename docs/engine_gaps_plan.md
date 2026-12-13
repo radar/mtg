@@ -224,6 +224,16 @@ run (L2) can include cards that create choices.
 
 ## Also needed: legality before costs
 
+**Status (2026-12-14): done** on `engine-gaps/legality-before-costs`. `Action#proposal_illegal_reason` and
+`#check_proposal!` run before the cost block (`Player` helpers) and before the first question
+(`GameRunner#prepare!`); `GameRunner` snapshots the game with Marshal and carries on from the copy when an
+action is rejected, telling the agent through `Agent#action_rejected`. Not done here: checking each target
+as it is answered (targets are still validated together by `targeting`, which gap 1 reworks), and early
+checks for `UnlockDoor`, `Ninjutsu`, `Suspend` and `TurnFaceUp` (they only get the early priority check).
+Details: `docs/engine_notes.md`, "Action Legality".
+
+The original plan:
+
 `docs/engine_notes.md` (Action Legality): `illegal_reason` runs after costs are paid, so an illegal cast
 can leave mana spent or a land tapped. Any agent that isn't scripted (a bot, a fuzzer, a human through
 arena) will hit this. With the question flow, check `illegal_reason` (timing, zone, controller) before the first cost
