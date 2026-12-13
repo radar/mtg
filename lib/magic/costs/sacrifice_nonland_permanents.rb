@@ -18,6 +18,11 @@ module Magic
         choices.count >= amount
       end
 
+      def question(_player, id: :cost)
+        Questions::PickMany.new(id:, prompt: "Choose #{amount} nonland permanents to sacrifice for #{permanent.name}",
+          options: choices.to_a, min: amount)
+      end
+
       def unpayable_reason
         "#{permanent.controller.name} controls fewer than #{amount} nonland permanents" unless can_pay?
       end
