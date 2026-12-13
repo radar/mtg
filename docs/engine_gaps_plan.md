@@ -251,3 +251,56 @@ lands with an `engine_notes.md` update and a `docs/engine_roadmap.md` status lin
 
 - Mulligans and game setup (roadmap H2).
 - Priority shortcuts such as "pass until my main phase": a runner feature, not an engine gap.
+
+## Follow-ups
+
+### Gap 1 (targets)
+
+- Audit the 44 `multi_target?` cards for "up to one" slots. Only Conduct Electricity declares
+  `optional_target_slot?`; the rest ask optional slots as required.
+- Spells that divide damage or counters don't reach the `Distribute` question; only abilities do. The
+  branch is based on `ff3ed2aa`, where `Cast#targeting` takes no `distribution:`. Check again after
+  rebasing on master.
+- `FirstLegalAgent` answers a `Distribute` with no `default` by putting everything on the first option,
+  which breaks `min_each`. Give Gap 1's `Distribute` questions a `default` (Gap 4 added that argument).
+
+### Gap 2 (costs)
+
+- Alternative costs (flashback, Force of Will style, the Flares, energy) aren't asked as questions,
+  because `legal_actions` never builds those casts.
+- There is no `GameRunner` + `ScriptedAgent` spec per cost family; the specs call `answer!` directly.
+- There is no self-play fuzz run (L2) over the new cost families.
+
+### Gap 3 (mana)
+
+- `legal_actions` only offers spells that floating mana can pay for (`Cast#can_perform?` checks the
+  pool). Count untapped mana sources so the tap list is useful.
+- There is no spec for X on a non-mana activated ability (none exists today).
+- The cost parser has no general Phyrexian symbol; only pay-life-for-{B} (K'rrik, `phyrexian_black`) is
+  asked.
+
+### Gap 4 (combat)
+
+- A creature blocking several attackers can't choose how to divide its damage; the engine default
+  applies.
+- Goad is "attacks each combat if able", without "attacks a player other than the goader".
+- Battles can't be chosen as attack targets.
+- Goad and the "alone" rules are tested by stubbing, not with real cards.
+
+### Gap 5 (choices)
+
+- Four choices have no questions: `Choice::MoveToBattlefield` (abstract), `BilboThiefInTheNight::CastChoice`
+  (the cost depends on the chosen spell), and `DisruptorFlute::NameChoice` and `Necromentia::NameChoice`
+  (no list of card names to offer).
+- Optional keywords of unknown kind aren't asked, so `resolve!` uses its defaults: Rhys `remove:`, Sanar
+  `exiles:`, Rootweaver `for_you:`, Desolation of Smaug `mana:`.
+
+### Legality before costs
+
+- Check each target as it is answered.
+- Give `UnlockDoor`, `Ninjutsu`, `Suspend` and `TurnFaceUp` a full early legality check; today they only
+  get the priority check.
+- Implement the bad-answer recovery rule (ask again on a shape error, roll back on an engine error) when
+  Gap 4 and this branch are merged.
+- Two-phase preparation: answers record and don't change the game; costs are paid at the end. This removes
+  the per-action Marshal copy for the normal case.
