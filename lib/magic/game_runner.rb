@@ -9,27 +9,23 @@ module Magic
   # (untap, cleanup), otherwise ask whoever holds priority to choose an action (or pass)
   # from `legal_actions`.
   #
-  # Preparing a chosen action before performing it is not: `#prepare!` fills in the parts
-  # of an action `Game#legal_actions` deliberately leaves blank (see its comment), and it
-  # only knows how to do that for --
-  #   - `ActivateAbility`/`ActivateManaAbility`'s self-tap/self-sacrifice/self-exile costs
-  #     and mana cost (`Player#activate_ability` does the same thing before calling
-  #     `take_action`; neither action's own `#perform` pays its costs),
-  #   - a mana ability with more than one colour choice on top of that (asks
-  #     `Agent#choose_targets`),
-  #   - `Cast`'s mana cost, paid from whatever is already floating (`auto_pay_mana`; the
-  #     agent chose to activate mana abilities first if it needed to, the same as a real
-  #     player would),
-  #   - a single-target spell/ability (asks `Agent#choose_targets` for one target from
-  #     `target_choices`; multi-target spells are not handled),
-  #   - a modal spell that declares `choose_modes` (asks `Agent#choose_targets` for the
-  #     minimum number of modes among those with something to target, then one target
-  #     per target list of each chosen mode), and
-  #   - `Cycle`'s mana cost.
-  # Anything else unpaid (a cost needing a chosen target permanent or card, e.g.
-  # `Costs::Tap`/`Costs::Sacrifice`/`Costs::Discard`) is left to fail exactly the way it
-  # would for a caller that forgot to pay it, since there is no generic cost framework yet
-  # (roadmap G3) to prepare it against.
+  # Preparing a chosen action before performing it is generic too: `#prepare!` asks the
+  # agent (`Agent#answer`) each `Magic::Question` the action still has
+  # (`Action#next_question`), then calls `Action#complete_preparation!`. What an action
+  # asks is the action's business. Today that is --
+  #   - `ActivateManaAbility`: the colour, when the ability offers more than one,
+  #   - `ActivateAbility`/`ActivateManaAbility`: the mana cost; self-tap/self-sacrifice/
+  #     self-exile and finalizing are paid in `complete_preparation!` (neither action's own
+  #     `#perform` pays its costs; `Player#activate_ability` does that for a direct caller),
+  #   - `Cast`: modes (a card that declares `choose_modes`), each chosen mode's target(s),
+  #     a single target, then the mana cost,
+  #   - `Cycle`: the mana cost.
+  # Mana is a `ManaPayment` question that `Agent#answer` answers `:auto` by default (paid
+  # from whatever is already floating; the agent activated mana abilities first if it
+  # needed to, as a real player would).
+  # Anything else unpaid (multi-target spells, X, a cost needing a chosen permanent or card
+  # such as `Costs::Tap`/`Costs::Sacrifice`/`Costs::Discard`) is not asked yet, and fails
+  # the way it would for a caller that forgot it. `docs/engine_gaps_plan.md` covers those.
   #
   # A `Choice` (`Stack#choices`) is answered by asking its controller's agent to
   # `#resolve_choice`; only `ScriptedAgent` has anything to say there today (see
@@ -90,70 +86,15 @@ module Magic
       player.agent || raise("#{player.inspect} has no agent -- set Player#agent before Game#run!")
     end
 
+    # Fill in what Game#legal_actions left blank: ask the agent each question the action
+    # has (`Action#next_question`, see Magic::Question), then let the action pay what has
+    # nothing to decide (`Action#complete_preparation!`). An answer the action rejects
+    # raises Magic::InvalidAnswer.
     def prepare!(action, agent)
-      case action
-      when Actions::ActivateManaAbility
-        prepare_mana_ability_choice!(action, agent)
-        prepare_activate_ability!(action, agent)
-      when Actions::Cast then prepare_cast!(action, agent)
-      when Actions::Cycle then action.mana_cost.auto_pay(player: action.player)
-      when Actions::ActivateAbility then prepare_activate_ability!(action, agent)
+      while (question = action.next_question)
+        action.answer!(question, agent.answer(game, question))
       end
-    end
-
-    # ActivateManaAbility is an ActivateAbility subclass (it resolves immediately instead
-    # of using the stack, see #perform), so its costs -- the {T} cost, almost always --
-    # need paying and finalizing the same way; #prepare_activate_ability! does that.
-    # Neither ActivateAbility#perform nor ActivateManaAbility#perform pays costs
-    # themselves -- Player#activate_ability does that before calling Turn#take_action,
-    # and this is that same step for an action GameRunner built directly.
-    def prepare_mana_ability_choice!(action, agent)
-      choices = action.ability.choices
-      action.choose(agent.choose_targets(game, choices, count: 1).first) if choices.length > 1
-    end
-
-    def prepare_cast!(action, agent)
-      prepare_modes!(action, agent)
-      prepare_single_target!(action, agent)
-      action.auto_pay_mana unless action.mana_cost.zero?
-    end
-
-    def prepare_modes!(action, agent)
-      return unless action.card.respond_to?(:modes_to_choose)
-
-      agent.choose_targets(game, action.available_modes, count: action.min_modes).each do |mode_class|
-        action.choose_mode(mode_class) { |mode| prepare_mode_targets!(mode, agent) }
-      end
-    end
-
-    def prepare_mode_targets!(mode, agent)
-      return unless mode.mode.respond_to?(:target_choices)
-
-      pools = mode.target_choices
-      if mode.mode.respond_to?(:multi_target?) && mode.mode.multi_target?
-        mode.targeting(*pools.map { |pool| agent.choose_targets(game, pool.to_a, count: 1).first })
-      else
-        mode.targeting(*agent.choose_targets(game, pools.to_a, count: 1))
-      end
-    end
-
-    def prepare_single_target!(action, agent)
-      card = action.card
-      return unless card.respond_to?(:target_choices)
-      return if card.respond_to?(:multi_target?) && card.multi_target?
-
-      targets = Array(action.target_choices)
-      action.targeting(agent.choose_targets(game, targets, count: 1).first) unless targets.empty?
-    end
-
-    def prepare_activate_ability!(action, agent)
-      action.pay_self_tap if action.has_cost?(Costs::SelfTap)
-      action.pay_self_sacrifice if action.has_cost?(Costs::SelfSacrifice)
-      action.pay_self_exile if action.has_cost?(Costs::SelfExile)
-      if action.has_cost?(Costs::Mana)
-        action.costs.find { |cost| cost.is_a?(Costs::Mana) }.auto_pay(player: action.player)
-      end
-      action.finalize_costs!(action.player)
+      action.complete_preparation!
     end
   end
 end

@@ -16,6 +16,15 @@ RSpec.describe Magic::Agents::ScriptedAgent do
     expect(agent.resolve_choice(nil, double("choice"))).to eq("third")
   end
 
+  it "answers questions from the queue, except mana, which it pays automatically" do
+    # PickOne goes through choose_targets, so it is scripted as a list, the way target answers always were.
+    agent = described_class.new(answers: [%w[a], true])
+
+    expect(agent.answer(nil, Magic::Questions::PickOne.new(id: :t, options: %w[a b]))).to eq("a")
+    expect(agent.answer(nil, Magic::Questions::ManaPayment.new(id: :mana, cost: { generic: 1 }))).to eq(:auto)
+    expect(agent.answer(nil, Magic::Questions::YesNo.new(id: :kicker))).to be(true)
+  end
+
   it "raises once the scripted answers run out" do
     agent = described_class.new(answers: ["only"])
     agent.choose_action(nil, [])

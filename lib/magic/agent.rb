@@ -43,5 +43,22 @@ module Magic
     def resolve_choice(game, choice)
       raise NotImplementedError, "#{self.class} must implement #resolve_choice"
     end
+
+    # Answer one `Magic::Question` an action is asking (`Action#next_question`); `GameRunner#prepare!` calls
+    # this for every decision an action needs. The kinds that existed as their own methods before questions
+    # did go to them, so an agent that only implements `choose_targets` still works:
+    #   - PickOne: `choose_targets(..., count: 1).first`
+    #   - PickMany: `choose_targets(..., count: question.min)`
+    #   - ManaPayment: `:auto` (the engine picks the mana, as GameRunner always has). Override this to choose
+    #     a payment; `choose_mana_payment` isn't asked yet.
+    # The other kinds (Number, Distribute, YesNo, Order) have no older method, so an agent answers them here.
+    def answer(game, question)
+      case question
+      when Questions::PickOne then choose_targets(game, question.options, count: 1).first
+      when Questions::PickMany then Array(choose_targets(game, question.options, count: question.min))
+      when Questions::ManaPayment then :auto
+      else raise NotImplementedError, "#{self.class} must implement #answer for #{question.class}"
+      end
+    end
   end
 end

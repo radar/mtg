@@ -20,6 +20,19 @@ module Magic
 
       def choose_mana_payment(game, cost, available) = available.first
 
+      # The least it can answer for each kind: the minimum number, everything to the first option, "no",
+      # the order offered. PickOne/PickMany (via #choose_targets: the first options) and ManaPayment (`:auto`)
+      # come from Agent#answer.
+      def answer(game, question)
+        case question
+        when Questions::Number then question.min
+        when Questions::Distribute then { question.options.first => question.total }
+        when Questions::YesNo then false
+        when Questions::Order then question.options
+        else super
+        end
+      end
+
       # `Choice` subclasses each expect a different answer shape (see
       # `lib/magic/choice/*.rb`), and none exposes a generic "options" list
       # to pick a first entry from, so there is no trivial universal answer

@@ -26,7 +26,61 @@ module Magic
       true
     end
 
+    # The decisions (`Magic::Question`s) this action still needs before it can be taken, in the order they
+    # must be asked (rule 601.2: modes, X and optional costs, targets, then cost payment). Built from the
+    # action's current state, so a later question can depend on an earlier answer (a chosen mode's targets);
+    # questions already answered are left out. Subclasses list theirs in the private `#questions`.
+    def open_questions
+      questions.reject { |question| answered_question_ids.include?(question.id) }
+    end
+
+    def next_question
+      open_questions.first
+    end
+
+    # Apply `answer` to `question`, which must be the question #next_question is asking. Raises
+    # `Magic::InvalidAnswer` (an `IllegalAction`) when the answer doesn't fit the question, or when the
+    # action rejects it as it applies it (the errors in #answer_errors).
+    def answer!(question, answer)
+      expected = next_question
+      unless expected&.id == question.id
+        raise InvalidAnswer.new(self, question, "this action is asking #{expected ? expected.id.inspect : 'nothing'}")
+      end
+
+      reason = question.invalid_reason(answer)
+      raise InvalidAnswer.new(self, question, reason) if reason
+
+      begin
+        apply_answer(question, answer)
+      rescue StandardError => e
+        raise unless answer_errors.any? { |error| e.is_a?(error) }
+
+        raise InvalidAnswer.new(self, question, e.message)
+      end
+      answered_question_ids << question.id
+      self
+    end
+
+    # Pays whatever is left with nothing to decide (a {T} or "sacrifice this" cost) and finishes paying, once
+    # every question is answered. `GameRunner#prepare!` calls it after its question loop.
+    def complete_preparation!
+      self
+    end
+
     private
+
+    def questions = []
+
+    def answered_question_ids
+      @answered_question_ids ||= []
+    end
+
+    def apply_answer(question, _answer)
+      raise NotImplementedError, "#{self.class} asked #{question.id.inspect} but can't apply an answer to it"
+    end
+
+    # Errors #apply_answer may raise for an answer the action rejects; #answer! turns them into InvalidAnswer.
+    def answer_errors = []
 
     # Whether +card+ is somewhere its owner may cast or play it from: hand (or graveyard, for
     # flashback), or the top of the library / exile / graveyard when a static ability or emblem

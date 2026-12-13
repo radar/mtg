@@ -311,6 +311,36 @@ module Magic
       def resolve!
         resolve_with_args(ability, target: targets.first, targets: targets, sacrificed: sacrificed, tapped: tapped, x: energy_x || value_for_x, value_for_x: value_for_x, distribution: @distribution)
       end
+
+      # After the questions: the costs with nothing to choose ({T}, "sacrifice/exile this"), then finalizing every
+      # cost. Neither this action's #perform nor ActivateManaAbility's pays costs (Player#activate_ability does,
+      # before take_action), so an action built by Game#legal_actions is paid here.
+      def complete_preparation!
+        pay_self_tap if has_cost?(Costs::SelfTap)
+        pay_self_sacrifice if has_cost?(Costs::SelfSacrifice)
+        pay_self_exile if has_cost?(Costs::SelfExile)
+        finalize_costs!(player)
+        self
+      end
+
+      private
+
+      # Only the mana cost so far. Not asked yet (see docs/engine_gaps_plan.md): targets, X, and costs that need
+      # a chosen permanent or card (Costs::Tap, Sacrifice, Discard, ...).
+      def questions
+        cost = costs.find { |c| c.is_a?(Costs::Mana) }
+        return [] unless cost
+
+        [Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost",cost: cost.cost)]
+      end
+
+      def apply_answer(question, answer)
+        return super unless question.id == :mana
+
+        answer == :auto ? costs.find { |c| c.is_a?(Costs::Mana) }.auto_pay(player: player) : pay_mana(answer)
+      end
+
+      def answer_errors = [Costs::Mana::CannotPay]
     end
   end
 end

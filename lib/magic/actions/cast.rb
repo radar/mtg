@@ -859,6 +859,83 @@ module Magic
 
       private
 
+      # The questions `Action#open_questions` asks, in rule 601.2 order: modes (for a card that declares
+      # `choose_modes`), each chosen mode's targets, the spell's single target, then its mana cost. The mana
+      # question waits until the earlier ones are answered, since modes (escalate) and targets (cost changes
+      # that depend on targets) can change the cost.
+      #
+      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets, X, additional and
+      # optional costs.
+      def questions
+        earlier = [*mode_questions, *mode_target_questions, *single_target_questions]
+        return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
+
+        [*earlier, *mana_questions]
+      end
+
+      def mode_questions
+        return [] unless card.respond_to?(:modes_to_choose)
+
+        [Questions::PickMany.new(id: :modes, prompt: "Choose modes for #{card.name}", options: available_modes,
+          min: min_modes, max: max_modes || min_modes, distinct: !card.respond_to?(:modes_budget))]
+      end
+
+      # One question per chosen mode that targets; a `multi_target?` mode gets one per target list.
+      def mode_target_questions
+        @modes.each_with_index.flat_map do |mode, index|
+          next [] unless mode.mode.respond_to?(:target_choices)
+
+          pools = mode.target_choices
+          if mode.mode.respond_to?(:multi_target?) && mode.mode.multi_target?
+            pools.each_with_index.map do |pool, slot|
+              Questions::PickOne.new(id: [:mode_target, index, slot], prompt: "Choose a target for #{mode.mode.class.name}", options: pool.to_a)
+            end
+          elsif pools.to_a.empty?
+            []
+          else
+            [Questions::PickOne.new(id: [:mode_target, index], prompt: "Choose a target for #{mode.mode.class.name}", options: pools.to_a)]
+          end
+        end
+      end
+
+      def single_target_questions
+        return [] unless card.respond_to?(:target_choices)
+        return [] if card.respond_to?(:multi_target?) && card.multi_target?
+
+        choices = Array(target_choices)
+        return [] if choices.empty?
+
+        [Questions::PickOne.new(id: :target, prompt: "Choose a target for #{card.name}", options: choices)]
+      end
+
+      def mana_questions
+        return [] if mana_cost.zero?
+
+        [Questions::ManaPayment.new(id: :mana, prompt: "Pay #{card.name}'s mana cost", cost: mana_cost.cost)]
+      end
+
+      def apply_answer(question, answer)
+        case question.id
+        in :modes then answer.each { |mode_class| choose_mode(mode_class) }
+        in [:mode_target, index] then @modes[index].targeting(answer)
+        in [:mode_target, index, slot] then answer_mode_target_slot(index, slot, answer)
+        in :target then targeting(answer)
+        in :mana then answer == :auto ? auto_pay_mana : pay_mana(answer)
+        else super
+        end
+      end
+
+      # A multi-target mode is targeted once, with every slot's answer, so its own checks (distinct targets,
+      # `targets_legal?`) see them together.
+      def answer_mode_target_slot(index, slot, answer)
+        slots = (@mode_target_slots ||= {})[index] ||= []
+        slots[slot] = answer
+        mode = @modes[index]
+        mode.targeting(*slots) if slots.compact.size == mode.target_choices.size
+      end
+
+      def answer_errors = [InvalidTarget, InvalidModes, Costs::Mana::CannotPay]
+
       # "When you cast this spell, ...": the card's own `cast_triggers` (it hears no event from hand or the stack).
       # Queued after the spell is on the stack, so they go on above it and resolve first. Casting an adventure half
       # casts the adventure, not the card's permanent face, so its cast triggers don't fire.
