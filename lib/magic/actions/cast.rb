@@ -176,6 +176,7 @@ module Magic
         return false unless castable_from_current_zone?
         return false if !@by_effect && card.cast_prohibited_reason(player)
         return false unless modes_satisfiable?
+        return false unless additional_costs.all? { _1.can_pay?(player) }
         return true if mana_cost.zero?
 
         mana_cost.can_pay?(player)
@@ -328,6 +329,17 @@ module Magic
 
       def auto_pay_mana
         mana_cost.auto_pay(player: player)
+        self
+      end
+
+      # After the questions: the additional costs with nothing to choose ("pay 2 life") are marked paid (they are
+      # paid as the spell is cast, in #perform).
+      def complete_preparation!
+        additional_costs.each do |cost|
+          next if paid_additional_cost?(cost) || !cost.question(player).nil?
+
+          pay_additional_cost!(cost, nil)
+        end
         self
       end
 
@@ -503,12 +515,7 @@ module Magic
       # "Remove N counters from among creatures you control" additional cost: `payment` is
       # an Array of `[creature, counter_class]` pairs.
       def pay_remove_counters(payment)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::RemoveCountersFromCreatures) }
-        raise "Unknown additional remove-counters cost" unless cost
-
-        cost.pay(player:, payment:)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost("remove-counters", Costs::RemoveCountersFromCreatures), payment)
       end
 
       # "You may sacrifice any number of nonland permanents ... costs {1} less for each": sacrifices `permanents`
@@ -525,56 +532,30 @@ module Magic
       end
 
       def pay_sacrifice(target)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::Sacrifice) }
-        raise "Unknown additional sacrifice cost" unless cost
-
-        cost.pay(payment: target)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost("sacrifice", Costs::Sacrifice), target)
       end
 
       # "Blight N or pay {M}" as an additional cost: `payment` is a creature (to blight)
       # or a mana payment hash (to pay the extra mana instead).
       def pay_blight_or_mana(payment)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::BlightOrMana) }
-        raise "Unknown additional blight-or-mana cost" unless cost
-
-        cost.pay(player:, payment: payment)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost("blight-or-mana", Costs::BlightOrMana), payment)
       end
 
       # "Forage [or pay {M}]" as an additional cost: `payment` is three graveyard cards, a Food, or (for
       # "or pay") a mana payment hash.
       def pay_forage(payment)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::Forage) || additional_cost.is_a?(Costs::ForageOrMana) }
-        raise "Unknown additional forage cost" unless cost
-
-        cost.pay(player:, payment:)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost("forage", Costs::Forage, Costs::ForageOrMana), payment)
       end
 
-      # Pays whichever additional cost is a `cost_class` through its own `pay(player:, payment:)`
-      # (Stir Up Trouble's `Costs::SacrificeOrMana`).
+      # Pays whichever additional cost is a `cost_class` with `payment` (Stir Up Trouble's `Costs::SacrificeOrMana`).
       def pay_additional_cost(cost_class, payment)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(cost_class) }
-        raise "Unknown additional #{cost_class} cost" unless cost
-
-        cost.pay(player:, payment: payment)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost(cost_class, cost_class), payment)
       end
 
       # "Behold a <type> [and exile it] [or pay {M}]" as an additional cost: `payment` is the
       # permanent or card to behold, or a mana payment hash for the "or pay" alternative.
       def pay_behold(payment)
-        cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::Behold) }
-        raise "Unknown additional behold cost" unless cost
-
-        cost.pay(player:, payment:)
-        @paid_additional_costs << cost
-        self
+        pay_additional_cost!(find_additional_cost("behold", Costs::Behold), payment)
       end
 
       # "Blight X" as an additional cost: put X -1/-1 counters on `creature` (X up to the greatest
@@ -599,19 +580,12 @@ module Magic
       end
 
       def pay_discard(payment)
-        if payment.is_a?(Array)
-          cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::DiscardCards) }
-          raise "Unknown additional discard cost" unless cost
+        cost_class = payment.is_a?(Array) ? Costs::DiscardCards : Costs::Discard
+        pay_additional_cost!(find_additional_cost("discard", cost_class), payment)
+      end
 
-          cost.pay(payment: payment)
-        else
-          cost = additional_costs.find { |additional_cost| additional_cost.is_a?(Costs::Discard) }
-          raise "Unknown additional discard cost" unless cost
-
-          cost.pay(player: player, payment: payment)
-        end
-        @paid_additional_costs << cost
-        self
+      def find_additional_cost(description, *cost_classes)
+        additional_costs.find { |cost| cost_classes.any? { cost.is_a?(_1) } } || raise("Unknown additional #{description} cost")
       end
 
       def perform
@@ -864,13 +838,73 @@ module Magic
       # question waits until the earlier ones are answered, since modes (escalate) and targets (cost changes
       # that depend on targets) can change the cost.
       #
-      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets, X, additional and
-      # optional costs.
+      # Rule 601.2b's "will you pay the optional cost" (kicker, bargain, gift, behold) comes after the modes, and
+      # paying it and the additional costs (`Costs::Protocol#question`: what to sacrifice, discard, exile, ...) comes
+      # after the targets, before the mana: some of them change the mana cost ("costs {1} less for each permanent
+      # sacrificed").
+      #
+      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets and X.
       def questions
-        earlier = [*mode_questions, *mode_target_questions, *single_target_questions]
+        earlier = [*mode_questions, *kicker_questions, *mode_target_questions, *single_target_questions,
+                   *kicker_payment_questions, *additional_cost_questions]
         return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
 
         [*earlier, *mana_questions]
+      end
+
+      # Asked only when the optional cost could be paid now.
+      def kicker_questions
+        cost = kicker_cost
+        return [] unless cost.respond_to?(:question) && !cost.paid? && cost.can_pay?(player)
+
+        [Questions::YesNo.new(id: :kicker, prompt: "Pay #{card.name}'s optional additional cost?")]
+      end
+
+      def kicker_payment_questions
+        return [] unless @paying_kicker
+
+        question = kicker_cost.question(player, id: :kicker_payment)
+        question ? [question] : []
+      end
+
+      def additional_cost_questions
+        additional_costs.each_with_index.filter_map do |cost, index|
+          next if paid_additional_cost?(cost)
+
+          cost.question(player, id: [:additional_cost, index])
+        end
+      end
+
+      def paid_additional_cost?(cost) = @paid_additional_costs.any? { _1.equal?(cost) }
+
+      # Pays an additional cost through the cost protocol, from an answer or a `pay_*` method. A cost whose question
+      # leads to another (forage, then which cards) counts as paid once the last answer is in.
+      def pay_additional_cost!(cost, payment)
+        return pay_sacrifice_any(payment) if cost.is_a?(Costs::SacrificeAny)
+
+        cost.pay_answer(player, payment)
+        @paid_additional_costs << cost unless cost.respond_to?(:awaiting_answer?) && cost.awaiting_answer?
+        self
+      end
+
+      def answer_kicker(answer)
+        @paying_kicker = answer
+        pay_kicker_answer(nil) if answer && kicker_cost.question(player).nil?
+      end
+
+      def pay_kicker_answer(answer)
+        kicker_cost.pay_answer(player, answer)
+        @paying_kicker = false unless kicker_cost.respond_to?(:awaiting_answer?) && kicker_cost.awaiting_answer?
+      end
+
+      # A cost rejecting its answer raises whatever it always has (mostly a RuntimeError with a message); as an
+      # answer to a question it is an InvalidPayment, so `Action#answer!` reports it as an InvalidAnswer.
+      def reporting_invalid_payment
+        yield
+      rescue Costs::InvalidPayment, IllegalAction
+        raise
+      rescue RuntimeError, ArgumentError => e
+        raise Costs::InvalidPayment, e.message
       end
 
       def mode_questions
@@ -920,6 +954,10 @@ module Magic
         in [:mode_target, index] then @modes[index].targeting(answer)
         in [:mode_target, index, slot] then answer_mode_target_slot(index, slot, answer)
         in :target then targeting(answer)
+        in :kicker then answer_kicker(answer)
+        in :kicker_payment | [:kicker_payment, *] then reporting_invalid_payment { pay_kicker_answer(answer) }
+        in [:additional_cost, Integer => index, *]
+          reporting_invalid_payment { pay_additional_cost!(additional_costs.fetch(index), answer) }
         in :mana then answer == :auto ? auto_pay_mana : pay_mana(answer)
         else super
         end
@@ -934,7 +972,7 @@ module Magic
         mode.targeting(*slots) if slots.compact.size == mode.target_choices.size
       end
 
-      def answer_errors = [InvalidTarget, InvalidModes, Costs::Mana::CannotPay]
+      def answer_errors = [InvalidTarget, InvalidModes, Costs::Mana::CannotPay, Costs::InvalidPayment]
 
       # "When you cast this spell, ...": the card's own `cast_triggers` (it hears no event from hand or the stack).
       # Queued after the spell is on the stack, so they go on above it and resolve first. Casting an adventure half

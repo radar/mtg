@@ -19,7 +19,7 @@ module Magic
       end
 
       def pay_answer(player, answer)
-        return Protocol.pay_alternative_mana(mana_cost, player, answer) if answer == Protocol::PAY_MANA
+        return Protocol.pay_alternative_mana(mana_cost, player, answer) if answer == Protocol::PAY_MANA || answer.is_a?(Hash)
 
         pay_forage_answer(player, answer)
       end
