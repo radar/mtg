@@ -94,7 +94,17 @@ Done when: no `multi_target?` card is skipped by `prepare!`; a self-play fuzz ru
 
 ## Gap 2: costs that need a chosen permanent or card
 
-Today: `Costs::Tap`, `Sacrifice`, `SacrificeAnother`, `SacrificeAny`, `Discard`, `DiscardCards`,
+**Status (2026-12-14): items 1–5 done** on `engine-gaps/cost-protocol`. All seven families answer
+`Costs::Protocol` (`lib/magic/costs/protocol.rb`; `question(player, id:)` takes the question id the action
+wants), checked by `spec/costs/protocol_spec.rb`; mana, kickers, behold and gift too. Costs whose answer leads
+to another question (forage, blight X, the behold kicker) answer `awaiting_answer?`. "Or pay {M}" costs offer
+`Costs::Protocol::PAY_MANA`. Specs: `spec/game/integration/cost_questions_spec.rb` (discard, exile from
+graveyard, additional sacrifice, sacrifice kicker, forage, an agent answering). Not done: a fuzz run (L2)
+over these families; alternative costs (flashback, Force of Will, the Flares) as questions, because
+`legal_actions` doesn't build those casts; ScriptedAgent runner specs per family (the specs drive
+`answer!` directly).
+
+Before: `Costs::Tap`, `Sacrifice`, `SacrificeAnother`, `SacrificeAny`, `Discard`, `DiscardCards`,
 `ExileFromGraveyard`, `ReturnLands`, `ReturnPermanent`, `MultiTap`, `Blight`, `Forage`, `RemoveCounter`
 and others each have their own `pay(...)` signature and their own `pay_*` method on `ActivateAbility`
 and `Cast`. `can_pay?` arity is inconsistent (`Costs::Tap#can_pay?(_player, permanent)`). `legal_actions`
