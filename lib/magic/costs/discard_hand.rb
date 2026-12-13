@@ -3,6 +3,8 @@ module Magic
     # "Discard your hand" as a cost. There is nothing to choose, so the hand is discarded when the
     # cost is finalized (an empty hand can still pay it).
     class DiscardHand
+      include Protocol::PaidWhenFinalized
+
       attr_reader :source
 
       def initialize(source)
