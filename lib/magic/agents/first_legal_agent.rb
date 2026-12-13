@@ -18,15 +18,20 @@ module Magic
       # to answer a block decision without picking favourites among targets.
       def choose_blockers(game, attackers) = {}
 
+      # Likewise no creature attacks when asked for a whole attack at once (it still attacks with everything,
+      # one `DeclareAttacker` at a time, since those come first in `legal_actions`).
+      def choose_attackers(game, attackers, targets) = {}
+
       def choose_mana_payment(game, cost, available) = available.first
 
-      # The least it can answer for each kind: the minimum number, everything to the first option, "no",
-      # the order offered. PickOne/PickMany (via #choose_targets: the first options) and ManaPayment (`:auto`)
+      # The least it can answer for each kind: the minimum number, the engine's default division (or
+      # everything to the first option), "no", the order offered. PickOne/PickMany (via #choose_targets: the
+      # first options), Assign (via #choose_blockers/#choose_attackers: nothing) and ManaPayment (`:auto`)
       # come from Agent#answer.
       def answer(game, question)
         case question
         when Questions::Number then question.min
-        when Questions::Distribute then { question.options.first => question.total }
+        when Questions::Distribute then question.default || { question.options.first => question.total }
         when Questions::YesNo then false
         when Questions::Order then question.options
         else super

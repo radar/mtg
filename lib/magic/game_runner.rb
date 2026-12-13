@@ -86,13 +86,25 @@ module Magic
       player.agent || raise("#{player.inspect} has no agent -- set Player#agent before Game#run!")
     end
 
+    # How many times an agent is asked the same question before its rejected answer is raised.
+    ANSWER_ATTEMPTS = 3
+
     # Fill in what Game#legal_actions left blank: ask the agent each question the action
     # has (`Action#next_question`, see Magic::Question), then let the action pay what has
     # nothing to decide (`Action#complete_preparation!`). An answer the action rejects
-    # raises Magic::InvalidAnswer.
+    # (Magic::InvalidAnswer: a menace attacker blocked by one creature, say) leaves the
+    # question unanswered, so it is asked again, up to ANSWER_ATTEMPTS times before the
+    # error is raised.
     def prepare!(action, agent)
       while (question = action.next_question)
-        action.answer!(question, agent.answer(game, question))
+        attempts = 0
+        begin
+          action.answer!(question, agent.answer(game, question))
+        rescue InvalidAnswer
+          attempts += 1
+          retry if attempts < ANSWER_ATTEMPTS
+          raise
+        end
       end
       action.complete_preparation!
     end

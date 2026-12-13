@@ -26,9 +26,19 @@ module Magic
 
     # Choose how to assign blockers to attackers. `attackers` is the list of
     # attacking permanents this agent's creatures may block. Returns a
-    # mapping of `blocker => attacker`.
+    # mapping of `blocker => attacker` (or `blocker => [attackers]` for a
+    # creature that can block several). Asked by `Actions::DeclareBlockers`'
+    # `:blocks` question (see #answer).
     def choose_blockers(game, attackers)
       raise NotImplementedError, "#{self.class} must implement #choose_blockers"
+    end
+
+    # Choose which creatures attack what. `attackers` are the creatures that
+    # could attack, `targets` the players and planeswalkers they could attack.
+    # Returns a mapping of `attacker => target`. Asked by
+    # `Actions::DeclareAttackers`' `:attackers` question (see #answer).
+    def choose_attackers(game, attackers, targets)
+      raise NotImplementedError, "#{self.class} must implement #choose_attackers"
     end
 
     # Choose how to pay a mana cost from the mana currently available.
@@ -51,12 +61,20 @@ module Magic
     #   - PickMany: `choose_targets(..., count: question.min)`
     #   - ManaPayment: `:auto` (the engine picks the mana, as GameRunner always has). Override this to choose
     #     a payment; `choose_mana_payment` isn't asked yet.
+    #   - Assign: `:blocks` goes to `choose_blockers(game, question.choices)`, anything else (`:attackers`) to
+    #     `choose_attackers(game, question.options, question.choices)`.
     # The other kinds (Number, Distribute, YesNo, Order) have no older method, so an agent answers them here.
     def answer(game, question)
       case question
       when Questions::PickOne then choose_targets(game, question.options, count: 1).first
       when Questions::PickMany then Array(choose_targets(game, question.options, count: question.min))
       when Questions::ManaPayment then :auto
+      when Questions::Assign
+        if question.id == :blocks
+          choose_blockers(game, question.choices)
+        else
+          choose_attackers(game, question.options, question.choices)
+        end
       else raise NotImplementedError, "#{self.class} must implement #answer for #{question.class}"
       end
     end
