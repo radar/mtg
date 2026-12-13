@@ -24,6 +24,10 @@ module Magic
         "Discard #{amount} #{noun}"
       end
 
+      # What a `Question` offers (`Choice::Asking`): the cards in hand.
+      def card_choices = player.hand.cards.to_a
+      def cards_choices = card_choices
+
       def resolve!(card: nil, cards: nil)
         chosen = cards || [card]
         raise ArgumentError, "Choose between 1 and #{amount} cards to discard." unless chosen.any? && chosen.size <= amount
@@ -32,6 +36,14 @@ module Magic
         chosen.each(&:move_to_graveyard!)
         remaining = amount - chosen.size
         player.game.add_choice(self.class.new(player: player, actor: @actor, amount: remaining)) if remaining.positive?
+      end
+
+      private
+
+      # One card at least, up to `amount` at a time (the rest is asked again).
+      def pick_range(keyword, _required)
+        size = options_for(keyword).size
+        [1, size].min..[amount, size].min
       end
     end
   end

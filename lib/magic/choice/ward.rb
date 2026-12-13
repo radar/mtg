@@ -26,6 +26,38 @@ module Magic
 
       def discard? = @discard
 
+      def chooser = payer
+
+      # Whether to pay the ward cost, then each part of it (`Choice::Asking`). Declining resolves with
+      # nothing paid, which counters the spell or ability; it isn't skipped.
+      def questions(answers = {})
+        accept = [ACCEPT, Questions::YesNo.new(id: ACCEPT, prompt: "Pay the ward cost? If you don't, it's countered.")]
+        return [accept] if answers[ACCEPT] == false
+
+        pairs = [accept]
+        pairs << [:payment, Questions::ManaPayment.new(id: :payment, cost: { generic: generic })] if generic
+        pairs << [:discard, Questions::PickOne.new(id: :discard, prompt: "Discard a card.", options: payer.hand.cards.to_a)] if discard?
+        if sacrifice_type
+          options = payer.permanents.select { _1.type?(sacrifice_type) }
+          pairs << [:sacrifice, Questions::PickOne.new(id: :sacrifice, prompt: "Sacrifice a #{sacrifice_type}.", options:)]
+        end
+        if (count = sacrifice_nonland || sacrifice_any)
+          options = payer.permanents.to_a
+          options = options.reject(&:land?) if sacrifice_nonland
+          pairs << [:sacrifices, Questions::PickMany.new(id: :sacrifices, prompt: "Sacrifice #{count}.", options:, min: [count, options.size].min)]
+        end
+        pairs
+      end
+
+      def arguments_for(answers)
+        return {} if answers[ACCEPT] == false
+
+        arguments = answers.slice(:discard, :sacrifice, :sacrifices)
+        arguments[:pay_life] = true if life
+        arguments[:payment] = answers[:payment] == :auto ? auto_mana_payment(generic: generic) || {} : answers[:payment] if generic
+        arguments
+      end
+
       def resolve!(payment: {}, pay_life: false, discard: nil, sacrifice: nil, sacrifices: [])
         if paid?(payment, pay_life, discard, sacrifice, sacrifices)
           payer.pay_mana(payment) if generic

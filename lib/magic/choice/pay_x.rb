@@ -17,6 +17,11 @@ module Magic
         cost.auto_pay(player: chooser)
         cost.finalize!(chooser)
       end
+
+      private
+
+      # The most X the chooser's floating mana covers (`Choice::Asking`).
+      def number_max = chooser.mana_pool.values.sum
     end
   end
 end

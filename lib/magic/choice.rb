@@ -2,6 +2,7 @@ module Magic
   class Choice
     include BattlefieldFilters
     include EffectShortcuts
+    include Asking
 
     attr_reader :actor
     def initialize(actor:)
