@@ -15,6 +15,12 @@ module Magic
 
       def choices = source.game.battlefield.controlled_by(source.controller).creatures
 
+      def question(_player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a creature to blight #{amount}", options: choices.to_a)
+      end
+
+      def pay_answer(_player, answer) = pay(payment: answer)
+
       def pay(payment:)
         raise "Invalid creature chosen to blight" unless choices.include?(payment)
 

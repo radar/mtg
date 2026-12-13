@@ -14,6 +14,25 @@ module Magic
 
       def maximum(player) = player.creatures.map(&:toughness).max.to_i
 
+      # Two questions: which creature, then X.
+      def question(player, id: :cost)
+        if @chosen_creature
+          Questions::Number.new(id: [*Array(id), :x], prompt: "Choose X for blight X", min: 0, max: maximum(player))
+        else
+          Questions::PickOne.new(id:, prompt: "Choose a creature to blight X", options: player.creatures.to_a)
+        end
+      end
+
+      def pay_answer(player, answer)
+        return @chosen_creature = answer unless @chosen_creature
+
+        creature = @chosen_creature
+        @chosen_creature = nil
+        pay(player:, payment: [creature, answer])
+      end
+
+      def awaiting_answer? = !@chosen_creature.nil?
+
       def pay(player:, payment:)
         creature, x = payment
         raise "#{creature&.name} isn't a creature #{player.inspect} controls" unless creature&.creature? && creature.controller == player
