@@ -32,7 +32,8 @@ RSpec.describe "Kicker {G} and/or {1}{U}" do
     action = cast_action(card: creature, player: p1)
     action.pay_mana(generic: { red: 1 }, red: 1)
     action.pay_kicker(green: 1) if green
-    action.pay_kicker(generic: { red: 1 }, blue: 1) if blue
+    # The main cost spends both {R}; the {1} of the {1}{U} kicker comes from a {C}.
+    action.pay_kicker(generic: { colorless: 1 }, blue: 1) if blue
     game.take_action(action)
     game.settle!
   end

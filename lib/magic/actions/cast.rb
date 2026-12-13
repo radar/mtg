@@ -493,6 +493,17 @@ module Magic
         self
       end
 
+      # A mana kicker (or entwine, modelled as one) paid with `pay_kicker` only records the payment; the mana leaves the
+      # pool here, alongside the spell's own mana cost. Other kicker-like costs (Bargain, behold, gift) pay themselves.
+      def finalize_kicker_mana!
+        case kicker_cost
+        when Costs::Kicker
+          kicker_cost.finalize!(player) if !kicker_cost.zero? && kicker_cost.paid?
+        when Costs::MultipleKickers
+          kicker_cost.finalize!(player)
+        end
+      end
+
       # Offspring costs: the card's own, then any a static ability grants as it's cast
       # (Zinnia, Valley's Voice). Each is a separate additional cost, and each one
       # paid makes its own token copy.
@@ -679,6 +690,7 @@ module Magic
         mana_cost.finalize!(player)
         @paid_additional_costs.each { |cost| cost.finalize!(player) if cost.is_a?(Costs::PayLife) }
         paid_offspring_costs.each { |cost| cost.finalize!(player) }
+        finalize_kicker_mana!
         player.pay_energy!(card.replicate_energy * @replicated) if @replicated && card.replicate_energy
         gain_haste_on_resolve! if card.creature? && card.haste_mana_spent?
         player.consume_spell_cast!

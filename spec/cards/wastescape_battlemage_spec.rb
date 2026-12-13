@@ -22,7 +22,8 @@ RSpec.describe Magic::Cards::WastescapeBattlemage do
     action = cast_action(card: mage, player: p1)
     action.pay_mana(colorless: 1, generic: { red: 1 })
     action.pay_kicker(green: 1) if green
-    action.pay_kicker(generic: { red: 1 }, blue: 1) if blue
+    # The main cost already spends the {R}; the {1} of the {1}{U} kicker comes from the second {C}.
+    action.pay_kicker(generic: { colorless: 1 }, blue: 1) if blue
     game.take_action(action)
     game.settle!
   end
@@ -82,6 +83,12 @@ RSpec.describe Magic::Cards::WastescapeBattlemage do
     expect([first.class, second.class]).to contain_exactly(described_class::ExileChoice, described_class::BounceChoice)
     expect(exiled_names.size).to eq(1)
     expect(p2_hand_names).to eq(["Grizzly Bears"])
+  end
+
+  it "spends the mana of both kickers from the pool" do
+    cast_mage(green: true, blue: true)
+
+    expect(p1.mana_pool.values.sum).to eq(0)
   end
 
   it "forgets the kickers once the spell has resolved" do

@@ -54,4 +54,10 @@ RSpec.describe Magic::Cards::Gravedig do
     expect(zombies(p1).size).to eq(1)
     expect(p1.hand.cards).to include(dead_bears)
   end
+
+  it "spends the entwine mana from the pool" do
+    cast(entwine: true, modes: [[described_class::CreateZombie, p1], [described_class::ReturnCreature, dead_bears]])
+
+    expect(p1.mana_pool.values.sum).to eq(0)
+  end
 end

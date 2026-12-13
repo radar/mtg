@@ -33,6 +33,11 @@ module Magic
         @options = @costs.map { |cost| Kicker.new(cost.dup) }
       end
 
+      # Spends the mana of every option that was paid (`Actions::Cast` calls this as the spell is cast).
+      def finalize!(player)
+        options.each { |option| option.finalize!(player) if option.paid? }
+      end
+
       private
 
       def same_colors?(option, payment)
