@@ -222,6 +222,21 @@ card, a "you may pay {2}" trigger and a modal-on-resolution choice, all answered
 Done when: `FirstLegalAgent` can answer every `Choice` subclass (C2c's last open item), and the fuzz
 run (L2) can include cards that create choices.
 
+**Status (2026-12-14): done, branch `engine-gaps/choice-questions`.** As built, it differs from the plan above:
+
+- There are 1,014 `Choice` subclasses, not 95: most are defined inside card files.
+- Questions are not declared per class. `Choice::Asking` (`lib/magic/choice/asking.rb`) reads the keywords off
+  `resolve!` and asks each one according to its name (`KINDS`). For a `resolve!(**args)` that passes its
+  arguments to `super`, it reads the nearest ancestor's keywords instead.
+- A "you may" choice (`Choice::May`, a `may?` of its own, or a `resolve!` with no keywords) asks `ACCEPT`
+  first. Answering false declines it through `game.skip_choice!`.
+- Scry, surveil, ward, forage, discard and the unless-pay choices override `questions` with their own shapes.
+- `.question_gaps` checks a class without building an instance. `spec/game/choice_questions_coverage_spec.rb`
+  runs it over every subclass.
+- Four choices are known gaps: `MoveToBattlefield` (abstract), Bilbo's cast choice (its cost depends on the
+  spell chosen) and two "name a card" choices.
+- Optional keywords whose kind isn't known are not asked; `resolve!` uses their defaults.
+
 ## Also needed: legality before costs
 
 `docs/engine_notes.md` (Action Legality): `illegal_reason` runs after costs are paid, so an illegal cast
