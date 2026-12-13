@@ -3,6 +3,8 @@ module Magic
     # "Pay {E}" (or {E}{E}) as a cost: the energy is paid when the cost is finalized, and only a player with enough
     # energy can pay it.
     class PayEnergy
+      include Protocol::PaidWhenFinalized
+
       attr_reader :source, :amount
 
       def initialize(source, amount: 1)

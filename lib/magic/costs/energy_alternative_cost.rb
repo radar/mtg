@@ -14,6 +14,8 @@ module Magic
         @paid = false
       end
 
+      include Protocol::PaidWhenFinalized
+
       def zero? = false
 
       def grants_flash? = @grants_flash

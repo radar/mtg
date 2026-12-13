@@ -12,6 +12,12 @@ module Magic
 
       def can_pay?(_player = source.controller) = true
 
+      def question(player, id: :cost)
+        Questions::Number.new(id:, prompt: "Choose X: the energy to pay", min: 0, max: player.energy)
+      end
+
+      def pay_answer(_player, answer) = pay(payment: answer)
+
       def pay(payment:)
         raise IllegalAction.new(nil, "not enough energy to pay #{payment}") if payment > source.controller.energy
 
