@@ -10,8 +10,11 @@ module Magic
     class ScriptedAgent < Agent
       class OutOfAnswers < StandardError; end
 
-      def initialize(answers: [])
+      # `payments:` answers ManaPayment questions, in order, from a queue of their own (so scripts written
+      # before payments were asked don't need one); once it's empty, payments are `:auto`.
+      def initialize(answers: [], payments: [])
         @answers = answers.dup
+        @payments = payments.dup
       end
 
       def choose_action(game, legal_actions) = next_answer
@@ -25,10 +28,12 @@ module Magic
       def resolve_choice(game, choice) = next_answer
 
       # PickOne/PickMany go through #choose_targets (one scripted answer each, as before questions existed),
-      # and ManaPayment is paid automatically without using one. Every other kind takes the next answer as is.
+      # and ManaPayment takes the next `payments:` entry (`:auto` once there are none). Every other kind,
+      # X included, takes the next answer as is.
       def answer(game, question)
         case question
-        when Questions::PickOne, Questions::PickMany, Questions::ManaPayment then super
+        when Questions::ManaPayment then @payments.empty? ? :auto : @payments.shift
+        when Questions::PickOne, Questions::PickMany then super
         else next_answer
         end
       end

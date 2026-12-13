@@ -860,17 +860,51 @@ module Magic
       private
 
       # The questions `Action#open_questions` asks, in rule 601.2 order: modes (for a card that declares
-      # `choose_modes`), each chosen mode's targets, the spell's single target, then its mana cost. The mana
-      # question waits until the earlier ones are answered, since modes (escalate) and targets (cost changes
-      # that depend on targets) can change the cost.
+      # `choose_modes`), X (601.2b), each chosen mode's targets, the spell's single target, whether to pay life
+      # for each {B} that allows it (Phyrexian mana, K'rrik), then its mana cost. The mana question waits until
+      # the earlier ones are answered, since modes (escalate), X, targets (cost changes that depend on targets)
+      # and life paid for {B} all change the cost.
       #
-      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets, X, additional and
+      # Not asked yet (see docs/engine_gaps_plan.md): a `multi_target?` spell's targets, additional and
       # optional costs.
       def questions
-        earlier = [*mode_questions, *mode_target_questions, *single_target_questions]
+        earlier = [*mode_questions, *x_questions, *mode_target_questions, *single_target_questions, *black_life_questions]
         return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
 
         [*earlier, *mana_questions]
+      end
+
+      # X is asked only when nothing chose it already (`value_for_x:` at construction).
+      def x_questions
+        return [] unless @value_for_x.nil? && mana_cost.is_a?(Costs::Mana) && mana_cost.cost.key?(:x)
+
+        [x_question(mana_cost, card, prompt: "Choose X for #{card.name}")]
+      end
+
+      # Sets X as `value_for_x:` would have: the cost owes X per {X} symbol, and chosen modes that read X see it.
+      # `value_for_x` is what everything downstream reads (targets that depend on X, the resolving spell).
+      def choose_x!(value)
+        @value_for_x = value
+        mana_cost.x = value * card.x_multiplier
+        @modes.each { |mode| mode.mode.x_value = value if mode.mode.respond_to?(:x_value=) }
+      end
+
+      # One yes/no per {B} the spell may pay with 2 life instead (#pay_life_for_black), while the player has the
+      # life for it. Each "yes" takes that {B} out of the cost, so the count is of {B} still owed plus those paid.
+      def black_life_questions
+        return [] unless mana_cost.is_a?(Costs::Mana)
+
+        own = card.respond_to?(:phyrexian_black) ? card.phyrexian_black : 0
+        paid = @black_life.to_i
+        owed = paid + mana_cost.cost[:black].to_i
+        count = static_ability_allows?(:may_pay_life_for_black?) ? owed : [own, owed].min
+        return [] if count.zero?
+
+        (0...count).filter_map do |index|
+          next if !answered_question_ids.include?([:black_life, index]) && player.life < (paid + 1) * 2
+
+          Questions::YesNo.new(id: [:black_life, index], prompt: "Pay 2 life rather than {B} for #{card.name}?")
+        end
       end
 
       def mode_questions
@@ -911,18 +945,24 @@ module Magic
       def mana_questions
         return [] if mana_cost.zero?
 
-        [Questions::ManaPayment.new(id: :mana, prompt: "Pay #{card.name}'s mana cost", cost: mana_cost.cost)]
+        [mana_payment_question(mana_cost, card, prompt: "Pay #{card.name}'s mana cost")]
       end
 
       def apply_answer(question, answer)
         case question.id
         in :modes then answer.each { |mode_class| choose_mode(mode_class) }
+        in :x then choose_x!(answer)
         in [:mode_target, index] then @modes[index].targeting(answer)
         in [:mode_target, index, slot] then answer_mode_target_slot(index, slot, answer)
         in :target then targeting(answer)
-        in :mana then answer == :auto ? auto_pay_mana : pay_mana(answer)
+        in [:black_life, _] then pay_life_for_black(1) if answer
+        in :mana then pay_mana_answer(tap_mana_sources!(answer))
         else super
         end
+      end
+
+      def pay_mana_answer(payment)
+        payment == :auto ? auto_pay_mana : pay_mana(payment)
       end
 
       # A multi-target mode is targeted once, with every slot's answer, so its own checks (distinct targets,
@@ -934,7 +974,7 @@ module Magic
         mode.targeting(*slots) if slots.compact.size == mode.target_choices.size
       end
 
-      def answer_errors = [InvalidTarget, InvalidModes, Costs::Mana::CannotPay]
+      def answer_errors = [InvalidTarget, InvalidModes, *mana_answer_errors]
 
       # "When you cast this spell, ...": the card's own `cast_triggers` (it hears no event from hand or the stack).
       # Queued after the spell is on the stack, so they go on above it and resolve first. Casting an adventure half

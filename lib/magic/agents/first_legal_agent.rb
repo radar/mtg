@@ -18,11 +18,12 @@ module Magic
       # to answer a block decision without picking favourites among targets.
       def choose_blockers(game, attackers) = {}
 
-      def choose_mana_payment(game, cost, available) = available.first
+      # Leaves the mana to the engine (`Costs::Mana#auto_pay`).
+      def choose_mana_payment(game, cost, available) = :auto
 
-      # The least it can answer for each kind: the minimum number, everything to the first option, "no",
-      # the order offered. PickOne/PickMany (via #choose_targets: the first options) and ManaPayment (`:auto`)
-      # come from Agent#answer.
+      # The least it can answer for each kind: the minimum number (X = 0), everything to the first option, "no",
+      # the order offered. PickOne/PickMany (via #choose_targets: the first options) and ManaPayment
+      # (#choose_mana_payment) come from Agent#answer.
       def answer(game, question)
         case question
         when Questions::Number then question.min

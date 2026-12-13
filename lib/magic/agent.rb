@@ -31,8 +31,11 @@ module Magic
       raise NotImplementedError, "#{self.class} must implement #choose_blockers"
     end
 
-    # Choose how to pay a mana cost from the mana currently available.
-    # Returns a payment mapping suitable for `Player#pay_mana`.
+    # Choose how to pay a mana cost (a symbol hash) from the mana currently
+    # available (`{ color => amount }`). Returns any `Questions::ManaPayment`
+    # answer: `:auto`, a payment hash in `pay_mana`'s shape, or either with a
+    # `tap:` list of mana sources to activate first. `#answer` asks this for
+    # every ManaPayment question once a subclass defines it.
     def choose_mana_payment(game, cost, available)
       raise NotImplementedError, "#{self.class} must implement #choose_mana_payment"
     end
@@ -49,16 +52,25 @@ module Magic
     # did go to them, so an agent that only implements `choose_targets` still works:
     #   - PickOne: `choose_targets(..., count: 1).first`
     #   - PickMany: `choose_targets(..., count: question.min)`
-    #   - ManaPayment: `:auto` (the engine picks the mana, as GameRunner always has). Override this to choose
-    #     a payment; `choose_mana_payment` isn't asked yet.
+    #   - ManaPayment: `choose_mana_payment(game, question.cost, question.available)`, for an agent that
+    #     implements it (the answer shapes are in `Questions::ManaPayment`); otherwise `:auto`, the engine
+    #     picking the mana as GameRunner always has.
     # The other kinds (Number, Distribute, YesNo, Order) have no older method, so an agent answers them here.
     def answer(game, question)
       case question
       when Questions::PickOne then choose_targets(game, question.options, count: 1).first
       when Questions::PickMany then Array(choose_targets(game, question.options, count: question.min))
-      when Questions::ManaPayment then :auto
+      when Questions::ManaPayment then mana_payment_answer(game, question)
       else raise NotImplementedError, "#{self.class} must implement #answer for #{question.class}"
       end
+    end
+
+    private
+
+    def mana_payment_answer(game, question)
+      return :auto if method(:choose_mana_payment).owner == Agent
+
+      choose_mana_payment(game, question.cost, question.available)
     end
   end
 end

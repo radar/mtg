@@ -25,6 +25,14 @@ RSpec.describe Magic::Agents::ScriptedAgent do
     expect(agent.answer(nil, Magic::Questions::YesNo.new(id: :kicker))).to be(true)
   end
 
+  it "answers mana payments from its own payments: queue, then automatically" do
+    agent = described_class.new(answers: [], payments: [{ green: 1 }])
+    question = Magic::Questions::ManaPayment.new(id: :mana, cost: { green: 1 })
+
+    expect(agent.answer(nil, question)).to eq(green: 1)
+    expect(agent.answer(nil, question)).to eq(:auto)
+  end
+
   it "raises once the scripted answers run out" do
     agent = described_class.new(answers: ["only"])
     agent.choose_action(nil, [])

@@ -2,6 +2,10 @@ module Magic
   class Action
     include ResolvesWithArgs
 
+    # A ManaPayment answer's `tap:` list named a permanent with no usable mana ability (tapped, summoning
+    # sick, or its ability needs a colour the answer didn't give).
+    class UnusableManaSource < StandardError; end
+
     attr_reader :game, :player
 
     def initialize(game:, player:)
@@ -81,6 +85,93 @@ module Magic
 
     # Errors #apply_answer may raise for an answer the action rejects; #answer! turns them into InvalidAnswer.
     def answer_errors = []
+
+    # The errors paying a ManaPayment answer can raise for a bad answer (see #tap_mana_sources!).
+    def mana_answer_errors = [Costs::Mana::CannotPay, UnusableManaSource, Player::UnpayableMana]
+
+    # The question for paying `cost` (a Costs::Mana), with the mana `use` may spend and the permanents that could
+    # be tapped for more while paying.
+    def mana_payment_question(cost, use, prompt:)
+      Questions::ManaPayment.new(id: :mana, prompt: prompt, cost: cost.cost,
+        available: player.spendable_mana_for(use).select { |_color, amount| amount.positive? },
+        options: mana_source_actions.map { |action| action.ability.source }.uniq)
+    end
+
+    # "Choose X" for `cost` (a Costs::Mana with an {X}). The most it allows is what the player could spend on
+    # `use` -- floating mana plus every untapped mana source (#mana_source_actions) -- minus the rest of the cost,
+    # per {X} symbol. That's an upper bound, not a promise: a source that is also part of this cost ({X}, {T})
+    # is counted, and colours aren't checked. Paying too much fails as the cost is paid.
+    def x_question(cost, use, prompt:)
+      rest = cost.cost.except(:x).values.sum
+      max = [(potential_mana(use) - rest) / cost.x_symbols, 0].max
+      Questions::Number.new(id: :x, prompt: prompt, min: 0, max: max)
+    end
+
+    def potential_mana(use)
+      player.spendable_mana_for(use).values.sum + mana_source_actions.sum { |action| mana_amount(action.ability) }
+    end
+
+    # How much mana one activation of `ability` adds. An ability that works its amount out from the game state
+    # can't always answer before it is activated (or before its colour is chosen); count those as one.
+    def mana_amount(ability)
+      ability.mana_produced.values.sum
+    rescue StandardError
+      1
+    end
+
+    # The mana abilities `player` could activate right now to pay a cost: untapped (non-summoning-sick, for a
+    # creature) sources whose only cost is {T}, sacrificing or exiling themselves (lands, mana creatures,
+    # Treasures). An ability that costs mana itself (a filter land) is left out; activate it as its own action.
+    def mana_source_actions
+      player.permanents.flat_map(&:activated_abilities).filter_map do |ability|
+        next unless ability.is_a?(ManaAbility)
+
+        action = Actions::ActivateManaAbility.new(game: game, player: player, ability: ability)
+        next unless action.costs.all? { |cost| [Costs::SelfTap, Costs::SelfSacrifice, Costs::SelfExile].any? { cost.is_a?(_1) } }
+        next unless action.legal?
+        next if action.costs.find { |cost| cost.is_a?(Costs::SelfTap) }&.unpayable_reason
+
+        action
+      end
+    end
+
+    # Activates the mana abilities a ManaPayment answer's `tap:` list names (rule 601.2g: mana abilities may be
+    # activated while paying), then returns the rest of the answer as the payment (`:auto` when nothing else was
+    # given). Every entry is checked before any is activated, so a bad list taps nothing.
+    def tap_mana_sources!(answer)
+      return answer unless answer.is_a?(Hash) && answer.key?(:tap)
+
+      sources = mana_source_actions
+      activations = answer[:tap].map do |entry|
+        permanent, color = entry.is_a?(Array) ? entry : [entry, nil]
+        action = take_mana_source(sources, permanent, color)
+        sources.delete(action)
+        action
+      end
+      activations.each do |action|
+        action.complete_preparation!
+        game.take_action(action)
+      end
+
+      payment = answer.except(:tap)
+      payment.empty? ? :auto : payment
+    end
+
+    def take_mana_source(sources, permanent, color)
+      candidates = sources.select { |action| action.ability.source == permanent }
+      raise UnusableManaSource, "#{permanent.name} has no untapped mana ability to tap" if candidates.empty?
+
+      if color
+        action = candidates.find { |candidate| candidate.ability.choices.include?(color) }
+        raise UnusableManaSource, "#{permanent.name} can't add #{color}" unless action
+
+        action.choose(color)
+      else
+        action = candidates.find { |candidate| candidate.ability.choices.length == 1 }
+        raise UnusableManaSource, "#{permanent.name} adds a choice of mana: name it, as [permanent, colour]" unless action
+      end
+      action
+    end
 
     # Whether +card+ is somewhere its owner may cast or play it from: hand (or graveyard, for
     # flashback), or the top of the library / exile / graveyard when a static ability or emblem

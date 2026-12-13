@@ -34,16 +34,17 @@ module Magic
       private
 
       def questions
-        [Questions::ManaPayment.new(id: :mana, prompt: "Pay #{card.name}'s cycling cost", cost: mana_cost.cost)]
+        [mana_payment_question(mana_cost, mana_cost.for_use, prompt: "Pay #{card.name}'s cycling cost")]
       end
 
       def apply_answer(question, answer)
         return super unless question.id == :mana
 
-        answer == :auto ? mana_cost.auto_pay(player: player) : pay_mana(answer)
+        payment = tap_mana_sources!(answer)
+        payment == :auto ? mana_cost.auto_pay(player: player) : pay_mana(payment)
       end
 
-      def answer_errors = [Costs::Mana::CannotPay]
+      def answer_errors = mana_answer_errors
     end
   end
 end
