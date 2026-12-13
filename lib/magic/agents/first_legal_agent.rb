@@ -32,15 +32,6 @@ module Magic
         else super
         end
       end
-
-      # `Choice` subclasses each expect a different answer shape (see
-      # `lib/magic/choice/*.rb`), and none exposes a generic "options" list
-      # to pick a first entry from, so there is no trivial universal answer
-      # here yet. Script one with `ScriptedAgent` until C2c gives choices a
-      # shared query surface.
-      def resolve_choice(game, choice)
-        raise NotImplementedError, "#{self.class} has no generic answer for #{choice.class}"
-      end
     end
   end
 end

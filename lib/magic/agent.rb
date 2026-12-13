@@ -37,11 +37,24 @@ module Magic
       raise NotImplementedError, "#{self.class} must implement #choose_mana_payment"
     end
 
-    # Answer a pending `Choice` (see `lib/magic/choice.rb` and its
-    # subclasses). Returns whatever `Stack#resolve_choice!` expects for that
-    # choice's kind.
+    # Answer a pending `Choice` (see `lib/magic/choice.rb` and its subclasses). Returns the keyword arguments
+    # for `Stack#resolve_choice!`, or `:skip` to decline it (`Game#skip_choice!`).
+    #
+    # By default the choice is asked one `Magic::Question` at a time (`Choice#next_question`, see
+    # `Choice::Asking`), each answered by `#answer`, so an agent that answers questions answers every choice.
+    # An answer that doesn't fit its question raises `Magic::InvalidAnswer`. `ScriptedAgent` overrides this to
+    # hand back a whole scripted Hash instead.
     def resolve_choice(game, choice)
-      raise NotImplementedError, "#{self.class} must implement #resolve_choice"
+      answers = {}
+      while (pair = choice.next_question(answers))
+        keyword, question = pair
+        value = answer(game, question)
+        reason = question.invalid_reason(value)
+        raise InvalidAnswer.new(choice, question, reason) if reason
+
+        answers[keyword] = value
+      end
+      choice.arguments_for(answers)
     end
 
     # Answer one `Magic::Question` an action is asking (`Action#next_question`); `GameRunner#prepare!` calls

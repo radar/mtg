@@ -10,7 +10,16 @@ RSpec.describe Magic::Agent do
     expect { agent.choose_targets(nil, []) }.to raise_error(NotImplementedError)
     expect { agent.choose_blockers(nil, []) }.to raise_error(NotImplementedError)
     expect { agent.choose_mana_payment(nil, {}, []) }.to raise_error(NotImplementedError)
-    expect { agent.resolve_choice(nil, double("choice")) }.to raise_error(NotImplementedError)
+  end
+
+  it "answers a choice one question at a time and returns resolve!'s arguments" do
+    question = Magic::Questions::PickOne.new(id: :color, options: %i[red green])
+    choice = double("choice")
+    allow(choice).to receive(:next_question) { |answers| answers.empty? ? [:color, question] : nil }
+    allow(choice).to receive(:arguments_for) { |answers| answers }
+    def agent.choose_targets(_game, targets, count: 1) = targets.last(count)
+
+    expect(agent.resolve_choice(nil, choice)).to eq(color: :green)
   end
 
   describe "#answer" do
