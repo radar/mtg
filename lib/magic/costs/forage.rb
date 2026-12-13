@@ -11,6 +11,12 @@ module Magic
 
       def can_pay?(player = source.controller) = player.can_forage?
 
+      include Protocol::Forage
+
+      def question(player, id: :cost) = forage_question(player, id:)
+
+      def pay_answer(player, answer) = pay_forage_answer(player, answer)
+
       def pay(player:, payment:)
         player.forage!(payment)
       end

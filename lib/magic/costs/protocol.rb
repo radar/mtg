@@ -46,6 +46,40 @@ module Magic
         answer == PAY_MANA ? mana.auto_pay(player:) : mana.pay(player:, payment: answer)
         mana.finalize!(player)
       end
+
+      # The PAY_MANA option, when the "or pay {M}" mana could be paid now.
+      def self.mana_option(mana_cost, player)
+        mana_cost && Costs::Mana.new(mana_cost).can_pay?(player) ? [PAY_MANA] : []
+      end
+
+      # Forage (Costs::Forage, ForageOrMana): sacrifice a Food, or pick EXILE_FROM_GRAVEYARD and then which three
+      # graveyard cards to exile.
+      module Forage
+        EXILE_FROM_GRAVEYARD = :exile_three_cards_from_graveyard
+
+        def awaiting_answer? = @exiling_from_graveyard == true
+
+        private
+
+        def forage_question(player, id:, extra_options: [])
+          if awaiting_answer?
+            return Questions::PickMany.new(id: [*Array(id), :cards], prompt: "Choose three cards to exile from your graveyard",
+              options: player.graveyard.cards, min: 3)
+          end
+
+          options = [*player.foods.to_a]
+          options << EXILE_FROM_GRAVEYARD if player.graveyard.count >= 3
+          Questions::PickOne.new(id:, prompt: "Forage: sacrifice a Food or exile three cards from your graveyard",
+            options: options + extra_options)
+        end
+
+        def pay_forage_answer(player, answer)
+          return @exiling_from_graveyard = true if answer == EXILE_FROM_GRAVEYARD
+
+          @exiling_from_graveyard = false
+          player.forage!(answer)
+        end
+      end
     end
   end
 end
