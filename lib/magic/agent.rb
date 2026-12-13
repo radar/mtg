@@ -60,5 +60,12 @@ module Magic
       else raise NotImplementedError, "#{self.class} must implement #answer for #{question.class}"
       end
     end
+
+    # `GameRunner` rejected the action this agent chose (`error` is the `Magic::IllegalAction`,
+    # `Magic::InvalidAnswer` or `Costs::Mana::CannotPay`) and rolled the game back to just before it:
+    # `game` is that restored copy, and the agent is asked to choose again. Nothing to do by default; an
+    # agent that learns from rejections (or reports them) overrides it.
+    def action_rejected(game, action, error)
+    end
   end
 end
