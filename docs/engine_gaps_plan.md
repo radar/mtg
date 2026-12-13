@@ -57,6 +57,12 @@ answer calls, so the ~all specs that drive actions directly keep working.
 
 Done when: `GameRunner#prepare!` has no `case` on action class; existing runner specs pass unchanged.
 
+**Status (2026-12-14): done.** API as built is in `docs/engine_notes.md`, "Questions". Differences from the
+sketch above: an action overrides the private `questions` (not `open_questions`), `apply_answer` and
+`answer_errors`; rejected answers raise `Magic::InvalidAnswer` (an `IllegalAction`) and the runner lets it
+out rather than re-asking; `Distribute` takes `min_each` (default 1); `Agent#answer` answers `ManaPayment`
+with `:auto` (so scripted specs don't change) until gap 3 wires `choose_mana_payment`.
+
 ## Gap 1: multi-target spells and abilities
 
 Today: `prepare_single_target!` returns early for `multi_target?` cards. 44 card files define
