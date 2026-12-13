@@ -4,13 +4,17 @@ module Magic
   module Questions
     # Divide `total` among `options`, as `{ option => amount }`: divided damage or counters, combat damage
     # among blockers. Each option that gets anything gets at least `min_each`.
+    #
+    # `default` is the division the engine would make without being asked (combat damage: lethal to each
+    # blocker in order), when there is one; an agent with no preference can answer with it.
     class Distribute < Question
-      attr_reader :total, :min_each
+      attr_reader :total, :min_each, :default
 
-      def initialize(total:, min_each: 1, **)
+      def initialize(total:, min_each: 1, default: nil, **)
         super(**)
         @total = total
         @min_each = min_each
+        @default = default&.dup
       end
 
       def invalid_reason(answer)

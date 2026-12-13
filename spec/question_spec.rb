@@ -69,6 +69,20 @@ RSpec.describe Magic::Question do
     it { expect(question.invalid_reason(%i[a a b])).to match(/every option exactly once/) }
   end
 
+  describe Magic::Questions::Assign do
+    subject(:question) { described_class.new(id: :blocks, options: %i[a b], choices: %i[x y], max_each: 2) }
+
+    it { expect(question.kind).to eq(:assign) }
+    it { expect(question.invalid_reason({})).to be_nil }
+    it { expect(question.invalid_reason({ a: :x, b: %i[x y] })).to be_nil }
+    it { expect(question.invalid_reason([[:a, :x]])).to match(/expected a Hash/) }
+    it { expect(question.invalid_reason({ c: :x })).to match(/not among the options/) }
+    it { expect(question.invalid_reason({ a: :z })).to match(/not among the choices/) }
+    it { expect(question.invalid_reason({ a: %i[x x] })).to match(/same choice twice/) }
+    it { expect(described_class.new(id: :blocks, options: %i[a], choices: %i[x y]).invalid_reason({ a: %i[x y] })).to match(/at most 1/) }
+    it { expect(described_class.pairs({ a: :x, b: %i[x y] })).to eq([%i[a x], %i[b x], %i[b y]]) }
+  end
+
   it "survives a Marshal round trip" do
     question = Magic::Questions::PickMany.new(id: [:mode_target, 0], prompt: "Pick", options: %i[a b], min: 1)
     copy = Marshal.load(Marshal.dump(question))
