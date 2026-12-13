@@ -20,6 +20,12 @@ module Magic
         player.life >= @life && candidates(player).any?
       end
 
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a card to exile and pay #{@life} life", options: candidates(player).to_a)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "Invalid card chosen for exile cost" unless candidates(player).include?(payment)
 

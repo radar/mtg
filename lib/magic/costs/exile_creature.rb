@@ -19,6 +19,12 @@ module Magic
         candidates(player).any?
       end
 
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a creature to exile for #{source.name}", options: candidates(player))
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise ArgumentError, "#{payment.name} isn't a creature you control" unless candidates(player).include?(payment)
 

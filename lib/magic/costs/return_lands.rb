@@ -14,6 +14,13 @@ module Magic
 
       def can_pay?(_player = nil) = choices.size >= count
 
+      def question(_player, id: :cost)
+        Questions::PickMany.new(id:, prompt: "Choose #{count} lands to return to their owner's hand", options: choices.to_a,
+          min: count)
+      end
+
+      def pay_answer(_player, answer) = pay(payment: answer)
+
       def pay(payment:)
         payment = Array(payment)
         unless payment.uniq.size == count && payment.all? { choices.include?(_1) }

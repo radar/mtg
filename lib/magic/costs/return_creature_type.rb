@@ -15,6 +15,13 @@ module Magic
 
       def can_pay?(_player = nil) = choices.any?
 
+      def question(_player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a creature of type #{type} to return to its owner's hand",
+          options: choices.to_a)
+      end
+
+      def pay_answer(_player, answer) = pay(payment: answer)
+
       def pay(payment:)
         raise "Return one of: #{choices.map(&:name).join(', ')}" unless choices.include?(payment)
 
