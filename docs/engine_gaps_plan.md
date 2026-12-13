@@ -155,6 +155,22 @@ pay-with-tap list taps exactly the named lands.
 
 Done when: an agent can cast an X spell with X > 0, and choose its payment, through the runner.
 
+**Status (2026-12-14): done** (branch `engine-gaps/mana-payment`). As built, see `docs/engine_notes.md`,
+"Questions". Differences from the plan:
+
+- The tap list is activated by the action as it applies the `:mana` answer (`Action#tap_mana_sources!`),
+  not by the runner, so it works for any caller of `answer!`. Only sources whose costs are just {T} /
+  sacrifice / exile themselves can be named; a filter land is still its own action.
+- X's `max` is an upper bound (floating mana plus one activation of each untapped source, colours not
+  checked); a too-large X fails when the mana is paid. `Costs::Mana#auto_pay` now pays a chosen X.
+- Phyrexian is the existing "pay 2 life for {B}" (`pay_life_for_black`: K'rrik, `phyrexian_black`); there
+  is no general Phyrexian symbol in the cost parser yet.
+- Still open: `Game#legal_actions` only offers a spell the *floating* mana can pay for (`Cast#can_perform?`
+  → `Costs::Mana#can_pay?`), so an agent must float at least enough to make it affordable before the tap
+  list helps. Counting untapped sources there is the next step.
+- Not covered by a spec: X on an activated ability (asked the same way; Wizard's Rockets is the only card
+  with one and it is a mana ability).
+
 ## Gap 4: blocks are offered one pair at a time
 
 Today: `legal_actions` emits a `DeclareBlocker` per (attacker, creature) pair. An agent declares blocks
