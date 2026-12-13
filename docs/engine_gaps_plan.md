@@ -233,7 +233,23 @@ checks for `UnlockDoor`, `Ninjutsu`, `Suspend` and `TurnFaceUp` (they only get t
 Details: `docs/engine_notes.md`, "Action Legality".
 
 After a rollback the runner keeps playing the Marshal copy, and `Game#run!` returns that new `Game`
-(decided 2026-12-14; specs pin it down). Follow-up:
+(decided 2026-12-14; specs pin it down).
+
+How `GameRunner` recovers from a bad answer (decided 2026-12-14; implemented once this branch and
+`engine-gaps/combat-questions`, Gap 4's re-ask loop in `prepare!`, are merged together). Choose by where
+the rejection happened:
+
+- **The answer's shape is rejected** (`Question#invalid_reason`): ask the same question again, up to
+  `ANSWER_ATTEMPTS`. Nothing has changed yet, so this is always safe.
+- **`apply_answer` or `perform` raises** (an `InvalidAnswer` wrapping an engine error, `IllegalAction`,
+  `Costs::Mana::CannotPay`): roll back to the snapshot and call `Agent#action_rejected`, up to
+  `max_rejections`. The game may have changed partway through.
+- **The whole action is illegal** (`check_proposal!`): refuse it. Nothing was paid, so there is nothing to
+  roll back.
+- Don't nest the two loops (3×3 attempts). Once two-phase preparation (below) lands, engine rejections
+  become safe to ask again too, and rollback is left only for failures in the final payment.
+
+Follow-up:
 
 - **Two-phase preparation**: record answers without changing the game, then apply every cost and payment
   at the end (rule 601.2 order). A bad answer then changes nothing, so asking again is always safe and the
