@@ -12,6 +12,8 @@ module Magic
         COUNTER = :counter
         GAIN_LIFE = :gain_life
 
+        def modes = { COUNTER => "Put a +1/+1 counter on Trufflesnout", GAIN_LIFE => "You gain 4 life" }
+
         def resolve!(mode:)
           case mode
           when COUNTER

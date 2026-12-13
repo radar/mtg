@@ -29,6 +29,8 @@ module Magic
         TAP = :tap
         UNTAP = :untap
 
+        def modes = { TAP => "Tap target creature", UNTAP => "Untap target creature" }
+
         def resolve!(mode:)
           raise ArgumentError, "unknown mode #{mode.inspect}" unless [TAP, UNTAP].include?(mode)
 

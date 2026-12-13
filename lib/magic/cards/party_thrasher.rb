@@ -33,6 +33,8 @@ module Magic
 
       # "... you may discard a card. If you do, ..."
       class MayDiscardChoice < Magic::Choice::May
+        def card_choices = controller.hand.cards.to_a
+
         def resolve!(card:)
           raise ArgumentError, "#{card.name} is not in your hand" unless controller.hand.include?(card)
 

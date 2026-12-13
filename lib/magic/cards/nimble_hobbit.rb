@@ -36,6 +36,15 @@ module Magic
 
         def choices = foods + (can_pay? ? [PAY] : [])
 
+        # One question: a Food to sacrifice, or :pay (paid automatically).
+        def questions(_answers = {})
+          [[:way, Magic::Questions::PickOne.new(id: :way, prompt:, options: choices)]]
+        end
+
+        def arguments_for(answers)
+          answers[:way] == PAY ? { pay: true } : { sacrifice: answers[:way] }
+        end
+
         def resolve!(sacrifice: nil, pay: false, payment: nil)
           if sacrifice
             raise ArgumentError, "choose one of your Foods" unless foods.include?(sacrifice)

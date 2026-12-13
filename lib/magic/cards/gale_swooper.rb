@@ -9,6 +9,8 @@ module Magic
 
     class GaleSwooper < Creature
       class Choice < Magic::Choice
+        def choices = creatures_you_control
+
         def resolve!(target:)
           target.grant_flying!
         end

@@ -10,7 +10,7 @@ module Magic
       class Choice < Magic::Choice
         def choices
           Magic::Targets::Choices.new(
-            choices: game.battlefield.by_any_type(T::Creature).controlled_by(owner),
+            choices: game.battlefield.by_any_type(T::Creature).controlled_by(controller),
             amount: 1
           )
         end
