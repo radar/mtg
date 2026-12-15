@@ -2,6 +2,10 @@ module Magic
   module Actions
     class ActivateLoyaltyAbility < Action
       include DividedTargeting
+      include TargetQuestions
+
+      # A RuntimeError, as the untyped `raise` it replaces was.
+      class InvalidTarget < RuntimeError; end
 
       attr_reader :ability, :planeswalker, :targets, :x_value
 
@@ -38,7 +42,7 @@ module Magic
       # targets", Ral, Leyline Prodigy) defines `divided_amount` and `max_divided_targets`. The division is chosen here,
       # on activation, as `distribution: { target => amount }`; a single target takes the whole amount by default.
       def targeting(*targets, distribution: nil)
-        raise "Invalid target specified for #{ability}: #{targets}" if ability.respond_to?(:target_choices) && !ability.valid_targets?(*targets)
+        raise InvalidTarget, "Invalid target specified for #{ability}: #{targets}" if ability.respond_to?(:target_choices) && !ability.valid_targets?(*targets)
 
         @distribution = divided_distribution(targets, distribution)
         @targets = targets
@@ -71,6 +75,31 @@ module Magic
         pool[:value_for_x] = x_value if x_value
         pool[:distribution] = @distribution if @distribution
         resolve_with_args(ability, **pool)
+      end
+
+      private
+
+      # Only targets (`TargetQuestions`) so far; a loyalty ability's X is not asked yet.
+      def questions = target_questions
+
+      def apply_answer(question, answer)
+        super unless apply_target_answer(question, answer)
+      end
+
+      def answer_errors = [InvalidTarget, DividedTargeting::InvalidDistribution]
+
+      # TargetQuestions hooks.
+      def target_source = ability
+      def target_pools = ability.target_choices
+      def targets_x = x_value || 0
+      def invalid_target_error = InvalidTarget
+
+      def legal_target_option?(target, slot)
+        ability.legal_target?(target, slot.nil? ? ability.target_choices : ability.target_choices[slot])
+      end
+
+      def apply_targets(targets, distribution)
+        targeting(*targets, distribution:)
       end
     end
   end

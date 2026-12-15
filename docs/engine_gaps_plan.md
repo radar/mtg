@@ -92,6 +92,20 @@ Specs: one runner spec per shape: two different-type slots, "up to two", distinc
 
 Done when: no `multi_target?` card is skipped by `prepare!`; a self-play fuzz run (roadmap L2) can cast them.
 
+**Status (2026-12-14): done, except triggers.** `Actions::TargetQuestions` (`lib/magic/actions/target_questions.rb`)
+is shared by `Cast`, `ActivateAbility` and `ActivateLoyaltyAbility`; details in `docs/engine_notes.md`,
+"Questions". Differences from the plan:
+- Triggered abilities are not actions: their targets are chosen through a pending `Choice` (e.g.
+  `Choice::Targeted`), so they belong with Gap 5, not here.
+- Which multi-target slots are optional was never declared. A slot is optional when its pool includes `nil`
+  (the existing Gollum convention) or the card answers `optional_target_slot?(slot)`; only Conduct
+  Electricity says so so far. The other "up to one" multi-target cards still need auditing: until they do,
+  their optional slot is asked as required.
+- Spells can't divide an amount on this base (`Cast#targeting` has no `distribution:`), so the
+  `Distribute` question is only reached by abilities (Mogg Mob, Ral's loyalty ability).
+- `ActivateAbility` and `ActivateLoyaltyAbility` now ask single targets too (the runner used to activate
+  targeted abilities without any).
+
 ## Gap 2: costs that need a chosen permanent or card
 
 Today: `Costs::Tap`, `Sacrifice`, `SacrificeAnother`, `SacrificeAny`, `Discard`, `DiscardCards`,

@@ -2,6 +2,10 @@ module Magic
   module Actions
     class ActivateAbility < Action
       include DividedTargeting
+      include TargetQuestions
+
+      # A RuntimeError, as the untyped `raise` it replaces was.
+      class InvalidTarget < RuntimeError; end
 
       attr_reader :ability, :costs, :targets, :sacrificed, :tapped, :value_for_x
 
@@ -78,7 +82,7 @@ module Magic
       # An ability that divides an amount among its targets (Mogg Mob) takes `distribution: { target => amount }`; see
       # `Actions::DividedTargeting`.
       def targeting(*targets, distribution: nil)
-        raise "Invalid target specified for #{ability}: #{targets}" unless valid_targets?(*targets)
+        raise InvalidTarget, "Invalid target specified for #{ability}: #{targets}" unless valid_targets?(*targets)
         @distribution = divided_distribution(targets, distribution)
         @targets = targets
         apply_target_cost_reductions!
@@ -325,22 +329,43 @@ module Magic
 
       private
 
-      # Only the mana cost so far. Not asked yet (see docs/engine_gaps_plan.md): targets, X, and costs that need
-      # a chosen permanent or card (Costs::Tap, Sacrifice, Discard, ...).
+      # Targets (`TargetQuestions`), then the mana cost once they are answered (targets can reduce it). Not asked
+      # yet (see docs/engine_gaps_plan.md): X, and costs that need a chosen permanent or card (Costs::Tap,
+      # Sacrifice, Discard, ...).
       def questions
-        cost = costs.find { |c| c.is_a?(Costs::Mana) }
-        return [] unless cost
+        earlier = target_questions
+        return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
 
-        [Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost",cost: cost.cost)]
+        cost = costs.find { |c| c.is_a?(Costs::Mana) }
+        return earlier unless cost
+
+        [*earlier, Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost", cost: cost.cost)]
       end
 
       def apply_answer(question, answer)
+        return if apply_target_answer(question, answer)
         return super unless question.id == :mana
 
         answer == :auto ? costs.find { |c| c.is_a?(Costs::Mana) }.auto_pay(player: player) : pay_mana(answer)
       end
 
-      def answer_errors = [Costs::Mana::CannotPay]
+      def answer_errors = [Costs::Mana::CannotPay, InvalidTarget, DividedTargeting::InvalidDistribution]
+
+      # TargetQuestions hooks.
+      def target_source = ability
+      def target_pools = ability.target_choices
+      def targets_x = value_for_x || 0
+      def invalid_target_error = InvalidTarget
+
+      def legal_target_option?(target, slot)
+        return true unless ability.respond_to?(:legal_target?)
+
+        ability.legal_target?(target, slot.nil? ? ability.target_choices : ability.target_choices[slot])
+      end
+
+      def apply_targets(targets, distribution)
+        targeting(*targets, distribution:)
+      end
     end
   end
 end
