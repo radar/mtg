@@ -12,4 +12,23 @@ RSpec.describe Magic::Agent do
     expect { agent.choose_mana_payment(nil, {}, []) }.to raise_error(NotImplementedError)
     expect { agent.resolve_choice(nil, double("choice")) }.to raise_error(NotImplementedError)
   end
+
+  describe "#answer" do
+    it "sends PickOne and PickMany to choose_targets" do
+      targeter = Class.new(described_class) do
+        def choose_targets(_game, targets, count: 1) = targets.last(count)
+      end.new
+
+      expect(targeter.answer(nil, Magic::Questions::PickOne.new(id: :t, options: %w[a b]))).to eq("b")
+      expect(targeter.answer(nil, Magic::Questions::PickMany.new(id: :t, options: %w[a b c], min: 2))).to eq(%w[b c])
+    end
+
+    it "pays mana automatically" do
+      expect(agent.answer(nil, Magic::Questions::ManaPayment.new(id: :mana, cost: { generic: 1 }))).to eq(:auto)
+    end
+
+    it "raises for the kinds with no older method" do
+      expect { agent.answer(nil, Magic::Questions::YesNo.new(id: :kicker)) }.to raise_error(NotImplementedError)
+    end
+  end
 end

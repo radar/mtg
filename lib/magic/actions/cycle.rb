@@ -30,6 +30,20 @@ module Magic
         card.discard!
         card.cycling_effect!
       end
+
+      private
+
+      def questions
+        [Questions::ManaPayment.new(id: :mana, prompt: "Pay #{card.name}'s cycling cost", cost: mana_cost.cost)]
+      end
+
+      def apply_answer(question, answer)
+        return super unless question.id == :mana
+
+        answer == :auto ? mana_cost.auto_pay(player: player) : pay_mana(answer)
+      end
+
+      def answer_errors = [Costs::Mana::CannotPay]
     end
   end
 end

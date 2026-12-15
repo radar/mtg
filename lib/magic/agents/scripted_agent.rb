@@ -24,6 +24,15 @@ module Magic
 
       def resolve_choice(game, choice) = next_answer
 
+      # PickOne/PickMany go through #choose_targets (one scripted answer each, as before questions existed),
+      # and ManaPayment is paid automatically without using one. Every other kind takes the next answer as is.
+      def answer(game, question)
+        case question
+        when Questions::PickOne, Questions::PickMany, Questions::ManaPayment then super
+        else next_answer
+        end
+      end
+
       private
 
       def next_answer
