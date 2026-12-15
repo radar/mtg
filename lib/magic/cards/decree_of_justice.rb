@@ -32,6 +32,10 @@ module Magic
           super(actor: actor)
         end
 
+        def payment_cost(x = nil) = { generic: x.to_i }
+
+        def auto_pays_without_payment? = true
+
         def resolve!(x:, payment: nil)
           return if x.zero?
 

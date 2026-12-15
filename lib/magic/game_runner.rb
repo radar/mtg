@@ -66,8 +66,8 @@ module Magic
 
     def resolve_pending_choice!
       choice = game.stack.choices.first
-      answer = agent_for(choice.controller).resolve_choice(game, choice)
-      game.resolve_choice!(**answer)
+      answer = agent_for(choice.chooser).resolve_choice(game, choice)
+      answer == :skip ? game.skip_choice! : game.resolve_choice!(**answer)
     end
 
     def take_priority_action!

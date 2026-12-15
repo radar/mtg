@@ -28,6 +28,20 @@ module Magic
         []
       end
 
+      # Accept, then the mana (paid automatically for `:auto`) or the card/permanent to give up; paying life
+      # needs nothing more (`Choice::Asking`).
+      def questions(answers = {})
+        accept = [ACCEPT, accept_question]
+        return [accept] if answers[ACCEPT] == false
+
+        payment = if mana then Questions::ManaPayment.new(id: :payment, prompt:, cost: mana)
+                  elsif discard || sacrifice_type then Questions::PickOne.new(id: :payment, prompt:, options: choices)
+                  end
+        payment ? [accept, [:payment, payment]] : [accept]
+      end
+
+      def auto_pays_without_payment? = true
+
       def resolve!(payment: nil)
         paid = if mana then pay_mana(payment)
                elsif life then pay_life

@@ -40,7 +40,13 @@ RSpec.describe Magic::Agents::FirstLegalAgent do
     end
   end
 
-  it "has no generic answer for a choice" do
-    expect { agent.resolve_choice(nil, double("choice")) }.to raise_error(NotImplementedError)
+  it "answers a choice through its questions (declining a \"you may\")" do
+    choice = double("choice")
+    allow(choice).to receive(:next_question) do |answers|
+      [Magic::Choice::ACCEPT, Magic::Questions::YesNo.new(id: Magic::Choice::ACCEPT)] if answers.empty?
+    end
+    allow(choice).to receive(:arguments_for) { |answers| answers[Magic::Choice::ACCEPT] ? {} : :skip }
+
+    expect(agent.resolve_choice(nil, choice)).to eq(:skip)
   end
 end

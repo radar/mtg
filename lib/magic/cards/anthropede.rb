@@ -29,6 +29,10 @@ module Magic
 
         def choices = hand.cards.to_a
 
+        def payment_cost(_x = nil) = { generic: 2 }
+
+        def auto_pays_without_payment? = true
+
         def resolve!(discard: nil, pay: false, payment: nil)
           if discard
             raise ArgumentError, "#{discard.name} is not in your hand" unless choices.include?(discard)

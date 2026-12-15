@@ -49,7 +49,7 @@ module Magic
         def choices
           Magic::Targets::Choices.new(
             amount: 0..7,
-            choices: source.controller.hand,
+            choices: actor.controller.hand,
           )
         end
       end

@@ -10,6 +10,8 @@ module Magic
     class ChaosSpewer < Creature
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         class MayPayChoice < Magic::Choice::May
+          def payment_cost(_x = nil) = { generic: 2 }
+
           def resolve!(payment: {})
             controller.pay_mana(payment)
           end

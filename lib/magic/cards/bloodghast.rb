@@ -23,6 +23,9 @@ module Magic
       end
 
       class Choice < Magic::Choice::May
+        # Bloodghast itself, returning from the graveyard.
+        def choices = [actor]
+
         def resolve!(target:)
           target.resolve!
         end

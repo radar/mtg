@@ -19,6 +19,8 @@ module Magic
 
       def can_pay? = Costs::Mana.new(mana).can_pay?(payer)
 
+      def auto_pays_without_payment? = true
+
       def resolve!(payment: nil)
         return decline! unless can_pay?
 

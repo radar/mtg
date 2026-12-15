@@ -40,6 +40,8 @@ module Magic
           super(actor: actor)
         end
 
+        def payment_cost(_x = nil) = { generic: 1 }
+
         def resolve!(payment: {})
           controller.pay_mana(payment)
           Magic::CopyEffect.resolve_with_choice!(actor: actor, receiver: @ability, targets: @targets)

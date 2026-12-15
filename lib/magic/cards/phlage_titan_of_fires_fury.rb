@@ -14,7 +14,7 @@ module Magic
       # "it deals 3 damage to any target and you gain 3 life"
       class DamageChoice < Choice::Targeted
         def choice_amount = 1
-        def target_choices = game.any_target
+        def choices = game.any_target
 
         def resolve!(target:)
           deal_damage(3, to: target)
