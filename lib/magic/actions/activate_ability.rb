@@ -327,20 +327,55 @@ module Magic
 
       # Only the mana cost so far. Not asked yet (see docs/engine_gaps_plan.md): targets, X, and costs that need
       # a chosen permanent or card (Costs::Tap, Sacrifice, Discard, ...).
+      # X (when `value_for_x:` didn't choose it), a yes/no per {B} K'rrik lets it pay with 2 life, then the mana.
       def questions
-        cost = costs.find { |c| c.is_a?(Costs::Mana) }
+        cost = mana_cost
         return [] unless cost
 
-        [Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost",cost: cost.cost)]
+        earlier = [*ability_x_questions(cost), *black_life_questions(cost)]
+        return earlier if earlier.any? { |question| !answered_question_ids.include?(question.id) }
+
+        [*earlier, mana_payment_question(cost, cost.for_use, prompt: "Pay the activation cost")]
+      end
+
+      def mana_cost = costs.find { |c| c.is_a?(Costs::Mana) }
+
+      def ability_x_questions(cost)
+        return [] unless @value_for_x.nil? && cost.cost.key?(:x)
+
+        [x_question(cost, cost.for_use, prompt: "Choose X for #{ability.source.name}'s ability")]
+      end
+
+      def black_life_questions(cost)
+        allowed = game.battlefield.static_abilities.any? { _1.respond_to?(:may_pay_life_for_black?) && _1.may_pay_life_for_black?(ability.source, player) }
+        return [] unless allowed
+
+        paid = @black_life_paid.to_i
+        (0...(paid + cost.cost[:black].to_i)).filter_map do |index|
+          next if !answered_question_ids.include?([:black_life, index]) && player.life < 2
+
+          Questions::YesNo.new(id: [:black_life, index], prompt: "Pay 2 life rather than {B} for #{ability.source.name}'s ability?")
+        end
       end
 
       def apply_answer(question, answer)
-        return super unless question.id == :mana
-
-        answer == :auto ? costs.find { |c| c.is_a?(Costs::Mana) }.auto_pay(player: player) : pay_mana(answer)
+        case question.id
+        in :x
+          @value_for_x = answer
+          mana_cost.choose_x!(answer)
+        in [:black_life, _]
+          if answer
+            pay_life_for_black(1)
+            @black_life_paid = @black_life_paid.to_i + 1
+          end
+        in :mana
+          payment = tap_mana_sources!(answer)
+          payment == :auto ? mana_cost.auto_pay(player: player) : pay_mana(payment)
+        else super
+        end
       end
 
-      def answer_errors = [Costs::Mana::CannotPay]
+      def answer_errors = mana_answer_errors
     end
   end
 end

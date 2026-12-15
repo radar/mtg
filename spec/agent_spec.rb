@@ -23,8 +23,17 @@ RSpec.describe Magic::Agent do
       expect(targeter.answer(nil, Magic::Questions::PickMany.new(id: :t, options: %w[a b c], min: 2))).to eq(%w[b c])
     end
 
-    it "pays mana automatically" do
+    it "pays mana automatically for an agent that doesn't choose payments" do
       expect(agent.answer(nil, Magic::Questions::ManaPayment.new(id: :mana, cost: { generic: 1 }))).to eq(:auto)
+    end
+
+    it "asks choose_mana_payment with the cost and the mana available, once an agent defines it" do
+      payer = Class.new(described_class) do
+        def choose_mana_payment(_game, cost, available) = { cost: cost, available: available }
+      end.new
+      question = Magic::Questions::ManaPayment.new(id: :mana, cost: { generic: 1 }, available: { green: 2 })
+
+      expect(payer.answer(nil, question)).to eq(cost: { generic: 1 }, available: { green: 2 })
     end
 
     it "raises for the kinds with no older method" do

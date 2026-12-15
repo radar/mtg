@@ -18,8 +18,8 @@ RSpec.describe Magic::Agents::FirstLegalAgent do
     expect(agent.choose_blockers(nil, %w[attacker])).to eq({})
   end
 
-  it "chooses the first mana payment offered" do
-    expect(agent.choose_mana_payment(nil, { generic: 1 }, [{ green: 1 }, { blue: 1 }])).to eq({ green: 1 })
+  it "leaves mana payment to the engine" do
+    expect(agent.choose_mana_payment(nil, { generic: 1 }, { green: 1, blue: 1 })).to eq(:auto)
   end
 
   describe "#answer" do
