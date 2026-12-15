@@ -224,6 +224,40 @@ run (L2) can include cards that create choices.
 
 ## Also needed: legality before costs
 
+**Status (2026-12-14): done** on `engine-gaps/legality-before-costs`. `Action#proposal_illegal_reason` and
+`#check_proposal!` run before the cost block (`Player` helpers) and before the first question
+(`GameRunner#prepare!`); `GameRunner` snapshots the game with Marshal and carries on from the copy when an
+action is rejected, telling the agent through `Agent#action_rejected`. Not done here: checking each target
+as it is answered (targets are still validated together by `targeting`, which gap 1 reworks), and early
+checks for `UnlockDoor`, `Ninjutsu`, `Suspend` and `TurnFaceUp` (they only get the early priority check).
+Details: `docs/engine_notes.md`, "Action Legality".
+
+After a rollback the runner keeps playing the Marshal copy, and `Game#run!` returns that new `Game`
+(decided 2026-12-14; specs pin it down).
+
+How `GameRunner` recovers from a bad answer (decided 2026-12-14; implemented once this branch and
+`engine-gaps/combat-questions`, Gap 4's re-ask loop in `prepare!`, are merged together). Choose by where
+the rejection happened:
+
+- **The answer's shape is rejected** (`Question#invalid_reason`): ask the same question again, up to
+  `ANSWER_ATTEMPTS`. Nothing has changed yet, so this is always safe.
+- **`apply_answer` or `perform` raises** (an `InvalidAnswer` wrapping an engine error, `IllegalAction`,
+  `Costs::Mana::CannotPay`): roll back to the snapshot and call `Agent#action_rejected`, up to
+  `max_rejections`. The game may have changed partway through.
+- **The whole action is illegal** (`check_proposal!`): refuse it. Nothing was paid, so there is nothing to
+  roll back.
+- Don't nest the two loops (3×3 attempts). Once two-phase preparation (below) lands, engine rejections
+  become safe to ask again too, and rollback is left only for failures in the final payment.
+
+Follow-up:
+
+- **Two-phase preparation**: record answers without changing the game, then apply every cost and payment
+  at the end (rule 601.2 order). A bad answer then changes nothing, so asking again is always safe and the
+  per-action Marshal snapshot is only needed for failures during the final payment. Makes Gap 4's
+  re-asking and this rollback compatible, and removes the copy cost.
+
+The original plan:
+
 `docs/engine_notes.md` (Action Legality): `illegal_reason` runs after costs are paid, so an illegal cast
 can leave mana spent or a land tapped. Any agent that isn't scripted (a bot, a fuzzer, a human through
 arena) will hit this. With the question flow, check `illegal_reason` (timing, zone, controller) before the first cost

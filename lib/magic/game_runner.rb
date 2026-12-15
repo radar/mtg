@@ -30,12 +30,29 @@ module Magic
   # A `Choice` (`Stack#choices`) is answered by asking its controller's agent to
   # `#resolve_choice`; only `ScriptedAgent` has anything to say there today (see
   # `Magic::Agent`), so a game that produces a real choice needs one.
+  #
+  # Rejected actions are rolled back. Before preparing an action the runner copies the game
+  # with Marshal (as arena's `Table` does). If the action is rejected -- an illegal
+  # proposal, an answer the action refuses (`InvalidAnswer`), a cost it can't pay, or the
+  # final legality check in `Turn#take_action` -- the runner carries on from that copy, so
+  # nothing half-paid is left behind, and tells the agent (`Agent#action_rejected`).
+  #
+  # Contract: after any rollback, the game being played is the copy, so the `Game` that
+  # `#call` (and `Game#run!`) returns -- and its players, cards and permanents -- are new
+  # objects. Callers must use that return value (or `#game`), never references taken
+  # before the run: those stay frozen at the moment of the rollback. More than `max_rejections` rejections in a row re-raise the last error, so an
+  # agent that keeps choosing the same bad action (or a `legal_actions` bug) still
+  # surfaces instead of looping until `max_actions`.
   class GameRunner
     class NotFinished < StandardError; end
 
-    def initialize(game:, max_actions: 10_000)
+    REJECTED = [IllegalAction, Costs::Mana::CannotPay].freeze
+
+    def initialize(game:, max_actions: 10_000, max_rejections: 3)
       @game = game
       @max_actions = max_actions
+      @max_rejections = max_rejections
+      @rejections = 0
     end
 
     def call
@@ -48,10 +65,12 @@ module Magic
       raise NotFinished, "Game#run! did not finish within #{max_actions} actions"
     end
 
-    private
+    # The game being played: the one passed in, or the copy the runner carried on from after
+    # rolling back a rejected action.
+    attr_reader :game
 
-    attr_reader :game, :max_actions
-
+    # One decision: answer a pending choice, advance a step nobody has priority in, or ask the
+    # priority player for an action (or a pass) and take it.
     def step!
       if game.stack.pending_choices?
         resolve_pending_choice!
@@ -64,6 +83,10 @@ module Magic
       end
     end
 
+    private
+
+    attr_reader :max_actions, :max_rejections
+
     def resolve_pending_choice!
       choice = game.stack.choices.first
       answer = agent_for(choice.controller).resolve_choice(game, choice)
@@ -72,25 +95,62 @@ module Magic
 
     def take_priority_action!
       player = game.priority_player
-      action = agent_for(player).choose_action(game, game.legal_actions(player))
+      agent = agent_for(player)
+      action = agent.choose_action(game, game.legal_actions(player))
+      return game.pass_priority! if action.nil?
 
-      if action.nil?
-        game.pass_priority!
-      else
-        prepare!(action, agent_for(player))
+      snapshot = snapshot_game
+      begin
+        prepare!(action, agent)
         game.take_action(action)
+      rescue *REJECTED => e
+        raise unless snapshot
+
+        roll_back!(snapshot, agent, action, e)
+      else
+        @rejections = 0
       end
+    end
+
+    # Marshal can't copy everything (an agent holding a Fiber or an IO, a stray lambda), so agents are
+    # left out of the copy and put back afterwards, and a game that still can't be copied simply isn't
+    # rolled back: its rejected actions raise, as they did before rollback existed.
+    def snapshot_game
+      with_agents_detached(game) { Marshal.dump(game) }
+    rescue TypeError
+      nil
+    end
+
+    def roll_back!(snapshot, agent, action, error)
+      agents = game.players.map(&:agent)
+      @game = Marshal.load(snapshot)
+      game.players.zip(agents) { |restored, original_agent| restored.agent = original_agent }
+
+      @rejections += 1
+      raise error if @rejections > max_rejections
+
+      agent.action_rejected(game, action, error)
+    end
+
+    def with_agents_detached(game)
+      agents = game.players.map(&:agent)
+      game.players.each { |player| player.agent = nil }
+      yield
+    ensure
+      game.players.zip(agents) { |player, agent| player.agent = agent }
     end
 
     def agent_for(player)
       player.agent || raise("#{player.inspect} has no agent -- set Player#agent before Game#run!")
     end
 
-    # Fill in what Game#legal_actions left blank: ask the agent each question the action
-    # has (`Action#next_question`, see Magic::Question), then let the action pay what has
-    # nothing to decide (`Action#complete_preparation!`). An answer the action rejects
+    # Fill in what Game#legal_actions left blank: check the action could be taken at all
+    # (`Action#check_proposal!`, before anything is paid), ask the agent each question the
+    # action has (`Action#next_question`, see Magic::Question), then let the action pay what
+    # has nothing to decide (`Action#complete_preparation!`). An answer the action rejects
     # raises Magic::InvalidAnswer.
     def prepare!(action, agent)
+      action.check_proposal!
       while (question = action.next_question)
         action.answer!(question, agent.answer(game, question))
       end

@@ -249,6 +249,10 @@ module Magic
 
     # Roadmap C2c: play the game to completion using each player's Agent (Player#agent).
     # See Magic::GameRunner for what it can and can't prepare on an agent's behalf.
+    # Plays the game to the end with each player's agent (`Magic::GameRunner`) and returns the finished game.
+    # Use the return value: after the runner rolls back a rejected action it carries on from a Marshal copy, so
+    # the returned `Game` (and its players, cards and permanents) are new objects, and this game and any
+    # references taken before the call are left frozen at the rollback.
     def run!(max_actions: 10_000)
       raise "Game#run! needs enforce_priority: true" unless enforce_priority?
 

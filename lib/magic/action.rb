@@ -20,6 +20,27 @@ module Magic
       illegal_reason.nil?
     end
 
+    # The part of #illegal_reason that doesn't depend on anything chosen or paid while the action is
+    # put together (timing, zone, controller, per-turn limits): it is checked before the first cost is
+    # paid (`#check_proposal!`), so an action that was never legal doesn't spend mana or tap a land on
+    # the way to being rejected. Anything that could change as costs are paid or choices made (flash
+    # granted by a paid kicker, an escape cost's exiled cards) stays in #illegal_reason only, which is
+    # still checked after payment. Nil by default: an action that defines nothing here is checked only
+    # after payment, as before.
+    def proposal_illegal_reason
+      nil
+    end
+
+    # Raises `Magic::IllegalAction` when the action can't be proposed at all: #proposal_illegal_reason,
+    # or the player not holding priority (`Game#priority_reason`). `Player`'s action helpers call it
+    # before yielding the cost block, and `GameRunner#prepare!` before its first question.
+    def check_proposal!
+      reason = proposal_illegal_reason || game.priority_reason(self)
+      raise IllegalAction.new(self, reason) if reason
+
+      self
+    end
+
     # Special actions and turn-based actions (mana abilities, declaring attackers, ...)
     # don't need priority and don't restart the "everyone passed" count.
     def uses_priority?

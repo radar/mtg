@@ -62,6 +62,8 @@ RSpec.describe Magic::Cards::HerigastEruptingNullkite do
     it "does not apply to an opponent's spells" do
       opponent_spell = Card("Colossal Dreadmaw", owner: p2)
       p2.hand.add(opponent_spell)
+      # A sorcery-speed creature spell must be legal to propose before emerge is even asked about.
+      go_to_main_phase_for!(p2)
 
       expect { p2.cast(card: opponent_spell) { _1.emerge(herigast) } }.to raise_error(/does not have emerge/)
     end

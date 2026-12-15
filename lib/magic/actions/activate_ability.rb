@@ -37,15 +37,14 @@ module Magic
       end
 
       def illegal_reason
-        source = ability.source
-        return "#{source.name}'s ability can't be activated while a spell with split second is on the stack" if !ability.is_a?(Magic::ManaAbility) && game.stack.split_second?
-        return "#{player.inspect} does not control #{source.name}" if source.respond_to?(:controller) && source.controller != player
-        return "#{source.name}'s ability cannot be activated" if source.respond_to?(:can_activate_ability?) && !source.can_activate_ability?(ability)
-        return "#{source.name}'s ability can only be activated once each turn" if ability.activation_limit_reached?
+        activation_illegal_reason(check_requirements: !@requirements_verified)
+      end
 
-        return "#{source.name}'s ability can't be activated" if activation_prevented?
-
-        "the requirements to activate #{source.name}'s ability are not met" unless @requirements_verified || ability.requirements_met?
+      # Every check: none depends on a cost being paid. Activation restrictions ("Activate only if you control five
+      # or more lands") are checked here, before costs such as sacrificing the source are paid (rule 602.5b), and
+      # not again afterwards (#illegal_reason skips them once this has passed).
+      def proposal_illegal_reason
+        activation_illegal_reason(check_requirements: true)
       end
 
       # A battlefield static ability answering `prevents_activation?(ability)` stops non-mana abilities from being
@@ -56,19 +55,25 @@ module Magic
         game.battlefield.static_abilities.any? { |static| static.respond_to?(:prevents_activation?) && static.prevents_activation?(ability) }
       end
 
-      # Activation restrictions ("Activate only if you control five or more lands") are checked as the ability is
-      # proposed (rule 602.5b), before costs such as sacrificing the source are paid. `Player#activate_ability`
-      # calls this first; afterwards `illegal_reason` doesn't check them again.
-      def verify_requirements!
-        source = ability.source
-        if source.respond_to?(:controller) && source.controller != player
-          raise Magic::IllegalAction.new(self, "#{player.inspect} does not control #{source.name}")
-        end
-
-        raise Magic::IllegalAction.new(self, "#{source.name}'s ability can't be activated") if activation_prevented?
-        raise Magic::IllegalAction.new(self, "the requirements to activate #{ability.source.name}'s ability are not met") unless ability.requirements_met?
-
+      # `Player#activate_ability` and `GameRunner#prepare!` call this before any cost is paid; once it has passed,
+      # #illegal_reason doesn't check the activation restrictions again (paying "Exile this card from your
+      # graveyard" must not make a Renew ability fail its own "in your graveyard" restriction).
+      def check_proposal!
+        super
         @requirements_verified = true
+        self
+      end
+      alias verify_requirements! check_proposal!
+
+      def activation_illegal_reason(check_requirements:)
+        source = ability.source
+        return "#{source.name}'s ability can't be activated while a spell with split second is on the stack" if !ability.is_a?(Magic::ManaAbility) && game.stack.split_second?
+        return "#{player.inspect} does not control #{source.name}" if source.respond_to?(:controller) && source.controller != player
+        return "#{source.name}'s ability cannot be activated" if source.respond_to?(:can_activate_ability?) && !source.can_activate_ability?(ability)
+        return "#{source.name}'s ability can only be activated once each turn" if ability.activation_limit_reached?
+        return "#{source.name}'s ability can't be activated" if activation_prevented?
+
+        "the requirements to activate #{source.name}'s ability are not met" if check_requirements && !ability.requirements_met?
       end
 
       def valid_targets?(*targets)

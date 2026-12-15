@@ -91,9 +91,17 @@ RSpec.describe Magic::Cards::CunningRhetoric do
       expect { p1.cast(card: stranger) { _1.pay_mana(generic: { green: 1 }, green: 1) } }.to raise_error(Magic::IllegalAction)
     end
 
+    # Casting it is rejected before any mana is spent (it isn't in a zone it can be cast from), so ask the cost directly.
     it "doesn't let you spend mana as though it were any color for it" do
       p1.add_mana(black: 2)
-      expect { p1.cast(card: stranger) { _1.pay_mana(generic: { black: 1 }, black: 1) } }.to raise_error(Magic::Costs::Mana::CannotPay)
+      action = p1.prepare_cast(card: stranger)
+      expect { action.pay_mana(generic: { black: 1 }, black: 1) }.to raise_error(Magic::Costs::Mana::CannotPay)
+    end
+
+    it "rejects the cast before spending any mana" do
+      p1.add_mana(green: 2)
+      expect { p1.cast(card: stranger) { _1.pay_mana(generic: { green: 1 }, green: 1) } }.to raise_error(Magic::IllegalAction, /not in a zone/)
+      expect(p1.mana_pool[:green]).to eq(2)
     end
   end
 end

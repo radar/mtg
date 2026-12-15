@@ -52,6 +52,18 @@ module Magic
       action
     end
 
+    # Builds an action this player is about to take, checks it could be taken at all
+    # (`Action#check_proposal!`: timing, zone, controller, priority), and only then yields it for
+    # costs to be paid and choices made, so an action that was never legal leaves the mana pool and
+    # lands alone. `prepare_action` / `prepare_cast` don't check: they also build actions just to ask
+    # `can_perform?`.
+    def propose_action(action, **args)
+      action = prepare_action(action, **args)
+      action.check_proposal!
+      yield action if block_given?
+      action
+    end
+
     def take_action(action, **args)
       if action.is_a?(Class)
         action = prepare_action(action, **args)
@@ -61,12 +73,12 @@ module Magic
     end
 
     def play_land(land:, **args, &block)
-      action = prepare_action(Magic::Actions::PlayLand, card: land, **args, &block)
+      action = propose_action(Magic::Actions::PlayLand, card: land, **args, &block)
       game.take_action(action)
     end
 
     def cycle(card:, **args, &block)
-      action = prepare_action(Magic::Actions::Cycle, card: card, **args, &block)
+      action = propose_action(Magic::Actions::Cycle, card: card, **args, &block)
       game.take_action(action)
     end
 
@@ -77,25 +89,25 @@ module Magic
 
     # Pays a locked door's cost to unlock it (`door:` is `:left`, `:right` or one of the Room's doors).
     def unlock_door(permanent:, door:, **args, &block)
-      action = prepare_action(Magic::Actions::UnlockDoor, permanent: permanent, door: door, **args, &block)
+      action = propose_action(Magic::Actions::UnlockDoor, permanent: permanent, door: door, **args, &block)
       game.take_action(action)
     end
 
     # Ninjutsu: pays the cost and returns the unblocked +attacker+ to put +card+ (in hand) onto the battlefield attacking.
     def ninjutsu(card:, attacker:, **args, &block)
-      action = prepare_action(Magic::Actions::Ninjutsu, card: card, attacker: attacker, **args, &block)
+      action = propose_action(Magic::Actions::Ninjutsu, card: card, attacker: attacker, **args, &block)
       game.take_action(action)
     end
 
     # Suspend: pays +card+'s suspend cost to exile it from hand with its time counters.
     def suspend(card:, **args, &block)
-      action = prepare_action(Magic::Actions::Suspend, card: card, **args, &block)
+      action = propose_action(Magic::Actions::Suspend, card: card, **args, &block)
       game.take_action(action)
     end
 
     # Pays a face-down creature card's mana cost to turn it face up.
     def turn_face_up(permanent:, **args, &block)
-      action = prepare_action(Magic::Actions::TurnFaceUp, permanent: permanent, **args, &block)
+      action = propose_action(Magic::Actions::TurnFaceUp, permanent: permanent, **args, &block)
       game.take_action(action)
     end
 
@@ -109,9 +121,11 @@ module Magic
       else
         action = prepare_activate_ability(ability: ability, **args, &block)
       end
-      # Activation restrictions are checked before any cost is paid, including those paid in the block (rule 602.5b):
-      # exiling the source from the graveyard, say, must not make the ability fail its own "in your graveyard" check.
-      action.verify_requirements! if action.respond_to?(:verify_requirements!)
+      # Everything that doesn't depend on payment (controller, activation restrictions, once each turn, split second,
+      # priority) is checked before any cost is paid, including those paid in the block (rule 602.5b): exiling the
+      # source from the graveyard, say, must not make the ability fail its own "in your graveyard" check, and an
+      # ability that was never activatable must not tap its source.
+      action.check_proposal!
       yield action if block_given?
       action.pay_self_tap if action.has_cost?(Magic::Costs::SelfTap) && auto_tap
       action.pay_self_sacrifice if action.has_cost?(Magic::Costs::SelfSacrifice)
@@ -121,9 +135,8 @@ module Magic
       game.take_action(action)
     end
 
-    def activate_loyalty_ability(ability:, auto_tap: true, **args)
-      action = prepare_action(Magic::Actions::ActivateLoyaltyAbility, ability: ability, **args)
-      yield action if block_given?
+    def activate_loyalty_ability(ability:, auto_tap: true, **args, &block)
+      action = propose_action(Magic::Actions::ActivateLoyaltyAbility, ability: ability, **args, &block)
       game.take_action(action)
     end
 
@@ -142,7 +155,7 @@ module Magic
     # @param mode [Symbol] How the spell is cast: `:flashback`, `:harmonize`, `:blitz`, `:evoked`, `:adventure`,
     #   `:alternative`, `:door` (a Room) or `:normal` (see `Actions::Cast.for_mode`)
     def cast_as(mode, card:, **args, &block)
-      action = prepare_cast(Magic::Actions::Cast.for_mode(mode), card: card, **args, &block)
+      action = propose_action(Magic::Actions::Cast.for_mode(mode), card: card, **args, &block)
       game.take_action(action)
       action
     end
