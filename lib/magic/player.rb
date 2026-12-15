@@ -193,6 +193,27 @@ module Magic
       action
     end
 
+    # The whole attack at once, as `{ attacker => player or planeswalker }` (`Actions::DeclareAttackers`):
+    # checked as a set (goad, "can't attack alone") before any creature attacks. Raises `Magic::InvalidAnswer`
+    # (an `IllegalAction`) for an illegal attack.
+    def declare_attackers(assignment)
+      prepared_combat_declaration(Magic::Actions::DeclareAttackers, assignment)
+    end
+
+    # All of this player's blocks at once, as `{ blocker => attacker }` (or an Array of attackers for a
+    # creature that can block several; `Actions::DeclareBlockers`): checked as a set (menace, "can't block
+    # alone") before any creature blocks. Raises `Magic::InvalidAnswer` for an illegal block.
+    def declare_blockers(assignment)
+      prepared_combat_declaration(Magic::Actions::DeclareBlockers, assignment)
+    end
+
+    def prepared_combat_declaration(action_class, assignment)
+      action = prepare_action(action_class)
+      action.answer!(action.next_question, assignment)
+      game.take_action(action)
+      action
+    end
+
     def skip_choice(choice)
       game.skip_choice!
     end

@@ -20,6 +20,8 @@ module Magic
 
       def choose_blockers(game, attackers) = next_answer
 
+      def choose_attackers(game, attackers, targets) = next_answer
+
       def choose_mana_payment(game, cost, available) = next_answer
 
       def resolve_choice(game, choice) = next_answer

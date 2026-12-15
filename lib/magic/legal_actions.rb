@@ -24,7 +24,7 @@ module Magic
 
     def call
       [*castable_spells, *playable_lands, *cyclable_cards, *unlockable_doors, *turnable_face_up, *ninjutsu_activations, *activatable_abilities, *activatable_loyalty_abilities,
-       *declarable_attackers, *declarable_blockers, nil]
+       *declarable_attackers, *attack_declarations, *declarable_blockers, *block_declarations, *damage_assignments, nil]
     end
 
     private
@@ -143,6 +143,37 @@ module Magic
         player.creatures.filter_map do |blocker|
           keep(Actions::DeclareBlocker.new(game: game, player: player, blocker: blocker, attacker: attack.attacker))
         end
+      end
+    end
+
+    # The whole attack as one decision (`Actions::DeclareAttackers`), alongside the one-creature-at-a-time
+    # `DeclareAttacker`s above: offered until this player has made it or declared any attacker, and only when
+    # some creature could attack (otherwise there is nothing to decide).
+    def attack_declarations
+      action = Actions::DeclareAttackers.new(game: game, player: player)
+      return [] unless action.legal? && action.possible_attackers.any?
+
+      [action]
+    end
+
+    # All of this player's blocks as one decision (`Actions::DeclareBlockers`), alongside the per-pair
+    # `DeclareBlocker`s: offered until this player has made it, and only when some creature could block.
+    def block_declarations
+      action = Actions::DeclareBlockers.new(game: game, player: player)
+      return [] unless action.legal? && action.possible_blockers.any?
+
+      [action]
+    end
+
+    # The attacking player's choice of how a blocked attacker divides its damage (`Actions::AssignCombatDamage`),
+    # for each attacker blocked by more than one creature, or with trample and blocked, until it is chosen.
+    def damage_assignments
+      return [] unless game.current_turn.step?(:declare_blockers)
+
+      game.current_turn.attacks.filter_map do |attack|
+        next unless attack.attacker.controller == player && Actions::AssignCombatDamage.choice_for?(attack)
+
+        keep(Actions::AssignCombatDamage.new(game: game, player: player, attacker: attack.attacker))
       end
     end
 
