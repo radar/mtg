@@ -9,6 +9,10 @@ module Magic
 
         super
       end
+
+      private
+
+      def question_options = super.reject { _1 == permanent }
     end
   end
 end

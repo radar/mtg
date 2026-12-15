@@ -26,6 +26,12 @@ module Magic
 
       def can_pay?(player) = candidates(player).any?
 
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a #{type} to behold", options: candidates(player))
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "#{payment.name} can't be beheld for #{source.name}" unless candidates(player).include?(payment)
 

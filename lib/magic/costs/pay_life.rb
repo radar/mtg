@@ -3,6 +3,8 @@ module Magic
     # "Pay N life" as a cost. There is nothing to choose, so the life is lost when the cost is
     # finalized; a player can't pay more life than they have.
     class PayLife
+      include Protocol::PaidWhenFinalized
+
       attr_reader :source, :amount
 
       def initialize(source, amount:)

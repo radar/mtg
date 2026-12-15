@@ -2,6 +2,8 @@ module Magic
   module Costs
     # "Discard {this}": the card discards itself from its owner's hand (Channel).
     class SelfDiscard
+      include Protocol::PaidWithoutChoice
+
       attr_reader :card
 
       def initialize(card)

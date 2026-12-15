@@ -14,18 +14,20 @@ module Magic
   # (`Action#next_question`), then calls `Action#complete_preparation!`. What an action
   # asks is the action's business. Today that is --
   #   - `ActivateManaAbility`: the colour, when the ability offers more than one,
-  #   - `ActivateAbility`/`ActivateManaAbility`: the mana cost; self-tap/self-sacrifice/
-  #     self-exile and finalizing are paid in `complete_preparation!` (neither action's own
-  #     `#perform` pays its costs; `Player#activate_ability` does that for a direct caller),
-  #   - `Cast`: modes (a card that declares `choose_modes`), each chosen mode's target(s),
-  #     a single target, then the mana cost,
+  #   - `ActivateAbility`/`ActivateManaAbility`: each cost with something to choose
+  #     (`Costs::Protocol#question`: what to sacrifice, discard, tap, exile, ...), then the
+  #     mana cost; costs with nothing to choose ({T}, "sacrifice this", "pay 2 life") and
+  #     finalizing are paid in `complete_preparation!` (neither action's own `#perform` pays
+  #     its costs; `Player#activate_ability` does that for a direct caller),
+  #   - `Cast`: modes (a card that declares `choose_modes`), whether to pay an optional cost
+  #     (kicker, bargain, gift), each chosen mode's target(s), a single target, the optional
+  #     and additional costs' questions, then the mana cost,
   #   - `Cycle`: the mana cost.
   # Mana is a `ManaPayment` question that `Agent#answer` answers `:auto` by default (paid
   # from whatever is already floating; the agent activated mana abilities first if it
   # needed to, as a real player would).
-  # Anything else unpaid (multi-target spells, X, a cost needing a chosen permanent or card
-  # such as `Costs::Tap`/`Costs::Sacrifice`/`Costs::Discard`) is not asked yet, and fails
-  # the way it would for a caller that forgot it. `docs/engine_gaps_plan.md` covers those.
+  # Anything else unpaid (multi-target spells, X) is not asked yet, and fails the way it
+  # would for a caller that forgot it. `docs/engine_gaps_plan.md` covers those.
   #
   # A `Choice` (`Stack#choices`) is answered by asking its controller's agent to
   # `#resolve_choice`; only `ScriptedAgent` has anything to say there today (see

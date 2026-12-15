@@ -1,6 +1,8 @@
 module Magic
   module Costs
     class RemoveCounter
+      include Protocol::PaidWhenFinalized
+
       attr_reader :source, :counter_type, :amount
 
       def initialize(source, counter_type, amount: 1)
@@ -9,7 +11,7 @@ module Magic
         @amount = amount
       end
 
-      def can_pay?
+      def can_pay?(_player = nil)
         source.counters.of_type(Magic::Counters[counter_type]).count >= amount
       end
 

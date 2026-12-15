@@ -12,6 +12,18 @@ module Magic
 
       def can_pay?(player) = player.can_forage? || Costs::Mana.new(mana_cost).can_pay?(player)
 
+      include Protocol::Forage
+
+      def question(player, id: :cost)
+        forage_question(player, id:, extra_options: Protocol.mana_option(mana_cost, player))
+      end
+
+      def pay_answer(player, answer)
+        return Protocol.pay_alternative_mana(mana_cost, player, answer) if answer == Protocol::PAY_MANA || answer.is_a?(Hash)
+
+        pay_forage_answer(player, answer)
+      end
+
       def pay(player:, payment:)
         if payment.is_a?(Hash)
           Costs::Mana.new(mana_cost).pay!(player:, payment:)

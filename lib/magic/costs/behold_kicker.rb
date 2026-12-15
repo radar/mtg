@@ -15,6 +15,28 @@ module Magic
         @paid = false
       end
 
+      def can_pay?(player) = beholdable_types(player).any?
+
+      # Two questions: the creature type, then which of that type to behold.
+      def question(player, id: :cost)
+        if @chosen_type
+          Questions::PickMany.new(id: [*Array(id), :objects], prompt: "Choose #{@count} #{@chosen_type} creatures to behold",
+            options: candidates(player, @chosen_type), min: @count)
+        else
+          Questions::PickOne.new(id:, prompt: "Choose a creature type to behold", options: beholdable_types(player))
+        end
+      end
+
+      def pay_answer(player, answer)
+        return @chosen_type = answer unless @chosen_type
+
+        type = @chosen_type
+        @chosen_type = nil
+        pay(player:, payment: { creature_type: type, objects: answer })
+      end
+
+      def awaiting_answer? = !@chosen_type.nil?
+
       def pay(player:, payment:)
         type = payment.fetch(:creature_type)
         objects = payment.fetch(:objects)
@@ -35,6 +57,12 @@ module Magic
       end
 
       private
+
+      # The creature types with at least `count` creatures to behold.
+      def beholdable_types(player)
+        objects = [*player.permanents.select(&:creature?), *player.hand.cards.select { _1.creature? && !_1.equal?(@source) }]
+        Types::Creatures.values.select { |type| objects.count { _1.type?(type) } >= @count }
+      end
 
       def candidates(player, type)
         [*player.permanents.select { _1.creature? && _1.type?(type) },

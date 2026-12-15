@@ -9,6 +9,14 @@ module Magic
         @paid = false
       end
 
+      def can_pay?(player) = player.creatures.any?
+
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a creature to blight #{@amount}", options: player.creatures.to_a)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "#{payment.name} isn't a creature #{player.inspect} controls" unless payment.creature? && payment.controller == player
 

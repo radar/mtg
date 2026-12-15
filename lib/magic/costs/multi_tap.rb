@@ -16,6 +16,12 @@ module Magic
 
       def can_pay?(_player = nil) = candidates.size >= count
 
+      def question(_player, id: :cost)
+        Questions::PickMany.new(id:, prompt: "Choose #{count} to tap", options: candidates.to_a, min: count)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         unless payment.uniq.size == count && payment.all? { candidates.include?(_1) }
           raise "Tap exactly #{count} of: #{candidates.map(&:name).join(', ')}"

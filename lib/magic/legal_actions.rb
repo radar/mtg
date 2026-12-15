@@ -149,13 +149,16 @@ module Magic
     def keep(action)
       return nil unless action.legal?
       return nil if action.respond_to?(:can_perform?) && !action.can_perform?
-      # illegal_reason deliberately doesn't check {T}-cost payability (see CLAUDE.md
-      # "Action Legality" -- it's checked at payment time instead), but an enumeration of
-      # what's *currently* activatable has to exclude an already-tapped/summoning-sick
-      # source, or a caller that tries the "legal" action gets an IllegalAction from
-      # ActivateAbility#pay for a reason this method never surfaced.
-      if action.respond_to?(:has_cost?) && action.has_cost?(Costs::SelfTap)
-        return nil if action.costs.find { |cost| cost.is_a?(Costs::SelfTap) }.unpayable_reason
+      # illegal_reason deliberately doesn't check whether costs can be paid (see CLAUDE.md
+      # "Action Legality" -- they're checked at payment time instead), but an enumeration of
+      # what's *currently* activatable has to leave out an ability whose costs can't be paid
+      # (a tapped or summoning-sick {T} source, "sacrifice a creature" with no creature), or
+      # a caller that tries the "legal" action fails for a reason this method never
+      # surfaced. Every cost answers `can_pay?(player)` (Costs::Protocol). The mana cost is
+      # left out: it is paid from the pool, which an agent fills by activating mana
+      # abilities first.
+      if action.respond_to?(:costs)
+        return nil unless action.costs.all? { |cost| cost.is_a?(Costs::Mana) || cost.can_pay?(player) }
       end
 
       action

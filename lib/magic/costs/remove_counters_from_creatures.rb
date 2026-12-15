@@ -15,6 +15,16 @@ module Magic
         player.creatures.sum { |creature| creature.counters.count } >= amount
       end
 
+      # One option per kind of counter on each creature, as `[creature, counter_class]`; the same option may be
+      # picked once for each counter of that kind ("two +1/+1 counters from Bear").
+      def question(player, id: :cost)
+        options = player.creatures.flat_map { |creature| creature.counters.map(&:class).uniq.map { [creature, _1] } }
+        Questions::PickMany.new(id:, prompt: "Choose #{amount} counters to remove from among creatures you control",
+          options:, min: amount, distinct: false)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "Remove exactly #{amount} counters" unless payment.size == amount
 

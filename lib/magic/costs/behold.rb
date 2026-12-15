@@ -29,6 +29,17 @@ module Magic
         candidates(player).any? || (!@or_mana.nil? && Costs::Mana.new(@or_mana).can_pay?(player))
       end
 
+      def question(player, id: :cost)
+        prompt = "Choose a #{type} to behold#{', or pay the mana' if @or_mana}"
+        Questions::PickOne.new(id:, prompt:, options: [*candidates(player), *Protocol.mana_option(@or_mana, player)])
+      end
+
+      def pay_answer(player, answer)
+        return Protocol.pay_alternative_mana(@or_mana, player, answer) if answer == Protocol::PAY_MANA
+
+        pay(player:, payment: answer)
+      end
+
       def pay(player:, payment:)
         return pay_mana(player, payment) if payment.is_a?(Hash)
 

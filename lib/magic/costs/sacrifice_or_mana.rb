@@ -21,6 +21,17 @@ module Magic
         choices(player).any? || Costs::Mana.new(mana_cost).can_pay?(player)
       end
 
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a permanent to sacrifice for #{source.name}, or pay the mana",
+          options: [*choices(player), *Protocol.mana_option(mana_cost, player)])
+      end
+
+      def pay_answer(player, answer)
+        return Protocol.pay_alternative_mana(mana_cost, player, answer) if answer == Protocol::PAY_MANA
+
+        pay(player:, payment: answer)
+      end
+
       def pay(player:, payment:)
         if payment.is_a?(Magic::Permanent)
           raise "#{payment.name} can't be sacrificed for #{source.name}" unless choices(player).include?(payment)

@@ -161,14 +161,11 @@ module Magic
       # What was tapped is passed to `resolve!(tapped:)` for abilities that care about it (Station counts its power).
       def pay_multi_tap(targets)
         pay(:multi_tap, targets)
-        @tapped = Array(targets)
-        self
       end
 
       # What was sacrificed is passed to `resolve!(sacrificed:)` for abilities that care about it (Demon of Fate's Design).
       def pay_sacrifice(targets)
         pay(:sacrifice, targets)
-        @sacrificed = Array(targets)
       end
 
       def pay_return_lands(lands)
@@ -272,20 +269,29 @@ module Magic
 
         cost = costs.find { |cost| cost.is_a?(cost_type) }
         raise "Unknown cost: #{cost_type}" if cost.nil?
+
+        pay_cost!(cost, payment)
+      end
+
+      # Pays one of this ability's costs through the cost protocol (`Costs::Protocol#pay_answer`): every `pay_*`
+      # method and every answer to a cost question ends up here. Remembers what was sacrificed or tapped for
+      # `resolve!(sacrificed:, tapped:)`, and which costs are paid (a cost whose question leads to another, such as
+      # forage, is paid once its last answer is in).
+      def pay_cost!(cost, payment)
         raise IllegalAction.new(self, cost.unpayable_reason) if cost.respond_to?(:unpayable_reason) && cost.unpayable_reason
 
         if cost.is_a?(Costs::Mana) && (any_color_for_creature_activations? || any_color_for_any_cost?)
           cost.treat_any_color_as_any!
         end
 
-        pay_method = cost.method(:pay)
-        args = {}
-        args[:player] = player if pay_method.parameters.include?([:keyreq, :player])
-        args[:payment] = payment if pay_method.parameters.include?([:keyreq, :payment])
-        cost.pay(**args)
-
+        cost.pay_answer(player, payment)
+        @sacrificed = Array(payment) if cost.is_a?(Costs::Sacrifice)
+        @tapped = Array(payment) if cost.is_a?(Costs::MultiTap)
+        paid_costs << cost unless cost.respond_to?(:awaiting_answer?) && cost.awaiting_answer?
         self
       end
+
+      def paid_cost?(cost) = paid_costs.any? { _1.equal?(cost) }
 
       def any_color_for_creature_activations?
         game.battlefield.static_abilities
@@ -316,31 +322,57 @@ module Magic
       # cost. Neither this action's #perform nor ActivateManaAbility's pays costs (Player#activate_ability does,
       # before take_action), so an action built by Game#legal_actions is paid here.
       def complete_preparation!
-        pay_self_tap if has_cost?(Costs::SelfTap)
-        pay_self_sacrifice if has_cost?(Costs::SelfSacrifice)
-        pay_self_exile if has_cost?(Costs::SelfExile)
+        costs.each do |cost|
+          next if cost.is_a?(Costs::Mana) || paid_cost?(cost)
+          next unless cost.question(player).nil?
+
+          pay_cost!(cost, nil)
+        end
         finalize_costs!(player)
         self
       end
 
       private
 
-      # Only the mana cost so far. Not asked yet (see docs/engine_gaps_plan.md): targets, X, and costs that need
-      # a chosen permanent or card (Costs::Tap, Sacrifice, Discard, ...).
-      def questions
-        cost = costs.find { |c| c.is_a?(Costs::Mana) }
-        return [] unless cost
+      def paid_costs
+        @paid_costs ||= []
+      end
 
-        [Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost",cost: cost.cost)]
+      # One question for each cost with something to choose (`Costs::Protocol#question`: which creature to sacrifice,
+      # which cards to discard, ...), in the order the costs are listed, then the mana cost. Costs with nothing to
+      # choose ({T}, "sacrifice this", "pay 2 life") are paid by #complete_preparation!. Not asked yet (see
+      # docs/engine_gaps_plan.md): targets and X.
+      def questions
+        cost_questions = costs.each_with_index.filter_map do |cost, index|
+          next if cost.is_a?(Costs::Mana) || paid_cost?(cost)
+
+          cost.question(player, id: [:cost, index])
+        end
+
+        mana = costs.find { |c| c.is_a?(Costs::Mana) }
+        mana_questions = mana && !paid_cost?(mana) ? [Questions::ManaPayment.new(id: :mana, prompt: "Pay the activation cost", cost: mana.cost)] : []
+        [*cost_questions, *mana_questions]
       end
 
       def apply_answer(question, answer)
-        return super unless question.id == :mana
-
-        answer == :auto ? costs.find { |c| c.is_a?(Costs::Mana) }.auto_pay(player: player) : pay_mana(answer)
+        case question.id
+        in :mana then pay_cost!(costs.find { |c| c.is_a?(Costs::Mana) }, answer)
+        in [:cost, Integer => index, *] then reporting_invalid_payment { pay_cost!(costs.fetch(index), answer) }
+        else super
+        end
       end
 
-      def answer_errors = [Costs::Mana::CannotPay]
+      # A cost rejecting its answer raises whatever it always has (mostly a RuntimeError with a message); as an
+      # answer to a question it is an InvalidPayment, so `Action#answer!` reports it as an InvalidAnswer.
+      def reporting_invalid_payment
+        yield
+      rescue Costs::InvalidPayment, IllegalAction
+        raise
+      rescue RuntimeError, ArgumentError => e
+        raise Costs::InvalidPayment, e.message
+      end
+
+      def answer_errors = [Costs::Mana::CannotPay, Costs::InvalidPayment]
     end
   end
 end

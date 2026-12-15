@@ -1,6 +1,8 @@
 module Magic
   module Costs
     class SelfTap
+      include Protocol::PaidWithoutChoice
+
       attr_reader :permanent
 
       def initialize(permanent)

@@ -13,6 +13,12 @@ module Magic
 
       def can_pay?(player) = candidates(player).any?
 
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a nontoken #{@color} creature to sacrifice", options: candidates(player))
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "Invalid creature chosen for sacrifice cost" unless candidates(player).include?(payment)
 

@@ -7,9 +7,16 @@ module Magic
         @predicate = predicate || -> (c) { true }
       end
 
-      def can_pay?
-        player.hand.count > 0
+      # Takes the player like every other cost; the discarder is fixed.
+      def can_pay?(_player = nil)
+        valid_targets.any?
       end
+
+      def question(_player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a card to discard", options: valid_targets.to_a)
+      end
+
+      def pay_answer(_player, answer) = pay(player:, payment: answer)
 
       def pay(player:, payment:)
         raise "Invalid target chosen for discard" unless valid_targets.include?(payment)

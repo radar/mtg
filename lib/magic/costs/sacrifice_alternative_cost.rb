@@ -16,8 +16,16 @@ module Magic
       end
 
       def can_pay?(player)
-        player.lands.select(&@predicate).any?
+        candidates(player).any?
       end
+
+      def question(player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a permanent to sacrifice", options: candidates(player))
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
+      def candidates(player) = player.lands.select(&@predicate)
 
       def pay(player:, payment:)
         raise "Invalid target chosen for sacrifice cost" unless @predicate.call(payment) && payment.controller == player

@@ -25,6 +25,13 @@ module Magic
         cards.size >= count && (!@includes_source || cards.include?(source))
       end
 
+      def question(player, id: :cost)
+        Questions::PickMany.new(id:, prompt: "Choose #{count} cards to exile from your graveyard", options: candidates(player),
+          min: count)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         cards = Array(payment)
         raise ArgumentError, "exile exactly #{count} cards from your graveyard" unless cards.size == count && cards.uniq.size == count

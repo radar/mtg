@@ -13,6 +13,17 @@ module Magic
 
       def choices(player) = player.permanents.reject(&:land?)
 
+      # Optional, so it can always be paid (with nothing sacrificed).
+      def can_pay?(_player) = true
+
+      def question(player, id: :cost)
+        options = choices(player).to_a
+        Questions::PickMany.new(id:, prompt: "Sacrifice any number of nonland permanents for #{source.name}",
+          options:, min: 0, max: options.size)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         payment = Array(payment).uniq
         raise "can only sacrifice nonland permanents you control" unless (payment - choices(player)).empty?

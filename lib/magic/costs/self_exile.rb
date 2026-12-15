@@ -6,6 +6,10 @@ module Magic
         @permanent = permanent
       end
 
+      include Protocol::PaidWithoutChoice
+
+      def can_pay?(_player = nil) = true
+
       def pay
         permanent.exile!
       end

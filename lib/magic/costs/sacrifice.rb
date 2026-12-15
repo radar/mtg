@@ -16,6 +16,18 @@ module Magic
 
       def finalize!(_player)
       end
+
+      def can_pay?(_player = nil) = question_options.any?
+
+      def question(_player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a permanent to sacrifice for #{permanent.name}", options: question_options)
+      end
+
+      def pay_answer(_player, answer) = pay(payment: answer)
+
+      private
+
+      def question_options = choices.to_a
     end
   end
 end

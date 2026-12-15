@@ -109,6 +109,15 @@ module Magic
         pay_colors(payment.slice(*Magic::Mana::COST_SYMBOLS))
       end
 
+      def question(_player, id: :cost)
+        Questions::ManaPayment.new(id:, prompt: "Pay the mana cost", cost:)
+      end
+
+      # `:auto` lets the engine pick the mana (#auto_pay); a payment hash is paid as given (#pay).
+      def pay_answer(player, answer)
+        answer == :auto ? auto_pay(player:) : pay(player:, payment: answer)
+      end
+
       def auto_pay(player:)
         raise CannotPay.new(cost, player) unless can_pay?(player)
 

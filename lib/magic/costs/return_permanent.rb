@@ -12,6 +12,14 @@ module Magic
 
       def choices = card.controller.permanents
 
+      def can_pay?(_player = nil) = choices.any?
+
+      def question(_player, id: :cost)
+        Questions::PickOne.new(id:, prompt: "Choose a permanent to return to its owner's hand", options: choices.to_a)
+      end
+
+      def pay_answer(player, answer) = pay(player:, payment: answer)
+
       def pay(player:, payment:)
         raise "Return one of: #{choices.map(&:name).join(', ')}" unless choices.include?(payment)
 
