@@ -24,11 +24,13 @@ module Magic
         ADD_MANA = /\A(?<add>Add (?:\{[WUBRGC]\})+)\.(?: (?<rest>.+))?\z/
 
         # "+2: Add {R}{R}{R}. Exile ..." (Chandra, Flameshaper): a loyalty ability isn't a mana ability, so leading mana
-        # is an effect. The engine never empties mana pools, so it is AddManaKeptUntilEndOfTurn's.
+        # is an ordinary mana addition unless the text explicitly grants retention.
         def self.parse_effects(text)
           return EffectList.parse(text) unless (m = ADD_MANA.match(text))
 
-          add = Effects::AddManaKeptUntilEndOfTurn.parse("#{m[:add]}. Until end of turn, you don't lose this mana as steps and phases end.")
+          return EffectList.parse(text) if m[:rest]&.start_with?("Until end of turn, you don't lose this mana")
+
+          add = Effects::AddManaKeptUntilEndOfTurn.new(mana: ManaCost.parse(m[:add].delete_prefix("Add ")), keep_until_eot: false)
           rest = m[:rest] ? (EffectList.parse(m[:rest]) or return) : EffectList.new(effects: [])
           EffectList.new(effects: [add, *rest.effects])
         end

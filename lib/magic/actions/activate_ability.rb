@@ -2,6 +2,7 @@ module Magic
   module Actions
     class ActivateAbility < Action
       include DividedTargeting
+      include ResolutionTargets
 
       attr_reader :ability, :costs, :targets, :sacrificed, :tapped, :value_for_x
 
@@ -86,7 +87,7 @@ module Magic
       def targeting(*targets, distribution: nil)
         raise "Invalid target specified for #{ability}: #{targets}" unless valid_targets?(*targets)
         @distribution = divided_distribution(targets, distribution)
-        @targets = targets
+        remember_targets(targets)
         apply_target_cost_reductions!
         self
       end
@@ -315,7 +316,13 @@ module Magic
       end
 
       def resolve!
-        resolve_with_args(ability, target: targets.first, targets: targets, sacrificed: sacrificed, tapped: tapped, x: energy_x || value_for_x, value_for_x: value_for_x.to_i, distribution: @distribution)
+        legal = legal_targets_at_resolution(ability) do |target, index|
+          choices = ability.target_choices
+          ability.legal_target?(target, index ? choices[index] : choices)
+        end
+        return if targets.any? && legal.none?
+
+        resolve_with_args(ability, target: legal.first, targets: legal, sacrificed: sacrificed, tapped: tapped, x: energy_x || value_for_x, value_for_x: value_for_x.to_i, distribution: @distribution&.slice(*legal))
       end
     end
   end

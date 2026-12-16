@@ -19,6 +19,10 @@ module Magic
         subclass.prepend(TargetFilter)
       end
 
+      attr_writer :trigger_controller
+      def controller = @trigger_controller || super
+      def chooser = @trigger_controller || super
+
       # Whether what this choice picks are targets, and so subject to hexproof and the like.
       def targets? = true
 

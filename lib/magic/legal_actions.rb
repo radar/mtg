@@ -23,6 +23,13 @@ module Magic
     end
 
     def call
+      if game.current_turn.declaration_player
+        return [nil] unless game.current_turn.declaration_player == player
+        if game.current_turn.attack_payment_pending?
+          return [*activatable_abilities.grep(Actions::ActivateManaAbility), nil]
+        end
+        return [*declarable_attackers, *declarable_blockers, nil]
+      end
       [*castable_spells, *playable_lands, *cyclable_cards, *unlockable_doors, *turnable_face_up, *suspendable_cards, *ninjutsu_activations, *activatable_abilities, *activatable_loyalty_abilities,
        *declarable_attackers, *declarable_blockers, nil]
     end
@@ -121,11 +128,14 @@ module Magic
       return [] unless game.current_turn.step?(:declare_attackers) && game.current_turn.active_player == player
 
       player.creatures.flat_map do |attacker|
-        game.opponents(player).filter_map do |target|
+        opponents = game.opponents(player)
+        defenders = opponents + game.battlefield.planeswalkers.select { opponents.include?(_1.controller) }
+        defenders.filter_map do |target|
           # Re-declaring an already-attacking creature at the *same* target is legal (it's
           # a no-op retarget -- see DeclareAttacker#illegal_reason), but offering it here
           # would give a "just take the first legal action" agent an action that's always
           # available and never changes anything to loop on forever.
+          next if game.enforce_priority? && game.current_turn.proposed_attacker?(attacker)
           next if already_attacking?(attacker, target)
 
           keep(Actions::DeclareAttacker.new(game: game, player: player, attacker: attacker, target: target))

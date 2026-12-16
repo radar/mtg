@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::BardTheBowman do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:bard) { ResolvePermanent("Bard The Bowman", owner: p1) }
   let!(:bears) { ResolvePermanent("Grizzly Bears", owner: p1) }

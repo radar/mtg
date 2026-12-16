@@ -74,8 +74,12 @@ RSpec.describe Magic::CardParser::Rules::SpellEffect do
       end
 
       def resolve!(targets:)
-        destroy targets[0]
-        destroy targets[1]
+        if targets[0]
+          destroy targets[0]
+        end
+        if targets[1]
+          destroy targets[1]
+        end
       end
     RUBY
   end

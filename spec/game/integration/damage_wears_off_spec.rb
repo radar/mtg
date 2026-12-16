@@ -10,7 +10,7 @@ RSpec.describe Magic::Game, "damage at end of turn" do
     current_turn.untap!
     current_turn.upkeep!
     current_turn.draw!
-    current_turn.first_main!
+    current_turn.first_main! unless current_turn.main_phase?
     current_turn.beginning_of_combat!
     current_turn.declare_attackers!
     current_turn.end_of_combat!

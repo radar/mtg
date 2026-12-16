@@ -13,7 +13,7 @@ module Magic
 
       def resolve!(targets:)
         biter, victim = targets
-        biter.bite!(victim)
+        biter&.bite!(victim)
       end
     end
   end

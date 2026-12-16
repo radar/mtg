@@ -31,6 +31,7 @@ RSpec.describe Magic::Cards::BurlfistOak do
     game.settle!
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     game.tick!
 
     expect([oak.power, oak.toughness]).to eq([2, 3])

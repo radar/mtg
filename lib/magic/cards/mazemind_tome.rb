@@ -46,7 +46,7 @@ module Magic
         end
 
         def resolve!
-          if source.zone.battlefield?
+          if source.zone&.battlefield?
             exile_target source
             gain_life 4
           end

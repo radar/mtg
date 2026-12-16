@@ -8,11 +8,7 @@ module Magic
     # apply eagerly rather than being recomputed here) and are only labelled below
     # so the pipeline documents all seven layers rather than silently skipping two.
     #
-    # 613.8 dependency ordering within a layer/sublayer isn't implemented -- ties
-    # are broken by timestamp only (613.7: a static ability's effect is timestamped
-    # to when its source entered the battlefield; a one-shot modifier, to when it
-    # was created -- see ContinuousEffect.next_timestamp). `last_by_timestamp`
-    # below is the hook a future dependency pass would replace.
+    # Type and keyword effects use dependency order within layers 4 and 6.
     class ContinuousEffects
       extend Forwardable
 
@@ -155,22 +151,17 @@ module Magic
       end
 
       def calculate_types
-        base_types = last_by_timestamp(characteristic_settings.select(&:set_types).map { [_1.timestamp, _1.set_types] }) || copiable_card.types
-        types = [
-          *base_types,
-          *permanent.attachments.flat_map(&:type_grants),
-          *static_abilities_for(permanent).of_type(Abilities::Static::TypeGrant).flat_map(&:type_grants),
-          *modifiers_by_type(Modifications::AdditionalType).flat_map(&:type_grants),
-        ]
+        types = [*copiable_card.types].uniq
+        effects = static_abilities.select do |ability|
+          ability.is_a?(Abilities::Static::TypeGrant) || ability.is_a?(Abilities::Static::TypeRemoval) ||
+            ability.is_a?(Abilities::Static::LandTypeSetting) ||
+            (ability.is_a?(Abilities::Static::CharacteristicSetting) && ability.set_types)
+        end.to_a
+        effects.concat(permanent.attachments.select { _1.type_grants.any? })
+        [Modifications::AdditionalType, Modifications::RemoveTypes, Modifications::LoseCreatureTypes,
+         Modifications::SetCreatureTypes].each { |kind| effects.concat(modifiers_by_type(kind)) }
 
-        types = types.uniq
-        types = replace_land_subtypes(types)
-        types -= Magic::Types::Creatures.values if modifiers_by_type(Modifications::LoseCreatureTypes).any?
-        if (set = modifiers_by_type(Modifications::SetCreatureTypes).max_by(&:timestamp))
-          types = (types - Magic::Types::Creatures.values) | set.type_grants
-        end
-        types -= static_abilities_for(permanent).of_type(Abilities::Static::TypeRemoval).flat_map(&:type_removal)
-        types -= modifiers_by_type(Modifications::RemoveTypes).flat_map(&:removed_types)
+        types = ordered_layer(types, effects, :types)
         # Reconfigure (702.151): "While attached, this isn't a creature."
         types -= [T::Creature] if permanent.attached_to && copiable_card.respond_to?(:reconfigure?) && copiable_card.reconfigure?
         # Impending: "isn't a creature until the last is removed."
@@ -180,12 +171,81 @@ module Magic
         types
       end
 
-      # CR 305.7: the latest land-type-setting effect wins; every old land subtype goes.
-      def replace_land_subtypes(types)
-        setting = land_type_settings.max_by(&:timestamp)
-        return types unless setting
+      # Evaluate against the current partial layer, never the result of a previous tick.
+      def ordered_layer(values, effects, layer)
+        effects.sort_by!(&:timestamp)
+        until effects.empty?
+          operations = effects.to_h { |effect| [effect, layer_operation(effect, values, layer)] }
+          break unless operations.values.any?
 
-        types.reject { |type| type.is_a?(Class) && type < Magic::Types::Lands::BasicLand || Magic::Types::Lands::OTHER_SUBTYPES.include?(type) } | [setting.land_type]
+          effect = next_effect(effects, operations, values, layer)
+          values = apply_operation(values, operations.fetch(effect))
+          effects.delete(effect)
+        end
+        values
+      end
+
+      def layer_operation(effect, values, layer)
+        saved = permanent.public_send(layer)
+        permanent.public_send("#{layer}=", values)
+        if effect.is_a?(StaticAbility)
+          return unless effect.conditions_met? && effect.applies_to?(permanent)
+        end
+        if layer == :keywords
+          return case effect
+          when Abilities::Static::KeywordRemoval then [:lose, effect.keyword_removals]
+          when Abilities::Static::KeywordGrant then [:grant, effect.keyword_grants_for(permanent)]
+          when Modifications::KeywordRemoval then [:lose, [effect.keyword_removal]]
+          when Modifications::KeywordGrant then [:grant, [effect.keyword_grant]]
+          else [:grant, effect.keyword_grants]
+          end
+        end
+        case effect
+        when Abilities::Static::CharacteristicSetting then [:set, effect.set_types]
+        when Abilities::Static::LandTypeSetting then [:land, effect.land_type]
+        when Abilities::Static::TypeRemoval then [:remove, effect.type_removal]
+        when Modifications::RemoveTypes then [:remove, effect.removed_types]
+        when Modifications::LoseCreatureTypes then [:remove, Magic::Types::Creatures.values]
+        when Modifications::SetCreatureTypes then [:subtypes, effect.type_grants]
+        else [:add, effect.type_grants]
+        end
+      ensure
+        permanent.public_send("#{layer}=", saved)
+      end
+
+      def apply_operation(types, operation)
+        kind, value = operation
+        case kind
+        when :grant then types + value
+        when :lose
+          types.reject { |keyword| value.any? { |gone| keyword == gone || (gone.is_a?(Class) && keyword.is_a?(gone)) } }
+        when :set then value
+        when :add then types | value
+        when :remove then types - value
+        when :subtypes then (types - Magic::Types::Creatures.values) | value
+        when :land
+          types.reject { |type| type.is_a?(Class) && type < Magic::Types::Lands::BasicLand || Magic::Types::Lands::OTHER_SUBTYPES.include?(type) } | [value]
+        else types
+        end
+      end
+
+      # 613.8: re-evaluate after every application. Ignore edges inside
+      # dependency loops, preserving dependencies on effects outside the loop.
+      def next_effect(effects, operations, types, layer)
+        return effects.first if effects.one?
+
+        dependencies = effects.to_h do |effect|
+          [effect, effects.select do |other|
+            next false if effect == other || !operations[other]
+
+            after = apply_operation(types, operations[other])
+            after != types && layer_operation(effect, after, layer) != operations[effect]
+          end]
+        end
+        effects.each do |via|
+          dependencies.each_value { |deps| deps.replace(deps | dependencies[via]) if deps.include?(via) }
+        end
+        effects.find { |effect| operations[effect] && dependencies[effect].all? { |other| dependencies[other].include?(effect) } }
       end
 
       def land_type_settings
@@ -200,22 +260,18 @@ module Magic
       end
 
       def calculate_keywords
-        keywords = [
-          *(permanent.lost_all_abilities? ? [] : copiable_card.keywords),
-          *(keyword_grant_static_abilities.select { survives_losing_abilities?(_1.timestamp) }.flat_map { _1.keyword_grants_for(permanent) }),
-          *(modifiers_by_type(Modifications::KeywordGrant).select { survives_losing_abilities?(_1.timestamp) }.map(&:keyword_grant)),
-          *(permanent.attachments.select { survives_losing_abilities?(_1.timestamp) }.flat_map(&:keyword_grants)),
-          # Counters grant their ability as the permanent receives them, which we don't record: they count as oldest.
-          *(survives_losing_abilities?(0) ? permanent.counters.filter_map { _1.keyword if _1.respond_to?(:keyword) } : []),
-        ]
-        removed = removed_keywords
-        keywords.reject { |keyword| removed.any? { |gone| keyword == gone || (gone.is_a?(Class) && keyword.is_a?(gone)) } }
-      end
-
-      # Keywords taken away by a one-off effect or by a static ability (Starforged Sword).
-      def removed_keywords
-        modifiers_by_type(Modifications::KeywordRemoval).map(&:keyword_removal) +
-          static_abilities_for(permanent).of_type(Abilities::Static::KeywordRemoval).flat_map(&:keyword_removals)
+        keywords = permanent.lost_all_abilities? ? [] : [*copiable_card.keywords]
+        if survives_losing_abilities?(0)
+          keywords.concat(permanent.counters.filter_map { _1.keyword if _1.respond_to?(:keyword) })
+        end
+        effects = static_abilities.select do |ability|
+          ability.is_a?(Abilities::Static::KeywordGrant) || ability.is_a?(Abilities::Static::KeywordRemoval)
+        end.to_a
+        effects.concat(modifiers_by_type(Modifications::KeywordGrant))
+        effects.concat(modifiers_by_type(Modifications::KeywordRemoval))
+        effects.concat(permanent.attachments.select { _1.keyword_grants.any? })
+        effects.select! { survives_losing_abilities?(_1.timestamp) }
+        ordered_layer(keywords, effects, :keywords)
       end
 
       # 613.1f and 613.7: "loses all abilities" (layer 6) removes the abilities other effects have granted *before* it,
@@ -232,10 +288,6 @@ module Magic
 
       def power_toughness_static_abilities
         static_abilities_for(permanent).of_type(Abilities::Static::PowerAndToughnessModification)
-      end
-
-      def keyword_grant_static_abilities
-        static_abilities_for(permanent).of_type(Abilities::Static::KeywordGrant)
       end
 
       def static_abilities_for(permanent)

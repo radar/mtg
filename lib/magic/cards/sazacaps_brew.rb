@@ -21,8 +21,8 @@ module Magic
       # Target player draws two cards. If the gift was promised, target creature you control gets +2/+0
       # until end of turn.
       def resolve!(targets:)
-        draw_cards(2, player: targets.first)
-        pump(targets[1], 2, 0) if gift_promised?
+        draw_cards(2, player: targets.first) if targets.first
+        pump(targets[1], 2, 0) if gift_promised? && targets[1]
       end
     end
   end

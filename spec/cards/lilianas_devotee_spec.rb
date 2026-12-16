@@ -26,7 +26,7 @@ RSpec.describe Magic::Cards::LilianasDevotee do
   end
 
   describe "at the beginning of your end step" do
-    before { p1.add_mana(black: 2) }
+    before { p1.add_mana_until_end_of_turn(black: 2) }
 
     it "may pay {1}{B} for a 2/2 black Zombie if a creature died this turn" do
       ResolvePermanent("Grizzly Bears", owner: p2).destroy!

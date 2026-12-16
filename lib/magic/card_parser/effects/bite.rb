@@ -35,8 +35,8 @@ module Magic
 
         def resolve_call
           lines = ["biter, victim = targets"]
-          lines << %(add_counter "+1/+1", to: biter) if counter
-          lines << "biter.bite!(victim)"
+          lines << %(add_counter "+1/+1", to: biter if biter) if counter
+          lines << "biter&.bite!(victim)"
           lines.join("\n")
         end
       end

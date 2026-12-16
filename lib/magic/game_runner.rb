@@ -59,7 +59,15 @@ module Magic
     def step!
       if game.stack.pending_choices?
         resolve_pending_choice!
-      elsif game.current_turn.step == "cleanup"
+      elsif (declarer = game.current_turn.declaration_player)
+        action = agent_for(declarer).choose_action(game, game.legal_actions(declarer))
+        if action
+          prepare!(action, agent_for(declarer))
+          game.take_action(action)
+        else
+          game.current_turn.finish_declarations!
+        end
+      elsif game.current_turn.step == "cleanup" && game.priority_player.nil?
         game.next_turn
       elsif game.priority_player.nil?
         game.current_turn.advance_step!
@@ -70,7 +78,7 @@ module Magic
 
     def resolve_pending_choice!
       choice = game.stack.choices.first
-      answer = agent_for(choice.controller).resolve_choice(game, choice)
+      answer = agent_for(choice.chooser).resolve_choice(game, choice)
       game.resolve_choice!(**answer)
     end
 

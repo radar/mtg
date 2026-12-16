@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::GenesisWave do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let(:wave) { Card("Genesis Wave", owner: p1) }
   let(:bears) { Card("Grizzly Bears", owner: p1) }       # permanent, mana value 2

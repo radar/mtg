@@ -3,6 +3,7 @@ module Magic
     class Cast < Action
       extend Forwardable
       include DividedTargeting
+      include ResolutionTargets
 
       class InvalidTarget < StandardError; end
       class InvalidModes < StandardError; end
@@ -72,10 +73,15 @@ module Magic
       alias_method :name, :inspect
 
       def countered!
+        game.notify!(Events::SpellCountered.new(spell: card, player: player))
+        leave_stack_unresolved!
+      end
+
+      def leave_stack_unresolved!
         card.gift_promised = false
         kicker_cost.reset! if kicker_cost.is_a?(Costs::OptionalBehold) || kicker_cost.is_a?(Costs::OptionalBeholdChosenType) || kicker_cost.is_a?(Costs::Gift) || kicker_cost.is_a?(Costs::MultipleKickers)
-        game.notify!(Events::SpellCountered.new(spell: card, player: player))
-        if harmonize? || card.exile_instead_of_graveyard
+        card.x_blighted = nil
+        if flashback? || harmonize? || card.exile_instead_of_graveyard
           card.exile_instead_of_graveyard = false
           card.exile!
         else
@@ -275,7 +281,7 @@ module Magic
         if card.respond_to?(:distinct_targets?) && card.distinct_targets? && targets.uniq.size != targets.size
           raise InvalidTarget, "#{card.name} needs different targets"
         end
-        @targets = targets
+        remember_targets(targets)
         reprice_for_targets!
         apply_target_cost_increases!
         self
@@ -317,7 +323,7 @@ module Magic
           raise InvalidTarget, "Invalid targets for #{card.name}: #{targets.map(&:name).join(', ')}"
         end
 
-        @targets = targets
+        remember_targets(targets)
         apply_target_cost_increases!
         self
       end
@@ -832,10 +838,14 @@ module Magic
       def gift_promised? = !!@gift_promised
 
       def resolve!
-        return resolve_spell! unless @gift_promised
+        legal = legal_targets_at_resolution(card) { |target, index| can_target?(target, index) }
+        mode_targets = modes.map(&:resolution_targets)
+        if (targets.any? || modes.any? { _1.targets.any? }) && legal.none? && mode_targets.none?(&:any?) && !bestowed?
+          return leave_stack_unresolved!
+        end
 
-        give_gift!
-        resolve_spell!
+        give_gift! if @gift_promised
+        resolve_spell!(legal, mode_targets)
       ensure
         card.gift_promised = false if @gift_promised
       end
@@ -851,14 +861,14 @@ module Magic
         game.notify!(Events::GiftGiven.new(player: player, recipient: recipient))
       end
 
-      def resolve_spell!
+      def resolve_spell!(legal, mode_targets)
         if modes.any?
-          modes.each { |mode| mode.resolve! }
+          modes.zip(mode_targets).each { |mode, remaining| mode.resolve!(remaining) }
         else
           resolved = resolve_with_args(card,
             method: resolve_method,
-            target: targets.first,
-            targets: targets,
+            target: legal.first,
+            targets: legal,
             kicked: kicker_cost.paid?,
             mana_spent: mana_cost.is_a?(Costs::Mana) ? mana_cost.mana_spent : {},
             evoked: evoked?,
@@ -868,7 +878,7 @@ module Magic
             flashback: flashback?,
             value_for_x: value_for_x || (mana_cost.x && mana_cost.x / card.x_multiplier) || card.x_blighted,
             controller: player,
-            distribution: @distribution,
+            distribution: @distribution&.slice(*legal),
           )
         end
 

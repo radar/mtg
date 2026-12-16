@@ -18,7 +18,7 @@ module Magic
 
       def resolve!(targets:)
         biter, victim = targets
-        biter.bite!(victim)
+        biter&.bite!(victim)
         if kicker_cost.paid?
           game.choices.add(Magic::Choice::Surveil.new(actor: self, amount: 2))
         end

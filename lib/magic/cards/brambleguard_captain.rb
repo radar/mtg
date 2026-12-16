@@ -25,10 +25,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge({ Events::BeginningOfCombat => BeginningOfCombatTrigger }) { |_, old, new| [*old, *new] }

@@ -30,6 +30,11 @@ module Magic
         return "it is not the declare blockers step" unless turn.step?(:declare_blockers)
         return "#{player.inspect} does not control #{blocker.name}" unless blocker.controller == player
 
+        if game.enforce_priority?
+          return "blocker is no longer in play" unless game.battlefield.include?(blocker)
+          return "declarations are closed" unless turn.declaration_player == player
+          return turn.proposal.illegal_block_reason(attacker: attacker, blocker: blocker)
+        end
         turn.illegal_block_reason(attacker: attacker, blocker: blocker)
       end
 

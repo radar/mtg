@@ -127,6 +127,9 @@ module Magic
       add_entering_counters(permanent:, card: entering, value_for_x:, cast:, cast_from_hand: cast && origin_zone&.hand?, cast_from_graveyard: cast && origin_zone&.graveyard?)
       card.extra_entering_counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) } if card.respond_to?(:extra_entering_counters)
       counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) }
+      # "As this enters" is a choice during entry, never an orderable
+      # triggered ability. It must be answered before ETB triggers stack.
+      game.add_choice(entering.entry_type_choice(permanent)) if entering.respond_to?(:entry_type_choice)
       permanent.move_zone!(from: from_zone, to: game.battlefield)
       add_additional_counters_for_entering(game:, permanent:) if entering.creature?
       move_card_to_battlefield(game:, card:, permanent:, from: card_zone)
@@ -272,10 +275,22 @@ module Magic
     def state = (@state ||= {})
 
     # Sets `state[key]` to true until `player`'s next turn begins ("until your next turn": Ral, Leyline Prodigy;
-    # Tamiyo, Seasoned Scholar). It is cleared as that player's upkeep begins, whoever else's turns come first.
+    # Tamiyo, Seasoned Scholar). It is cleared before that player untaps, whoever else's turns come first.
     def remember_until_turn_of!(key, player)
       state[key] = true
       (@state_until_turn_of ||= {})[key] = player
+    end
+
+    def expire_until_turn_of!(player)
+      protections.reject! { |protection| protection.until_turn_of == player }
+      modifiers.reject! { |modifier| modifier.until_turn_of == player }
+      return unless @state_until_turn_of
+
+      expired = @state_until_turn_of.select { |_key, owner| owner == player }.keys
+      expired.each do |key|
+        state.delete(key)
+        @state_until_turn_of.delete(key)
+      end
     end
 
     # A Class enchantment's level (it enters at level 1).
@@ -453,6 +468,18 @@ module Magic
       self.controller = player
     end
 
+    def end_control_by!(player)
+      return unless control_change_effects.any? { _1.controller == player }
+
+      previous = control_change_effects.first.previous_controller
+      control_change_effects.delete_if { _1.controller == player }
+      control_change_effects.each do |effect|
+        effect.previous_controller = previous
+        previous = effect.controller
+      end
+      self.controller = previous if controller == player
+    end
+
     def control_change_effects
       @control_change_effects ||= []
     end
@@ -526,25 +553,25 @@ module Magic
 
     # Permanents can only exist on the battlefield.
     def zone=(new_zone)
-      @zone = new_zone.battlefield? ? new_zone : nil
+      @zone = new_zone&.battlefield? ? new_zone : nil
     end
 
-    def replacement_effect_for(context)
+    def replacement_effect_for(context) = replacement_effects_for(context).first
+
+    def replacement_effects_for(context)
       # A finality counter is not an ability, so it works even on a permanent that lost all abilities.
       candidates = finality_replacements
       candidates += face.replacement_effects.to_a + @turn_replacements unless lost_all_abilities?
 
-      candidates.each do |matcher, replacement_effect|
+      candidates.filter_map do |matcher, replacement_effect|
         next unless replacement_matcher_applies?(matcher, context.effect)
 
         replacement_key = [object_id, replacement_effect]
         next if context.applied_replacement_keys.include?(replacement_key)
 
         replacement = replacement_effect.new(receiver: self)
-        return replacement if replacement.applies_with_context?(context)
+        replacement if replacement.applies_with_context?(context)
       end
-
-      nil
     end
 
     def replacement_matcher_applies?(matcher, effect)
@@ -559,7 +586,6 @@ module Magic
     end
 
     def receive_event(event)
-      expire_protections_until_turn_of(event.player) if event.is_a?(Events::BeginningOfUpkeep)
       dispatch_lifecycle_triggers(event)
       dispatch_event_handlers(event)
       dispatch_turn_triggers(event)
@@ -1272,18 +1298,6 @@ module Magic
       handler_classes.each do |handler_class|
         logger.debug "EVENT HANDLER: #{self} handling #{event}"
         perform_trigger!(handler_class, event)
-      end
-    end
-
-    def expire_protections_until_turn_of(player)
-      protections.reject! { |protection| protection.until_turn_of == player }
-      modifiers.reject! { |modifier| modifier.until_turn_of == player }
-      return unless @state_until_turn_of
-
-      expired = @state_until_turn_of.select { |_key, owner| owner == player }.keys
-      expired.each do |key|
-        state.delete(key)
-        @state_until_turn_of.delete(key)
       end
     end
 

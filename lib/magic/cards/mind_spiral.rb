@@ -16,8 +16,8 @@ module Magic
       # Target player draws three cards. If the gift was promised, tap target creature an opponent
       # controls and put a stun counter on it.
       def resolve!(targets:)
-        draw_cards(3, player: targets.first)
-        return unless gift_promised?
+        draw_cards(3, player: targets.first) if targets.first
+        return unless gift_promised? && targets[1]
 
         creature = targets[1]
         tap_permanent(creature)

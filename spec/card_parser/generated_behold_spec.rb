@@ -80,8 +80,8 @@ RSpec.describe "CardParser generated behold in play" do
 
     it "gains 2 life when a Dragon was beheld" do
       dragon = ResolvePermanent("Parsed Wyrm", owner: p1)
-      p1.add_mana(white: 2)
       attack_with_bears!
+      p1.add_mana(white: 2)
       p1.cast(card: spell) { |a| a.pay_mana(generic: { white: 1 }, white: 1).pay_kicker(dragon).targeting(bears) }
       game.stack.resolve!
       expect(p1.life).to eq(22)
@@ -90,8 +90,8 @@ RSpec.describe "CardParser generated behold in play" do
 
     it "doesn't gain life when nothing was beheld, and forgets the behold for the next cast" do
       dragon = ResolvePermanent("Parsed Wyrm", owner: p1)
-      p1.add_mana(white: 2)
       attack_with_bears!
+      p1.add_mana(white: 2)
       p1.cast(card: spell) { |a| a.pay_mana(generic: { white: 1 }, white: 1).targeting(bears) }
       game.stack.resolve!
       expect(p1.life).to eq(20)

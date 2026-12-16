@@ -24,6 +24,7 @@ RSpec.describe Magic::Cards::FleetingDistraction do
     game.stack.resolve!
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     game.tick!
 
     expect(rival.power).to eq(2)

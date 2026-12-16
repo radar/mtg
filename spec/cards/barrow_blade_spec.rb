@@ -85,6 +85,7 @@ RSpec.describe Magic::Cards::BarrowBlade do
 
       current_turn.end!
       current_turn.cleanup!
+      resolve_cleanup_discards!
       game.tick!
 
       expect(jazal.lost_all_abilities?).to be false
@@ -99,6 +100,7 @@ RSpec.describe Magic::Cards::BarrowBlade do
 
       current_turn.end!
       current_turn.cleanup!
+      resolve_cleanup_discards!
       game.tick!
 
       expect(jazal.lost_all_abilities?).to be true
@@ -139,6 +141,7 @@ RSpec.describe Magic::Cards::BarrowBlade do
 
       current_turn.end!
       current_turn.cleanup!
+      resolve_cleanup_discards!
       game.tick!
 
       expect(jazal).to have_keyword(:first_strike)

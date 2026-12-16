@@ -36,10 +36,7 @@ module Magic
           def decline! = resolve!(target: choices.first)
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def etb_triggers = [EnergyTrigger, AttachTrigger]

@@ -15,8 +15,8 @@ module Magic
       def resolve!(targets:)
         first_creature, second_creature = targets
 
-        pump first_creature, 0, 2
-        pump second_creature, -2
+        pump first_creature, 0, 2 if first_creature
+        pump second_creature, -2 if second_creature
       end
     end
   end

@@ -16,6 +16,22 @@ RSpec.describe Magic::Game, "replacement effects -- chooser controls application
     )
   end
 
+  it "applies a self-replacement before an ordinary replacement in either source order" do
+    allow_any_instance_of(Magic::Cards::ConclaveMentor::AddMoreCounters).to receive(:category).and_return(:self_replacement)
+    [[doubling_season, conclave_mentor], [conclave_mentor, doubling_season]].each_with_index do |sources, index|
+      allow(game).to receive(:replacement_effect_sources).and_return(sources)
+      game.add_effect(counter_effect)
+      expect(wood_elves.counters.of_type(Magic::Counters::Plus1Plus1).count).to eq(4 * (index + 1))
+    end
+  end
+
+  it "offers tied replacements to the affected player's agent" do
+    p1.agent = Magic::Agent.new
+    expect(p1.agent).to receive(:choose_replacement_effect) { |_, _, candidates| candidates.last }
+    game.add_effect(counter_effect)
+    expect(wood_elves.counters.of_type(Magic::Counters::Plus1Plus1).count).to eq(4)
+  end
+
   context "when chooser applies doubling season first" do
     before do
       allow(p1).to receive(:choose_replacement_effect) do |replacement_effects:, **_args|

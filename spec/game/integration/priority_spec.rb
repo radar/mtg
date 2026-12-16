@@ -7,12 +7,18 @@ RSpec.describe "Priority (Game#pass_priority!)" do
 
   let(:game) { Magic::Game.new(enforce_priority: true) }
 
-  it "gives the active player priority as soon as the game starts, before any untap!" do
+  it "withholds priority until the first upkeep" do
     expect(current_turn.step).to eq("beginning")
+    expect(game.priority_player).to be_nil
+    current_turn.untap!
+    expect(game.priority_player).to be_nil
+    current_turn.upkeep!
     expect(game.priority_player).to eq(p1)
   end
 
-  it "lets an instant be cast immediately, without go_to_main_phase! first" do
+  it "lets an instant be cast during upkeep" do
+    current_turn.untap!
+    current_turn.upkeep!
     p1.add_mana(red: 1)
 
     p1.cast(card: Card("Lightning Bolt", owner: p1)) { |a| a.pay_mana(red: 1).targeting(p2) }
@@ -58,6 +64,7 @@ RSpec.describe "Priority (Game#pass_priority!)" do
     it "walks through the whole turn one step at a time" do
       steps = []
       until current_turn.step == "cleanup"
+        current_turn.finish_declarations! if current_turn.declaration_player
         2.times { game.pass_priority! }
         steps << current_turn.step
       end

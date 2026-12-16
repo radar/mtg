@@ -12,7 +12,7 @@ module Magic
 
       # Conduct Electricity deals 6 damage to target creature and 2 damage to up to one target creature token.
       def resolve!(targets:)
-        deal_damage(6, to: targets[0])
+        deal_damage(6, to: targets[0]) if targets[0]
         deal_damage(2, to: targets[1]) if targets[1]
       end
     end

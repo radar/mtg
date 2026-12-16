@@ -6,6 +6,7 @@ require_relative "../card_parser_helpers"
 RSpec.describe "That player loses 3 life, searches their library for a card, puts it into their hand, then shuffles." do
   include CardParserHelpers
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let(:text) do
     <<~TEXT

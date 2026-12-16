@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::PrinceImrahilTheFair do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:imrahil) { ResolvePermanent("Prince Imrahil The Fair", owner: p1) }
 

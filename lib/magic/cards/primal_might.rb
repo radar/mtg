@@ -14,6 +14,7 @@ module Magic
 
       def resolve!(targets:, value_for_x:)
         first_creature, second_creature = targets
+        return unless first_creature
 
         trigger_effect(
           :modify_power_toughness,

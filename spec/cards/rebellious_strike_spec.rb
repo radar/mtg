@@ -24,6 +24,7 @@ RSpec.describe Magic::Cards::RebelliousStrike do
 
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     game.tick!
     expect(bears.power).to eq(2)
   end

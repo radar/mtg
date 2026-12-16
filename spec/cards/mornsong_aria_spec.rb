@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::MornsongAria do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:aria) { ResolvePermanent("Mornsong Aria", owner: p1) }
 

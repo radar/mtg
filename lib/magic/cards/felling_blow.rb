@@ -13,6 +13,7 @@ module Magic
 
       def resolve!(targets:)
         biter, victim = targets
+        return unless biter
         add_counter("+1/+1", to: biter)
         biter.bite!(victim)
       end

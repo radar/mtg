@@ -141,7 +141,7 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
     source = parse("When ~ enters, ~ fights up to one target creature you don't control. You gain 2 life.").class_source("EntersTrigger")
     expect(source).to include("def choice_amount = 0..1", "def decline! = finish",
                               "def finish\n      gain_life 2",
-                              "choice.choices.any? ? game.add_choice(choice) : choice.finish")
+                              "def target_choice\n    TargetChoice.new(actor: actor)")
     expect(source).not_to include("return if")
   end
 
@@ -324,7 +324,7 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
     source = parse("When ~ enters, it deals 2 damage to any target. You gain 1 life.").class_source("EntersTrigger")
     expect(source).to include("class TargetChoice < Magic::Choice::Targeted", "game.any_target",
                               "def resolve!(target:)\n      deal_damage 2, to: target\n      gain_life",
-                              "def call\n    choice = TargetChoice.new(actor: actor)\n    game.add_choice(choice) if choice.choices.any?")
+                              "def target_choice\n    TargetChoice.new(actor: actor)")
   end
 
   it "nests a target choice inside a scry choice, doing nothing without a target" do

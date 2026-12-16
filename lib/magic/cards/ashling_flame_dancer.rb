@@ -8,8 +8,7 @@ module Magic
     end
 
     class AshlingFlameDancer < Creature
-      # "You don't lose unspent red mana as steps and phases end." The engine never empties the mana pool, so this
-      # is already true.
+      def keeps_mana?(color) = color == :red
 
       # "Magecraft — Whenever you cast or copy an instant or sorcery spell, discard a card, then draw a card. If this is
       # the second time this ability has resolved this turn, Ashling deals 2 damage to each opponent and each creature

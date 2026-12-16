@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::SanarInnovativeFirstYear do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:sanar) { ResolvePermanent("Sanar, Innovative First-Year", owner: p1) }
   let(:filler) { Card("Forest", owner: p1) }

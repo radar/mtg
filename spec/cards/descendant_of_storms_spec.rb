@@ -18,7 +18,7 @@ RSpec.describe Magic::Cards::DescendantOfStorms do
   def counters = permanent.counters.of_type(Magic::Counters::Plus1Plus1).count
 
   it "pays {1}{W} when it attacks, then endures 1" do
-    p1.add_mana(white: 2)
+    p1.add_mana_until_end_of_turn(white: 2)
     attack!
     game.resolve_choice!
     game.resolve_choice!
@@ -26,7 +26,7 @@ RSpec.describe Magic::Cards::DescendantOfStorms do
   end
 
   it "makes a 1/1 Spirit instead if you decline the counter" do
-    p1.add_mana(white: 2)
+    p1.add_mana_until_end_of_turn(white: 2)
     attack!
     game.resolve_choice!
     game.skip_choice!
@@ -35,7 +35,7 @@ RSpec.describe Magic::Cards::DescendantOfStorms do
   end
 
   it "does nothing if you decline to pay" do
-    p1.add_mana(white: 2)
+    p1.add_mana_until_end_of_turn(white: 2)
     attack!
     game.skip_choice!
     expect(counters).to eq(0)

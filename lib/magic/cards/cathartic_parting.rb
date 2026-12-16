@@ -25,7 +25,7 @@ module Magic
       def resolve!(targets:)
         permanent, *cards = targets
         game.add_effect(Effects::ShuffleIntoLibrary.new(source: self, target: permanent)) if permanent
-        cards.each { |card| game.add_effect(Effects::ShuffleIntoLibrary.new(source: self, target: card)) if card.zone&.graveyard? }
+        cards.compact.each { |card| game.add_effect(Effects::ShuffleIntoLibrary.new(source: self, target: card)) if card.zone&.graveyard? }
       end
     end
   end

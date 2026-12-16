@@ -354,7 +354,16 @@ module Magic
       def trigger_source(entry: "call")
         raise UnsupportedCard, "\"if this spell was kicked\" only works on instants and sorceries" if kicked?
         raise UnsupportedCard, "multiple targets are only supported in instants and sorceries" if leaves(effects).any? { _1.respond_to?(:multi_target?) && _1.multi_target? }
-        targeted = leaves(effects).select(&:target_choices).reject(&:optional_target?)
+        targets = leaves(effects).select(&:target_choices)
+        point = targets.first
+        if entry == "call" && targets.one? && effects.first.equal?(point) && !point.choice_base &&
+            (!point.respond_to?(:max_targets) || point.max_targets == 1)
+          klass, _ = target_choice(point, effects.drop(1), INSIDE_CHOICE)
+          args = klass.include?("event.") ? "actor: actor, event: event" : "actor: actor"
+          return (definitions + [klass, method("target_choice", ["TargetChoice.new(#{args})"])]).join("\n")
+        end
+
+        targeted = targets.reject(&:optional_target?)
         choices, statements = render(effects, INSIDE_CHOICE)
         unless targeted.empty? || (targeted.one? && effects.first.equal?(targeted.first))
           checks = targeted.map do |effect|
@@ -549,7 +558,11 @@ module Magic
             before = all[...all.index { _1.equal?(effect) }].select(&:target_choices)
             index = targeted.index { _1.equal?(before.last) }
           end
-          context.targets_in_scope && targeted.size > 1 && index ? call.gsub(/\btarget\b(?!:)/, "targets[#{index}]") : call
+          next call unless context.targets_in_scope && targeted.size > 1 && index
+
+          slot = "targets[#{index}]"
+          body = call.gsub(/\btarget\b(?!:)/, slot)
+          "if #{slot}\n#{body.gsub(/^(?=.)/, '  ')}\nend"
         end
       end
 

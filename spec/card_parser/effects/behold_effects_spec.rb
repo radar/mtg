@@ -45,7 +45,7 @@ RSpec.describe Magic::CardParser::Effects::Bite do
 
     expect(effect.multi_target?).to be(true)
     expect(effect.target_choices).to include("battlefield.controlled_by(controller).creatures").and include("planeswalkers")
-    expect(effect.resolve_call).to include("biter.bite!(victim)")
+    expect(effect.resolve_call).to include("biter&.bite!(victim)")
   end
 
   it "parses a creature-only victim" do

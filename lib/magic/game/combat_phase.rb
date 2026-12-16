@@ -48,6 +48,8 @@ module Magic
         end
 
         # Checks the assignment against the damage other creatures are assigning in the same step.
+        def clear_damage_assignment! = @damage_assignment = nil
+
         def assign_damage!(assignment, pending)
           reason = assignment_illegal_reason(assignment, pending)
           raise IllegalDamageAssignment, reason if reason
@@ -79,6 +81,7 @@ module Magic
           remaining = remaining_blockers
           recipients = assignment.keys
           return "#{attacker.name} isn't blocked" unless blocked?
+          return "damage amounts must be integers" unless assignment.values.all? { _1.is_a?(Integer) }
           return "damage amounts can't be negative" if assignment.values.any?(&:negative?)
           return "#{attacker.name} must assign exactly #{power} damage" unless assignment.values.sum == power
 
@@ -199,9 +202,9 @@ module Magic
 
       # Rule 509.1a-b: restrictions checked for each blocker as it is declared. Restrictions that
       # depend on the whole set of blocks (menace) are checked by `validate_blocks!`.
-      def illegal_block_reason(attacker:, blocker:)
+      def illegal_block_reason(attacker:, blocker:, independent: false)
         attack = attack_for_attacker(attacker)
-        return "#{attacker.name} isn't attacking" unless attack
+        return "#{attacker.name} isn't attacking" unless attack && self.class.in_combat?(attacker)
         return "#{blocker.name} isn't a creature" unless blocker.creature?
         return "#{blocker.name} is tapped" if blocker.tapped?
 
@@ -210,10 +213,10 @@ module Magic
           return "#{blocker.name} isn't controlled by the defending player"
         end
 
-        blocked = attacks_blocked_by(blocker)
+        blocked = independent ? [] : attacks_blocked_by(blocker)
         return "#{blocker.name} is already blocking #{attacker.name}" if blocked.include?(attack)
         return "#{blocker.name} is already blocking" if blocked.count >= blocker.maximum_attackers_blocked
-        if attacker.maximum_blockers && attack.blockers.count >= attacker.maximum_blockers
+        if !independent && attacker.maximum_blockers && attack.blockers.count >= attacker.maximum_blockers
           return "#{attacker.name} can't be blocked by more than #{attacker.maximum_blockers} creature#{'s' unless attacker.maximum_blockers == 1}"
         end
         return "#{attacker.name} has protection from #{blocker.name}" if attacker.protected_from?(blocker)
@@ -257,7 +260,7 @@ module Magic
         "#{attacker.name} has #{landwalk.land_type.downcase}walk" if landwalk
       end
 
-      def declare_blocker(blocker, attacker:)
+      def declare_blocker(blocker, attacker:, notify: true)
         raise AttackerHasProtection if attacker.protected_from?(blocker)
 
         reason = illegal_block_reason(attacker: attacker, blocker: blocker)
@@ -265,17 +268,29 @@ module Magic
 
         attack = attack_for_attacker(attacker)
         attack.declare_blocker(blocker)
-        game.notify!(Events::CreatureBlocked.new(attacker: attacker, blocker: blocker))
+        game.notify!(Events::CreatureBlocked.new(attacker: attacker, blocker: blocker)) if notify
       end
 
       # Rule 508.1d: a creature that "attacks each combat if able" and could attack (untapped, not summoning
       # sick, not a defender) has to be declared as an attacker; checked when leaving declare attackers.
       def validate_attackers!(active_player)
-        game.battlefield.creatures.each do |creature|
-          next unless creature.controller == active_player && creature.must_attack?
-          next if attacking?(creature) || creature.tapped? || creature.summoning_sick? || !creature.can_attack?
+        unless game.current_turn.attacks_prevented?
+          available = active_player.creatures.select do |creature|
+            next true if attacking?(creature)
+            next false if creature.tapped? || creature.summoning_sick? || !creature.can_attack?
 
-          raise IllegalAttack, "#{creature.name} attacks each combat if able"
+            defenders = game.opponents(active_player)
+            targets = defenders + game.battlefield.planeswalkers.select { defenders.include?(_1.controller) }
+            targets.any? do |target|
+              Actions::DeclareAttacker.new(game: game, player: active_player, attacker: creature, target: target).attack_tax.zero?
+            end
+          end
+          available.each do |creature|
+            next unless creature.must_attack? && !attacking?(creature)
+            next if creature.cant_attack_alone? && available.one?
+
+            raise IllegalAttack, "#{creature.name} attacks each combat if able"
+          end
         end
 
         # Rule 508.1c: "can't attack alone" is checked against everything declared as an attacker.
@@ -286,11 +301,18 @@ module Magic
       end
 
       # Rule 509.1c: checked once all blockers are declared.
-      def validate_blocks!
-        @attacks.each do |attack|
-          if attack.attacker.must_be_blocked? && attack.blockers.empty? && any_possible_blocker?(attack)
-            raise IllegalBlock, "#{attack.attacker.name} must be blocked if able"
+      def validate_blocks!(player = nil)
+        groups = @attacks.group_by(&:defending_player)
+        groups.each do |defender, attacks|
+          next unless defender && (!player || defender == player)
+
+          required = attacks.select { self.class.in_combat?(_1.attacker) && _1.attacker.must_be_blocked? }
+          score = required.count { _1.blockers.any? }
+          if score < required.size && better_blocks?(defender, attacks, required, score)
+            raise IllegalBlock, "#{required.find { _1.blockers.empty? }.attacker.name} must be blocked if able"
           end
+        end
+        @attacks.each do |attack|
           if attack.attacker.menace? && attack.blockers.count == 1
             raise IllegalBlock, "#{attack.attacker.name} has menace and can't be blocked except by two or more creatures"
           end
@@ -314,6 +336,19 @@ module Magic
       end
 
       # Rule 510.4: only creatures with first strike or double strike deal damage in this step.
+      def first_strike_step?
+        combatants.any? { |c| self.class.in_combat?(c) && (c.first_strike? || c.double_strike?) }
+      end
+
+      def assign_blocker_damage(blocker, division)
+        attackers = attacks_blocked_by(blocker).map(&:attacker).select { self.class.in_combat?(_1) }
+        unless blocking?(blocker) && (division.keys - attackers).empty? &&
+            division.values.all? { _1.is_a?(Integer) && _1 >= 0 } && division.values.sum == blocker.combat_damage_amount
+          raise IllegalDamageAssignment, "Invalid blocker damage assignment"
+        end
+        (@blocker_assignments ||= {})[blocker] = division.dup
+      end
+
       def deal_first_strike_damage
         @first_strike_damage_dealers = combatants.select { |creature| creature.first_strike? || creature.double_strike? }
         deal_damage { |creature| @first_strike_damage_dealers.include?(creature) }
@@ -326,11 +361,46 @@ module Magic
 
       private
 
-      # Whether some creature could block this attack as things stand (rule 509.1c).
-      def any_possible_blocker?(attack)
-        defender = attack.defending_player or return false
+      # Search minimum legal groups, pruning branches that cannot improve the
+      # submitted score. A lone blocker may need an optional companion.
+      def better_blocks?(defender, attacks, required, score)
+        eligible = attacks.to_h do |attack|
+          candidates = defender.creatures.select do |blocker|
+            !illegal_block_reason(attacker: attack.attacker, blocker: blocker, independent: true)
+          end
+          [attack, candidates]
+        end
+        used = Hash.new(0)
+        selected = []
+        search = lambda do |index, satisfied|
+          return false if satisfied + required.size - index <= score
+          if satisfied > score
+            return true unless used.one? && used.keys.first.cant_block_alone?
 
-        game.battlefield.creatures.controlled_by(defender).any? { |creature| can_block?(attacker: attack.attacker, blocker: creature) }
+            return attacks.any? do |attack|
+              limit = attack.attacker.maximum_blockers
+              next false if limit && limit < 2 && attack.attacker.menace?
+              helpers = eligible[attack] - used.keys
+              helpers.size >= (attack.attacker.menace? ? 2 : 1) &&
+                (!limit || limit > 1 || !selected.include?(attack))
+            end
+          end
+          attack = required[index]
+          minimum = attack.attacker.menace? ? 2 : 1
+          limit = attack.attacker.maximum_blockers
+          unless limit && limit < minimum
+            free = eligible[attack].select { used[_1] < _1.maximum_attackers_blocked }
+            free.combination(minimum) do |group|
+              group.each { used[_1] += 1 }
+              selected.push(attack)
+              return true if search.call(index + 1, satisfied + 1)
+              selected.pop
+              group.each { |b| used.delete(b) if (used[b] -= 1).zero? }
+            end
+          end
+          search.call(index + 1, satisfied)
+        end
+        search.call(0, 0)
       end
 
       def combatants
@@ -375,11 +445,21 @@ module Magic
 
           # Rule 510.1d: a creature blocking several attackers divides its damage between them.
           attackers = attacks_blocked_by(blocker).map(&:attacker).select { |attacker| self.class.in_combat?(attacker) }
-          division = self.class.divide_damage(blocker, blocker.combat_damage_amount, attackers, pending)
+          division = @blocker_assignments&.delete(blocker)
+          if !division && attackers.size > 1
+            division = blocker.controller.agent&.assign_blocker_damage(game, blocker, attackers)
+          end
+          if division
+            assign_blocker_damage(blocker, division)
+            @blocker_assignments.delete(blocker)
+          else
+            division = self.class.divide_damage(blocker, blocker.combat_damage_amount, attackers, pending)
+          end
           pending.add_all(blocker, division)
           division.each { |recipient, amount| assignments << [blocker, recipient, amount] }
         end
 
+        attacking.each(&:clear_damage_assignment!)
         logged = game.current_turn.events.size
         assignments.each { |source, recipient, amount| source.fight(recipient, amount) }
         notify_combat_damage_totals(game.current_turn.events.drop(logged))

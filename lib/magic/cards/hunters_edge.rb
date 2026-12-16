@@ -14,12 +14,15 @@ module Magic
 
       def resolve!(targets:)
         first_creature, second_creature = targets
+        return unless first_creature
 
         trigger_effect(
           :add_counter,
           target: first_creature,
           counter_type: "+1/+1",
         )
+
+        return unless second_creature
 
         game.tick!
 

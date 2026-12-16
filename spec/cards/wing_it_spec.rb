@@ -19,8 +19,10 @@ RSpec.describe Magic::Cards::WingIt do
   it "gives the target +2/+2 until end of turn" do
     expect(bears.power).to eq(4)
     expect(bears.toughness).to eq(4)
+    game.skip_choice!
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     game.tick!
     expect(bears.power).to eq(2)
   end

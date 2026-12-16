@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::HomunculusHorde do
   include_context "two player game"
+  let(:on_the_draw) { true }
   # go_to_main_phase! includes the draw step, so the turn's first card is already drawn.
   before { go_to_main_phase! }
 

@@ -3,15 +3,20 @@
 module Magic
   class CardParser
     module Rules
-      # "You don't lose unspent red mana as steps and phases end." (Ashling, Flame Dancer). The engine never empties
-      # the mana pool, so this is already true and the rule generates nothing.
-      class KeepUnspentMana < Data.define
+      class KeepUnspentMana < Data.define(:color)
         include Rule
 
-        LINE = /\AYou don't lose unspent (?:\w+ )?mana as steps and phases end\.?\z/i
+        LINE = /\AYou don't lose unspent (?:(white|blue|black|red|green|colorless) )?mana as steps and phases end\.?\z/i
 
         def self.parse(line)
-          new if LINE.match?(line)
+          match = LINE.match(line)
+          new(color: match[1]&.downcase&.to_sym) if match
+        end
+
+        def kinds = PERMANENT_KINDS
+
+        def body_source
+          color ? "def keeps_mana?(color) = color == #{color.inspect}\n" : "def keeps_mana?(_color) = true\n"
         end
       end
     end

@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::LakeTownToymaker do
   include_context "two player game"
+  let(:on_the_draw) { true }
   before { go_to_main_phase! }
 
   let!(:toymaker) { ResolvePermanent("Lake Town Toymaker", owner: p1) }

@@ -5,18 +5,21 @@ module Magic
     class LegendRule < Targeted
       attr_reader :permanents
 
-      def initialize(player:, permanents:)
+      def initialize(player:, permanents:, actions:)
+        @actions = actions
         @player = player
         @permanents = permanents
         super(actor: player)
       end
 
+      def targets? = false
+      def controller = @player
       def chooser = @player
       def choices = permanents
       def choice_amount = 1
 
       def resolve!(target:)
-        (permanents - [target]).each(&:put_into_graveyard!)
+        @actions.keep!(permanents, target)
       end
     end
   end

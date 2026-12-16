@@ -34,7 +34,7 @@ module Magic
       # don't control." Only the creature you control deals damage.
       def resolve!(targets:)
         mine, theirs = targets
-        return unless mine.zone&.battlefield? && theirs.zone&.battlefield?
+        return unless mine && theirs && mine.zone&.battlefield? && theirs.zone&.battlefield?
 
         mine.apply_continuous_effects!
         mine.deal_damage(mine.power, to: theirs) if mine.power.positive?

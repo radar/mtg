@@ -14,7 +14,7 @@ module Magic
 
       # "Up to two target creatures each get +2/+1 until end of turn. Create a Food token."
       def resolve!(targets: [])
-        targets.each { |target| pump(target, 2, 1) }
+        targets.compact.each { |target| pump(target, 2, 1) }
         create_token(token: Tokens::Food)
       end
     end

@@ -7,7 +7,8 @@ module Magic
     class ControlChangeEffect < ContinuousEffect
       layer 2
 
-      attr_reader :controller, :previous_controller
+      attr_reader :controller
+      attr_accessor :previous_controller
 
       def initialize(controller:, previous_controller:, **args)
         @controller = controller

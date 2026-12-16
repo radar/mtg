@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::PhialOfGaladriel do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:phial) { ResolvePermanent("Phial Of Galadriel", owner: p1) }
 

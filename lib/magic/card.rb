@@ -396,6 +396,16 @@ module Magic
       end
     end
 
+    # Class-level Game.start! can receive libraries built before the game exists.
+    def join_game(game)
+      return if @game.equal?(game)
+
+      @game.zone_replacement_cards.delete(self)
+      @game = game
+      game.zone_replacement_cards << self if zone_replacement_effects.any?
+      @back_face&.join_game(game)
+    end
+
     def initialize(game: Game.new, owner:)
       @countered = false
       @revealed = false
@@ -510,7 +520,10 @@ module Magic
     # The zone a spell was cast from, or the zone the card is in when it is not on the stack.
     def origin_zone = zone&.stack? ? cast_from_zone : zone
 
+    attr_reader :zone_version
+
     def zone=(zone)
+      @zone_version = @zone_version.to_i + 1 unless @zone.equal?(zone)
       # Casting only moves the card onto the stack: what the cast set up (controller, keywords, counters) stays.
       return @zone = zone if zone&.stack?
 
@@ -797,16 +810,16 @@ module Magic
       {}
     end
 
-    def replacement_effect_for(context)
-      zone_replacement_effects.each do |matcher, replacement_effect|
+    def replacement_effect_for(context) = replacement_effects_for(context).first
+
+    def replacement_effects_for(context)
+      zone_replacement_effects.filter_map do |matcher, replacement_effect|
         next unless matcher.nil? || context.effect.is_a?(matcher)
         next if context.applied_replacement_keys.include?([object_id, replacement_effect])
 
         replacement = replacement_effect.new(receiver: self)
-        return replacement if replacement.applies_with_context?(context)
+        replacement if replacement.applies_with_context?(context)
       end
-
-      nil
     end
 
     def state_triggered_abilities

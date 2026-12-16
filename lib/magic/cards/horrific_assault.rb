@@ -17,7 +17,7 @@ module Magic
       # control. If you control an Eldrazi, you gain 3 life.
       def resolve!(targets:)
         mine, theirs = targets
-        mine.bite!(theirs)
+        mine&.bite!(theirs)
         gain_life 3 if battlefield.controlled_by(controller).any? { _1.type?("Eldrazi") }
       end
     end

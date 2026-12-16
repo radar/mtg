@@ -97,6 +97,7 @@ RSpec.configure do |config|
 end
 
 RSpec.shared_context "two player game" do
+  let(:on_the_draw) { false }
   let(:game) { Magic::Game.new }
   let(:p1) { Magic::Player.new(name: "P1") }
   let(:p2) { Magic::Player.new(name: "P2") }
@@ -119,7 +120,7 @@ RSpec.shared_context "two player game" do
     current_turn.untap!
     current_turn.upkeep!
     current_turn.draw!
-    current_turn.first_main!
+    current_turn.first_main! unless current_turn.main_phase?
   end
 
   # Advance to the given player's next turn and go to their first main phase.
@@ -181,6 +182,7 @@ RSpec.shared_context "two player game" do
     p2_library.each_with_index { p2.library.add(_1, _2) }
     game.add_players(p1, p2)
 
-    game.start!
+    game.start!(starting_player: on_the_draw ? p2 : p1, shuffle: false)
+    game.next_turn if on_the_draw
   end
 end

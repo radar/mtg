@@ -42,7 +42,7 @@ module Magic
 
         def resolve!(targets:)
           mine, theirs = targets
-          mine.fights!(theirs)
+          mine&.fights!(theirs)
         end
       end
 

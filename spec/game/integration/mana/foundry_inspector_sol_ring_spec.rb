@@ -8,7 +8,7 @@ RSpec.describe Magic::Game, "Mana spend -- Foundry Inspector + Free Sol Ring" do
       current_turn.untap!
       current_turn.upkeep!
       current_turn.draw!
-      current_turn.first_main!
+      current_turn.first_main! unless current_turn.main_phase?
     end
 
     context "foundry inspector reduces sol ring cost" do

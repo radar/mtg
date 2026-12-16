@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "At the beginning of your first main phase, you may discard a card. If you do, exile the top two cards of your library, then choose one of them. You may play that card this turn." do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let(:text) do
     "Parsed Thrasher {1}{R}\nCreature — Lizard Wizard\n" \

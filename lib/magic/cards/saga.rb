@@ -47,7 +47,8 @@ module Magic
           chapters = actor.card.chapters
           chapter = chapters[lore_counters - 1]
           chapter.new(actor: actor).resolve!
-          final = chapter == chapters.last
+          # Different chapters may use the same ability class.
+          final = lore_counters == chapters.size
 
           game.notify!(Events::FinalChapterResolved.new(saga: actor)) if final
 

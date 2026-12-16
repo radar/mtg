@@ -45,10 +45,7 @@ module Magic
             controller.graveyard.delirium?
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor, player: event.target, damage: event.damage)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor, player: event.target, damage: event.damage)
       end
 
       def event_handlers = { Events::DamageDealt => DeliriumTrigger }

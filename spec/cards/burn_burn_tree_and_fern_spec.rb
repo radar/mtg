@@ -44,13 +44,14 @@ RSpec.describe Magic::Cards::BurnBurnTreeAndFern do
   it "III -- adds {R}" do
     2.times { next_chapter }
 
-    expect(p1.mana_pool[:red]).to be >= 1
+    expect(p1.mana_pool[:red]).to eq(1)
+    expect(saga).not_to be_nil
   end
 
   it "IV -- adds {R}, then is sacrificed" do
     3.times { next_chapter }
 
-    expect(p1.mana_pool[:red]).to be >= 1
+    expect(p1.mana_pool[:red]).to eq(1)
     expect(p1.graveyard.cards.map(&:name)).to include("Burn, Burn, Tree and Fern")
   end
 end

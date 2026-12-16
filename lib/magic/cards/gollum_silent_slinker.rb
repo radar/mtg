@@ -22,7 +22,7 @@ module Magic
       def adventure_resolve!(targets:, **)
         creature, player = targets
         add_counter("+1/+1", to: creature) if creature
-        gain_life 2, to: player
+        gain_life 2, to: player if player
       end
     end
   end

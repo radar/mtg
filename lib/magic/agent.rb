@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
 module Magic
-  # Roadmap C2a: the seam for "ask the player what to do". A `Player` can be
-  # given an `Agent` (see `Player#agent`); nothing in the engine calls these
-  # methods yet (that's C2b/C2c), so this is the contract subclasses implement
-  # and specs can exercise directly in the meantime.
-  #
-  # Every method here is a decision a player makes and takes the raw options
-  # available (already filtered to be legal), plus the game for context. The
-  # base class documents the contract by raising; subclasses override what
-  # they support.
+  # Decisions for a Player. Override the defaults for pregame decisions,
+  # replacement ordering and the division of a blocker's combat damage.
   class Agent
+    def choose_mana_units(game, color, count, units, use) = units.take(count)
+    def choose_replacement_effect(game, context, candidates) = candidates.first
+    def assign_blocker_damage(game, blocker, attackers) = nil
+    def choose_starting_player(game, chooser) = chooser
+    def mulligan?(game, player, count) = false
+    def bottom_cards(game, player, count) = player.hand.cards.last(count)
+
     # Choose which action to take from the actions currently available.
     # `legal_actions` is whatever `Game#legal_actions(player)` (C2b) would
     # enumerate: castable spells, playable lands, activatable abilities,

@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::DictateOfKruphix do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:dictate) { ResolvePermanent("Dictate Of Kruphix", owner: p1) }
 

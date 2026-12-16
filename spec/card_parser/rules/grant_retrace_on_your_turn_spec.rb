@@ -42,6 +42,7 @@ RSpec.describe "During your turn, nonland permanent cards in your graveyard have
   it "does not work on the opponent's turn" do
     game.next_turn
     go_to_main_phase_for!(p2)
+    p1.add_mana(green: 2)
 
     expect do
       p1.cast(card: bears) { |a| a.pay_mana(generic: { green: 1 }, green: 1) }

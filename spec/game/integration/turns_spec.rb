@@ -25,15 +25,13 @@ RSpec.describe Magic::Game::Turn, "turn walkthrough" do
     turn_1.untap!
     turn_1.upkeep!
     turn_1.draw!
-    turn_1.first_main!
+    turn_1.first_main! unless turn_1.main_phase?
 
     p1.play_land(land: p1.hand.by_name("Island").first)
     expect(p1.permanents.by_name("Island").count).to eq(1)
     expect(p1.lands_played).to eq(1)
-    # 6 islands on game start draw, + aegis turtle
-    # additional island on 1st turn draw - up to 7
-    # one island played, down to 6 in hand
-    expect(p1.hand.by_name("Island").count).to eq(6)
+    # The starting player skips the first draw step.
+    expect(p1.hand.by_name("Island").count).to eq(5)
 
     island = p1.permanents.by_name("Island").first
     p1.activate_ability(ability: island.activated_abilities.first)
@@ -65,7 +63,7 @@ RSpec.describe Magic::Game::Turn, "turn walkthrough" do
     turn_2.untap!
     turn_2.upkeep!
     turn_2.draw!
-    turn_2.first_main!
+    turn_2.first_main! unless turn_2.main_phase?
 
     p2.play_land(land: p2.hand.by_name("Mountain").first)
     mountain = p2.permanents.by_name("Mountain").first
@@ -114,7 +112,7 @@ RSpec.describe Magic::Game::Turn, "turn walkthrough" do
 
     turn_3.upkeep!
     turn_3.draw!
-    turn_3.first_main!
+    turn_3.first_main! unless turn_3.main_phase?
 
     expect(p1.lands_played).to eq(0)
   end

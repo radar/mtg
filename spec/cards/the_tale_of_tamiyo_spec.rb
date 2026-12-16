@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::TheTaleOfTamiyo do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   # Seven opening cards, the draw step's card, then: Forest and Forest (share a type: draw, repeat), Grizzly Bears and
   # Lightning Bolt (share none), with a Plains drawn in between and Islands after.

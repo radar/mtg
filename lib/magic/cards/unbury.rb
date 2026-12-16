@@ -26,7 +26,7 @@ module Magic
         end
 
         def resolve!(targets:)
-          targets.each(&:move_to_hand!)
+          targets.compact.each(&:move_to_hand!)
         end
       end
 

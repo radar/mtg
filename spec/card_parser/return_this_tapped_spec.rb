@@ -6,6 +6,7 @@ require_relative "card_parser_helpers"
 RSpec.describe "CardParser generated 'return ~ from your graveyard to the battlefield tapped'" do
   include CardParserHelpers
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   before { go_to_main_phase! }
 

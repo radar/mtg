@@ -3,9 +3,21 @@ module Magic
     class Turn
       extend Forwardable
 
-      attr_reader :active_player, :number, :events, :combat, :actions
+      attr_reader :game, :turn_player, :number, :events, :combat, :actions
 
-      # "Creatures can't attack this turn" (Orim's Chant kicked). A Turn lasts one turn, so the flag needs no reset.
+      def active_player
+        turn_player unless turn_player.lost? && game.multiplayer?
+      end
+
+      def declarer_left!(player)
+        @declarers&.delete(player)
+        return unless declaration_player == player
+
+        @declaration_player = @declarers.shift
+        reset_declarations!
+        game.grant_priority!(active_player) unless declaration_player
+      end
+
       def prevent_attacks! = @attacks_prevented = true
 
       def attacks_prevented? = !!@attacks_prevented
@@ -17,12 +29,13 @@ module Magic
 
       def_delegators :@game, :logger, :battlefield, :emblems, :players, :settle!, :add_effect
       def_delegators :@combat, :declare_attacker, :declare_blocker, :choose_attacker_target, :can_block?, :illegal_block_reason,
-        :assign_combat_damage, :attacks, :attacking?, :blocking?
+        :assign_blocker_damage, :assign_combat_damage, :attacks, :attacking?, :blocking?
 
       state_machine :step, initial: :beginning do
 
         after_transition do |turn, transition|
           turn.logger.debug "STEP: #{transition.from} -> #{transition.to}"
+          turn.players.each(&:empty_mana_pool!) unless transition.from == "beginning"
           turn.grant_step_priority!
         end
         event :untap do
@@ -43,14 +56,8 @@ module Magic
         end
 
         after_transition to: :draw do |turn|
-          # "Skip your draw step" is a permanent's `skips_draw_step?`: no draw and no "at the beginning of your draw step" triggers.
-          unless turn.active_player.skips_draw_step?
-            turn.notify!(
-              Events::DrawStep.new(player: turn.active_player)
-            )
-            # An effect, so that replacement effects ("if you would draw a card", Abundance) see the turn's draw too.
-            turn.add_effect(Effects::DrawCards.new(source: turn.active_player, player: turn.active_player))
-          end
+          turn.notify!(Events::DrawStep.new(player: turn.active_player))
+          turn.add_effect(Effects::DrawCards.new(source: turn.active_player, player: turn.active_player)) if turn.active_player
           turn.checkpoint!
         end
 
@@ -75,12 +82,8 @@ module Magic
           turn.checkpoint!
         end
 
-        before_transition to: :combat_damage do |turn|
-          turn.combat.validate_blocks!
-        end
-
         before_transition from: :declare_blockers, to: :combat_damage do |turn|
-          turn.combat.validate_blocks!
+          turn.combat.validate_blocks! unless turn.game.enforce_priority?
         end
 
         after_transition to: :combat_damage do |turn|
@@ -88,7 +91,7 @@ module Magic
         end
 
         after_transition from: :declare_attackers, to: :declare_blockers do |turn|
-          turn.final_attackers_declared!
+          turn.final_attackers_declared! unless turn.game.enforce_priority?
         end
 
         after_transition from: :finalize_attackers do |turn|
@@ -107,8 +110,7 @@ module Magic
         end
 
         after_transition to: :cleanup do |turn|
-          turn.active_player.discard_down_to_maximum_hand_size!
-          turn.battlefield.cleanup
+          turn.begin_cleanup!
         end
 
         event :upkeep do
@@ -116,6 +118,8 @@ module Magic
         end
 
         event :draw do
+          transition upkeep: :end, if: -> (turn) { turn.in_additional_beginning_phase? && turn.skip_draw? }
+          transition upkeep: :first_main, if: :skip_draw?
           transition upkeep: :draw
         end
 
@@ -144,6 +148,10 @@ module Magic
           transition finalize_attackers: :declare_blockers
         end
 
+        event :regular_damage do
+          transition combat_damage: :combat_damage
+        end
+
         event :combat_damage do
           transition declare_blockers: :combat_damage
         end
@@ -164,7 +172,7 @@ module Magic
         end
 
         event :cleanup do
-          transition end: :cleanup
+          transition [:end, :cleanup] => :cleanup
         end
 
         # "End the turn" (rule 723): straight to the cleanup step, skipping everything in between.
@@ -186,7 +194,7 @@ module Magic
       def initialize(number: 1, game: Magic::Game.new, active_player: Magic::Player.new)
         @number = number
         @game = game
-        @active_player = active_player
+        @turn_player = active_player
         @actions = []
         @events = EventLog.new
         @additional_combats = 0
@@ -272,7 +280,9 @@ module Magic
       end
 
       def grant_step_priority!
-        if NO_PRIORITY_STEPS.include?(step.to_sym)
+        if game.enforce_priority? && (step?(:declare_attackers) || step?(:declare_blockers))
+          begin_declarations!
+        elsif NO_PRIORITY_STEPS.include?(step.to_sym)
           game.revoke_priority!
         else
           game.grant_priority!(active_player)
@@ -291,13 +301,45 @@ module Magic
 
       # Moves to the next step of the turn. Called by Game#pass_priority! when every
       # player has passed with an empty stack.
+      def skip_draw?
+        game.skip_opening_draw? || active_player&.skips_draw_step?
+      end
+
+      def begin_cleanup!
+        @declaration_player = nil
+        @cleanup_waiting = true
+        active_player&.discard_down_to_maximum_hand_size! unless active_player&.lost?
+        finish_cleanup! unless game.stack.pending_choices? || game.stack.resolving?
+      end
+
+      def cleanup_waiting? = @cleanup_waiting
+
+      # 514.1–3: finish discarding before damage and temporary effects expire.
+      # Even a state-based action without a trigger opens a priority window.
+      def finish_cleanup!
+        @cleanup_waiting = false
+        game.event_listeners.delete_if { |listener| listener.is_a?(DelayedTrigger) && !listener.until_turn_of }
+        battlefield.cleanup
+        if game.check_state_based_actions! || !game.stack.empty?
+          game.grant_priority!(active_player)
+        else
+          game.revoke_priority!
+        end
+      end
+
       def advance_step!
+        raise "Declarations incomplete" if declaration_player
+        return regular_damage! if step?(:combat_damage) && @regular_damage_pending
+        return cleanup! if step?(:cleanup)
         event = NEXT_STEP_EVENTS.fetch(step.to_sym) { raise "No next step after #{step}" }
         if step.to_sym == :second_main && additional_beginning_phase_pending?
           additional_beginning_phase
         elsif step.to_sym == :draw && in_additional_beginning_phase?
           self.end
         elsif event == :attackers_declared!
+          if game.enforce_priority?
+            return combat.attackers_declared? ? attackers_finalized! : end_of_combat!
+          end
           combat.validate_attackers!(active_player)
           combat.attackers_declared? ? attackers_declared! : end_of_combat
         else
@@ -314,6 +356,7 @@ module Magic
       end
 
       def consume_additional_combat!
+        @combat = CombatPhase.new(game: game)
         @additional_combats -= 1
       end
 
@@ -338,6 +381,20 @@ module Magic
         reason = action.illegal_reason || game.priority_reason(action)
         raise IllegalAction.new(action, reason) if reason
 
+        if declaration_player
+          if action.is_a?(Actions::DeclareAttacker)
+            @proposed[action.attacker] = action
+            return
+          elsif action.is_a?(Actions::DeclareBlocker)
+            @proposal.declare_blocker(action.blocker, attacker: action.attacker, notify: false)
+            @proposed[[action.blocker, action.attacker]] = action
+            return
+          elsif !action.is_a?(Actions::ActivateManaAbility) || action.player != declaration_player || !attack_payment_pending?
+            raise IllegalAction.new(action, "combat declarations in progress")
+          end
+          @actions << action
+          return action.perform
+        end
         @actions << action
         logger.debug "ACTION: #{action.inspect}"
         action.perform
@@ -349,8 +406,94 @@ module Magic
         actions.each { take_action(_1) }
       end
 
+      attr_reader :declaration_player, :proposal
+
+      def proposed_attacker?(creature)
+        @proposed&.key?(creature)
+      end
+
+      def begin_declarations!
+        game.revoke_priority!
+        @declarers = if step?(:declare_attackers)
+          [active_player].compact.reject(&:lost?)
+        else
+          players.rotate(players.index(active_player) || 0) & attacks.map(&:defending_player)
+        end
+        @declaration_player = @declarers.shift
+        @submitted = []
+        reset_declarations!
+        checkpoint! unless declaration_player
+      end
+
+      def reset_declarations!
+        @proposed = {}
+        @proposal = CombatPhase.new(game: game)
+        return if step?(:declare_attackers)
+
+        attacks.each do |attack|
+          @proposal.attacks << CombatPhase::Attack.new(attacker: attack.attacker, target: attack.target)
+        end
+        @submitted.each { |a| @proposal.declare_blocker(a.blocker, attacker: a.attacker, notify: false) }
+      end
+
+      def attack_payment_pending?
+        return false unless declaration_player && step?(:declare_attackers)
+
+        tax = @proposed.values.sum(&:attack_tax)
+        tax.positive? && !Costs::Mana.new(generic: tax).can_pay?(declaration_player)
+      end
+
+      def finish_declarations!
+        raise "No declaration pending" unless declaration_player
+        raise "A choice is pending" if game.stack.pending_choices?
+        step?(:declare_attackers) ? commit_attackers! : commit_blockers!
+      end
+
+      def commit_attackers!
+        group = @proposed.values
+        candidate = CombatPhase.new(game: game)
+        group.each do |action|
+          reason = action.illegal_reason
+          raise IllegalAction.new(action, reason) if reason
+          candidate.attacks << CombatPhase::Attack.new(attacker: action.attacker, target: action.target)
+        end
+        candidate.validate_attackers!(active_player)
+        tax = group.sum(&:attack_tax)
+        if tax.positive?
+          cost = Costs::Mana.new(generic: tax)
+          raise CombatPhase::IllegalAttack, "Cannot pay attack costs" unless cost.can_pay?(active_player)
+          cost.auto_pay(player: active_player)
+          cost.finalize!(active_player)
+        end
+        @declaration_player = nil
+        @actions.concat(group)
+        @combat = candidate
+        group.each { |a| a.attacker.tap! unless a.attacker.vigilant? }
+        return checkpoint! if group.empty?
+
+        publish_attackers!
+      end
+
+      def commit_blockers!
+        proposal.validate_blocks!(declaration_player)
+        @submitted.concat(@proposed.values)
+        @declaration_player = @declarers.shift
+        return reset_declarations! if declaration_player
+
+        @actions.concat(@submitted)
+        @submitted.each { |a| combat.attack_for_attacker(a.attacker).declare_blocker(a.blocker) }
+        @submitted.each { |a| game.notify!(Events::CreatureBlocked.new(attacker: a.attacker, blocker: a.blocker)) }
+        checkpoint!
+      end
+
+      private :commit_attackers!, :commit_blockers!
+
       def attackers_declared!
         combat.validate_attackers!(active_player)
+        publish_attackers!
+      end
+
+      def publish_attackers!
         combat.attacks.each do |attack|
           attack_declared = Events::AttackDeclared.new(
             active_player: active_player,
@@ -365,6 +508,7 @@ module Magic
           turn: number,
           attacks: attacks,
         ))
+        return final_attackers_declared! if game.enforce_priority?
         checkpoint!
 
         if combat.attackers_without_targets?
@@ -380,22 +524,41 @@ module Magic
           turn: number,
           attacks: attacks,
         ))
-          game.notify!(*attacks.map { Events::CreatureAttacked.new(attacker: _1.attacker, target: _1.target) })
-          checkpoint!
+        game.notify!(*attacks.map { Events::CreatureAttacked.new(attacker: _1.attacker, target: _1.target) })
+        checkpoint!
       end
 
       def deal_combat_damage
-        combat.deal_first_strike_damage
-        checkpoint!
+        if !@regular_damage_pending && combat.first_strike_step?
+          combat.deal_first_strike_damage
+          @regular_damage_pending = true
+          checkpoint!
+          return if game.enforce_priority?
+        end
+        @regular_damage_pending = false
         combat.deal_combat_damage
         checkpoint!
+      end
+
+      # 603.10a: creatures leaving together see each other's deaths, even
+      # after an earlier zone move has unsubscribed one of them.
+      def with_leaving_listeners
+        previous = @leaving_listeners
+        @leaving_listeners = game.event_listeners.dup
+        game.with_simultaneous_sources { yield }
+      ensure
+        @leaving_listeners = previous
       end
 
       def notify!(*events)
         events.each do |event|
           logger.debug "EVENT: #{event.inspect}"
           track_event(event)
-          game.event_listeners.dup.each { |listener| listener.receive_event(event) } if event
+          next unless event
+
+          leaving = event.is_a?(Events::CreatureDied) || event.is_a?(Events::LeftTheBattlefield)
+          listeners = (leaving && @leaving_listeners) || game.event_listeners.dup
+          listeners.each { |listener| listener.receive_event(event) }
         end
       end
 
@@ -435,7 +598,6 @@ module Magic
 
       private
 
-      attr_reader :game
 
       def track_event(event)
         @events << event

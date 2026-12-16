@@ -59,8 +59,8 @@ RSpec.describe "During your turn, you may cast creature spells from among cards 
   it "cannot be cast during an opponent's turn" do
     exile_with_warden(bears)
     3.times { holder.add_counter(Magic::Counters::Plus1Plus1) }
-    p1.add_mana(green: 2)
     go_to_main_phase_for!(p2)
+    p1.add_mana(green: 2)
 
     expect { p1.cast(card: bears) { |a| a.pay_mana(generic: { green: 1 }, green: 1) } }.to raise_error(Magic::IllegalAction)
   end

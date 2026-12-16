@@ -22,8 +22,8 @@ module Magic
         def resolve_call
           <<~RUBY.chomp
             first, second = targets
-            deal_damage #{first_amount}, to: first
-            deal_damage #{second_amount}, to: second
+            deal_damage #{first_amount}, to: first if first
+            deal_damage #{second_amount}, to: second if second
           RUBY
         end
       end

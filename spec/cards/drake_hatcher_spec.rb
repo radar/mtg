@@ -36,8 +36,8 @@ RSpec.describe Magic::Cards::DrakeHatcher do
   it "puts as many counters as the damage dealt (prowess makes it 2)" do
     spell = Card("Shock", owner: p1)
     p1.hand.add(spell)
-    p1.add_mana(red: 1)
     skip_to_combat!
+    p1.add_mana(red: 1)
     p1.cast(card: spell) { |a| a.pay_mana(red: 1).targeting(p2) }
     game.settle!
     current_turn.declare_attackers!

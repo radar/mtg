@@ -73,7 +73,7 @@ RSpec.describe "CardParser generated endure in play" do
     end
 
     it "pays and then endures when it can" do
-      p1.add_mana(white: 2)
+      p1.add_mana_until_end_of_turn(white: 2)
       attack!
       game.resolve_choice!
       game.resolve_choice!
@@ -81,7 +81,7 @@ RSpec.describe "CardParser generated endure in play" do
     end
 
     it "does nothing when declined" do
-      p1.add_mana(white: 2)
+      p1.add_mana_until_end_of_turn(white: 2)
       attack!
       game.skip_choice!
       expect(game.choices).to be_empty

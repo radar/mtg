@@ -22,9 +22,7 @@ module Magic
       end
 
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          game.add_choice(OpponentChoice.new(actor: actor))
-        end
+        def target_choice = OpponentChoice.new(actor: actor)
       end
 
       # "Ulamog enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile."

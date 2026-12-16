@@ -64,8 +64,8 @@ RSpec.describe Magic::Cards::DawnhandDissident do
 
     it "cannot be cast during an opponent's turn" do
       3.times { holder.add_counter(Magic::Counters::Plus1Plus1) }
-      p1.add_mana(green: 2)
       go_to_main_phase_for!(p2)
+      p1.add_mana(green: 2)
 
       expect(dead_bears.zone).to be_exile
       expect { p1.cast(card: dead_bears) { |a| a.pay_mana(generic: { green: 1 }, green: 1) } }.to raise_error(Magic::IllegalAction)

@@ -70,8 +70,7 @@ RSpec.describe Magic::Cards::TeferiMasterOfTime do
 
       game.stack.resolve!
 
-      expect(game.turns.count).to eq(3)
-      # Turn 1 (current turn), Turn 2, and Turn 3
+      2.times { game.next_turn }
       expect(game.turns.map(&:active_player)).to eq([p1, p1, p1])
     end
   end

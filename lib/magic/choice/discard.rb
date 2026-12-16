@@ -33,6 +33,8 @@ module Magic
         raise ArgumentError, "Choose between 1 and #{amount} cards to discard." unless chosen.any? && chosen.size <= amount
         raise ArgumentError, "Choose different cards to discard." unless chosen.uniq.size == chosen.size
 
+        raise ArgumentError, "Choose cards in hand" unless chosen.all? { player.hand.include?(_1) }
+
         chosen.each { dispose(_1) }
         remaining = amount - chosen.size
         player.game.add_choice(self.class.new(player: player, actor: @actor, amount: remaining, caused_by: @caused_by)) if remaining.positive?

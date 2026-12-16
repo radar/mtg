@@ -6,6 +6,7 @@ require_relative "card_parser_helpers"
 RSpec.describe "CardParser generated third-card-draw trigger" do
   include CardParserHelpers
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   before { go_to_main_phase! }
 

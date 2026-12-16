@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::GandalfGoblinsBane do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   def p1_library
     [

@@ -20,8 +20,8 @@ RSpec.describe "Counter target triggered ability or colorless spell" do
   it "counters a colorless spell but not a coloured one" do
     colorless = Card("Sol Ring", owner: p2)
     p2.hand.add(colorless)
-    p2.add_mana(red: 1)
     go_to_main_phase_for!(p2)
+    p2.add_mana(red: 1)
     p2.cast(card: colorless) { |a| a.pay_mana(generic: { red: 1 }) }
 
     snip = Card("Parsed Memory Snip", owner: p1)

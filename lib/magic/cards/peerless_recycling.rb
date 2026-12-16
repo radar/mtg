@@ -17,7 +17,7 @@ module Magic
       # Return target permanent card from your graveyard to your hand. If the gift was promised,
       # instead return two target permanent cards from your graveyard to your hand.
       def resolve!(targets:)
-        targets.each(&:move_to_hand!)
+        targets.compact.each(&:move_to_hand!)
       end
     end
   end

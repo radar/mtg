@@ -12,7 +12,7 @@ RSpec.describe Magic::Cards::SmokyLoungeMistySalon do
       current_turn.untap!
       current_turn.upkeep!
       current_turn.draw!
-      current_turn.first_main!
+      current_turn.first_main! unless current_turn.main_phase?
       game.settle!
     end
 
@@ -54,7 +54,7 @@ RSpec.describe Magic::Cards::SmokyLoungeMistySalon do
       current_turn.untap!
       current_turn.upkeep!
       current_turn.draw!
-      current_turn.first_main!
+      current_turn.first_main! unless current_turn.main_phase?
       game.settle!
 
       expect(p1.restricted_mana).to be_empty

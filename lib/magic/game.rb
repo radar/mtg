@@ -3,7 +3,7 @@ module Magic
     extend Forwardable
     include LoggerlessMarshal
 
-    attr_reader :battlefield, :exile, :stack_zone, :turns, :stack, :players, :emblems, :current_turn, :event_listeners, :monarch,
+    attr_reader :battlefield, :exile, :stack_zone, :turns, :stack, :emblems, :current_turn, :event_listeners, :monarch,
                 :play_permissions
 
     # Cards with a `zone_replacement_effects` of their own ("If ~ would be put into a graveyard from anywhere"),
@@ -25,6 +25,14 @@ module Magic
         self
       end
 
+      def remove_owned_by(player)
+        @items.delete_if do |emblem|
+          next false unless emblem.owner == player
+          @game.unsubscribe(emblem)
+          true
+        end
+      end
+
       def each(&block)
         @items.each(&block)
       end
@@ -35,11 +43,10 @@ module Magic
 
     def_delegators :@current_turn, :take_action, :take_actions, :can_cast_sorcery?
 
-    def self.start!(players: [])
-      new.tap do |game|
+    def self.start!(players:, starting_player: nil, shuffle: true, **options)
+      new(**options).tap do |game|
         players.each { |player| game.add_player(player) }
-        game.start!
-        game.next_turn
+        game.start!(starting_player:, shuffle:)
       end
     end
 
@@ -59,10 +66,11 @@ module Magic
       @stack = Stack.new(game: self)
       @effects = effects
       @player_count = 0
-      @players = players
+      @players = []
       @emblems = EmblemList.new(self)
       @play_permissions = PlayPermissions.new(self)
       @turns = []
+      @extra_turns = []
       @event_listeners = []
       @monarch = nil
       @queue_triggers = queue_triggers
@@ -71,6 +79,7 @@ module Magic
       @priority_player = nil
       @priority_passes = 0
       subscribe(self)
+      add_players(*players)
     end
 
     attr_reader :priority_player, :priority_passes
@@ -88,7 +97,8 @@ module Magic
 
     # Rule 117.3: +player+ receives priority and the pass count restarts.
     def grant_priority!(player)
-      @priority_player = player
+      player ||= current_turn.turn_player
+      @priority_player = player.lost? ? player_after(player) : player
       @priority_passes = 0
     end
 
@@ -99,7 +109,10 @@ module Magic
     end
 
     def priority_reason(action)
-      return unless enforce_priority? && action.uses_priority?
+      return unless enforce_priority?
+      return "player has left the game" if action.player.lost?
+      return unless action.uses_priority?
+      return "a choice is pending" if stack.pending_choices?
       return if priority_player == action.player
 
       "#{action.player.inspect} does not have priority"
@@ -116,8 +129,8 @@ module Magic
     # again), or, with an empty stack, the step ends. Returns :passed, :resolved, :step_ended
     # or :choice_pending (a choice must be resolved before priority can move on).
     def pass_priority!
-      raise "No player has priority" unless priority_player
       return :choice_pending if stack.pending_choices?
+      raise "No player has priority" unless priority_player
 
       @priority_passes += 1
       if @priority_passes < remaining_players.size
@@ -129,8 +142,9 @@ module Magic
         current_turn.advance_step!
         :step_ended
       else
+        revoke_priority!
+        @priority_after_resolution = current_turn.turn_player
         stack.resolve_top!
-        receive_priority!(current_turn.active_player)
         :resolved
       end
     end
@@ -152,6 +166,8 @@ module Magic
     end
 
     def queue_trigger!(ability)
+      ability.capture_controller! if ability.is_a?(TriggeredAbility)
+      return if multiplayer? && ability.controller&.lost?
       @pending_triggers << ability
     end
 
@@ -184,52 +200,115 @@ module Magic
       @event_listeners.delete(listener)
     end
 
-    def start!
-      @current_turn = add_turn(number: 1, active_player: players.first)
+    # Supply a predetermined starter and shuffle: false for ordered fixtures.
+    def start!(starting_player: nil, shuffle: true)
+      raise ArgumentError, "Game already started" if current_turn
+      raise ArgumentError, "No players" if players.empty?
+
+      unless starting_player
+        chooser = players.sample
+        starting_player = chooser.agent ? chooser.agent.choose_starting_player(self, chooser) : chooser
+      end
+      raise ArgumentError, "Unknown starting player" unless players.include?(starting_player)
+
+      @players = players.rotate(players.index(starting_player))
+      @current_turn = add_turn(active_player: starting_player)
+      @skip_opening_draw = players.size == 2
       players.each do |player|
+        player.library.each { _1.join_game(self) }
+        player.library.shuffle! if shuffle
         7.times { player.draw! }
       end
-      # The opening hands are drawn before the game begins: they aren't "this turn" (Erudite Wizard
-      # counts the cards drawn each turn).
-      @current_turn.events.clear
+      mulligans!
+      current_turn.events.clear
       offer_opening_hand_cards!
-      # "beginning" (the state Turn starts in, before its first untap!) is a
-      # NO_PRIORITY_STEP like untap/cleanup, but unlike those it isn't a real rules
-      # concept -- it only exists so specs can build a game and act (an instant, a mana
-      # ability) before bothering to call go_to_main_phase!, same as they always could
-      # pre-enforce_priority. Grant the active player priority immediately so that keeps
-      # working; the very next untap! still revokes it like any other NO_PRIORITY_STEP.
-      grant_priority!(@current_turn.active_player)
+      revoke_priority!
+      self
     end
+
+    def skip_opening_draw?
+      @skip_opening_draw && current_turn.number == 1 && !current_turn.in_additional_beginning_phase?
+    end
+
+    # 103.5: everyone declares before anyone redraws. A player who keeps
+    # drops out of all subsequent rounds. The first multiplayer mulligan is free.
+    def mulligans!
+      free = players.size > 2 ? 1 : 0
+      counts = Hash.new(0)
+      deciding = players
+      loop do
+        deciding = deciding.select { |p| counts[p] < 7 + free && p.agent&.mulligan?(self, p, counts[p]) }
+        break if deciding.empty?
+
+        deciding.each do |player|
+          player.hand.cards.dup.each { |card| card.move_zone!(to: player.library) }
+          player.library.shuffle!
+          7.times { player.draw! }
+          counts[player] += 1
+        end
+        deciding.each do |player|
+          count = counts[player] - free
+          next if count.zero?
+
+          cards = player.agent.bottom_cards(self, player, count)
+          unless cards.size == count && cards.uniq.size == count && cards.all? { player.hand.include?(_1) }
+            raise ArgumentError, "Choose #{count} different cards from your hand"
+          end
+          cards.each do |card|
+            player.hand.remove(card)
+            player.library.add(card, player.library.count)
+          end
+        end
+      end
+    end
+    private :mulligans!
 
     def notify!(*events)
       current_turn.notify!(*events)
     end
 
     def take_additional_turn(player: current_turn.active_player)
-      add_turn(number: @turns.size + 1, active_player: player)
+      # Rule 500.7: newest first, including turns created in another extra turn.
+      @extra_turns.push(player)
+      player
     end
 
-    def add_turn(number: @turns.size + 1, active_player: player)
+    def add_turn(number: @turns.size + 1, active_player: players.first)
       turn = Turn.new(number: number, game: self, active_player: active_player)
       @turns << turn
       turn
     end
 
     def next_turn
-      next_turn = turns.find { |turn| turn.number > current_turn.number }
-      if next_turn
-        @current_turn = next_turn
-        return next_turn
+      players.each { _1.empty_mana_pool!(turn_ending: true) }
+      # The regular turn rotation is independent of the extra turns.
+      revoke_priority!
+      raise "No remaining players" if remaining_players.empty?
+      player = nil
+      loop do
+        player = @extra_turns.pop
+        unless player
+          next_active_player
+          player = @players.first
+        end
+        expire_turn_effects!(player)
+        break unless player.lost?
       end
 
-      next_active_player
-      logger.debug "Starting Turn #{@turn_number} - Active Player: #{@players.first}"
-      @current_turn = add_turn(number: current_turn.number + 1, active_player: @players.first)
+      @current_turn = add_turn(active_player: player)
+      logger.debug "Starting Turn #{current_turn.number} - Active Player: #{player}"
+
+      battlefield.each(&:apply_continuous_effects!)
+      current_turn
+    end
+
+    def expire_turn_effects!(player)
+      battlefield.each { _1.expire_until_turn_of!(player) }
+      event_listeners.delete_if { |l| l.is_a?(DelayedTrigger) && l.until_turn_of == player }
     end
 
     def next_active_player
-      @players = players.rotate(1)
+      @players = @players.rotate(1)
     end
 
     # The number of the most recent turn (up to and including the current one) that +player+ was the active player for.
@@ -238,7 +317,7 @@ module Magic
     end
 
     def opponents(player)
-      players - [player]
+      remaining_players - [player]
     end
 
     # Roadmap C2b: every action +player+ could legally attempt right now (plus `nil` for
@@ -255,19 +334,55 @@ module Magic
       GameRunner.new(game: self, max_actions: max_actions).call
     end
 
+    # 800.4a: leaving the game is not a move to a graveyard.
+    def player_left!(player)
+      return unless multiplayer?
+
+      emblems.remove_owned_by(player)
+      zone_replacement_cards.delete_if { _1.owner == player }
+      [player.library, player.hand, player.graveyard, exile, stack_zone].each do |zone|
+        zone.select { _1.owner == player }.each do |card|
+          zone.remove(card)
+          card.zone = nil
+          unsubscribe(card)
+        end
+      end
+      battlefield.select { _1.owner == player }.each do |permanent|
+        current_turn.combat.remove_from_combat(permanent)
+        permanent.detach! if permanent.respond_to?(:detach!)
+        battlefield.remove(permanent)
+        unsubscribe(permanent)
+        permanent.zone = nil
+        permanent.card.zone = nil unless permanent.copy?
+      end
+      battlefield.each { _1.end_control_by!(player) }
+      stack.remove_departed!(player)
+      pending_triggers.reject! { _1.controller == player }
+      event_listeners.delete_if { |l| l.is_a?(DelayedTrigger) && l.source.controller == player }
+      battlefield.select { _1.controller == player }.each(&:exile!)
+      current_turn.combat.attacks.reject! { _1.defending_player == player }
+      current_turn.declarer_left!(player)
+      grant_priority!(player_after(player)) if priority_player == player
+    end
+
+    # Keep all seats for turn order, duration expiry and history. Other
+    # objects in a continuing multiplayer game can only see surviving players.
+    def multiplayer? = @player_count > 2
+    def players = multiplayer? ? remaining_players : @players
+
     def remaining_players
-      players.reject(&:lost?)
+      @players.reject(&:lost?)
     end
 
     # Rule 104.3: the game ends when at most one player is left (in a game of more than one player).
     def over?
-      players.size > 1 && remaining_players.size <= 1
+      @players.size > 1 && remaining_players.size <= 1
     end
 
     # Rule 104.4a: if every remaining player loses at the same time, the game is a draw.
     # State-based actions make players lose together, so this is true after such a pass.
     def drawn?
-      players.any? && remaining_players.empty?
+      @players.any? && remaining_players.empty?
     end
 
     def winner
@@ -301,7 +416,7 @@ module Magic
     # Rule 103.6: after the opening hands are drawn, each player in turn order may begin the game with their Leylines
     # ("If this card is in your opening hand, you may begin the game with it on the battlefield") on the battlefield.
     def offer_opening_hand_cards!
-      players.each do |player|
+      players.reverse_each do |player|
         player.hand.cards.select(&:begins_on_battlefield?).each { |card| add_choice(Choice::BeginOnBattlefield.new(card: card)) }
         player.hand.cards.select(&:reveals_from_opening_hand?).each { |card| add_choice(Choice::RevealFromOpeningHand.new(card: card)) }
       end
@@ -351,7 +466,7 @@ module Magic
     end
 
     def any_target
-      battlefield.creatures + battlefield.planeswalkers + players
+      battlefield.creatures + battlefield.planeswalkers + remaining_players
     end
 
     def add_effect(effect)
@@ -375,59 +490,86 @@ module Magic
     end
 
     def replacement_effect_sources
-      Game::ReplacementEffectSources.new(game: self).all
+      @simultaneous_sources || Game::ReplacementEffectSources.new(game: self).all
+    end
+
+    # Re-evaluate applicability per event, retaining sources that leave
+    # during the same state-based action (614.4).
+    def with_simultaneous_sources
+      previous = @simultaneous_sources
+      @simultaneous_sources = replacement_effect_sources
+      yield
+    ensure
+      @simultaneous_sources = previous
     end
 
     # Rule 704.3: perform state-based actions repeatedly until none apply, then check state triggers.
     def check_state_based_actions!
       return if @checking_state_based_actions
 
+      # Some card instructions refresh power/toughness between effects.
+      # Leave creatures in play until all instructions have finished.
+      if stack.resolving? || (@priority_after_resolution && stack.pending_choices?)
+        battlefield.each(&:apply_continuous_effects!)
+        return
+      end
+
+      changed = false
       @checking_state_based_actions = true
       begin
         loop do
+          if @trigger_batches
+            break if stack.pending_choices?
+            put_pending_triggers_on_stack!
+            break if stack.pending_choices?
+          end
+
           battlefield.map(&:apply_continuous_effects!)
           # Ascend is a static ability: the blessing is gained the moment a player controls ten permanents.
           players.each(&:citys_blessing?)
           sba_changed = StateBasedActions.new(game: self).perform!
+          changed ||= sba_changed || stack.pending_choices?
 
-          if stack.pending_choices?
-            # Choice::OrderTriggers is pure queuing plumbing (there's no real agent yet
-            # to make this decision), so it auto-resolves transparently here rather than
-            # blocking every checkpoint call site on it. Any other pending choice is a
-            # real decision and stops the loop for the caller to resolve. Checked before
-            # #put_pending_triggers_on_stack! below (not just after) so a still-pending
-            # OrderTriggers choice for a player's remaining triggers is resolved before
-            # any more of that player's (or another player's) triggers are queued --
-            # otherwise a second call could re-batch the same not-yet-placed triggers
-            # into a duplicate choice, corrupting resolution order.
-            choice = choices.first
-            break unless choice.is_a?(Choice::OrderTriggers)
-            resolve_choice!(target: choice.target_choices.first)
-            next
-          end
+          break if stack.pending_choices?
+          next if sba_changed
 
-          triggers_changed = queue_triggers? && put_pending_triggers_on_stack!
-          break unless sba_changed || triggers_changed
+          collect_state_triggers!
+          break if pending_triggers.empty?
+          changed = true
+
+          put_pending_triggers_on_stack!
+          break if stack.pending_choices?
         end
-        check_for_state_triggered_abilities
       ensure
         @checking_state_based_actions = false
       end
+      changed
     end
     alias_method :tick!, :check_state_based_actions!
 
     # Called after each action, stack resolution and choice. SBAs are only checked when a player would
     # receive priority, so they wait while a choice is still pending (resolution is not finished yet).
     def state_based_actions_checkpoint!
-      check_state_based_actions! unless stack.pending_choices?
+      return if stack.resolving? || stack.pending_choices? || @checking_state_based_actions
+
+      if current_turn&.cleanup_waiting?
+        @priority_after_resolution = nil
+        return current_turn.finish_cleanup!
+      end
+      check_state_based_actions!
+      if @priority_after_resolution && !stack.pending_choices?
+        grant_priority!(@priority_after_resolution)
+        @priority_after_resolution = nil
+      end
     end
 
     # Resolves the stack (and, transitively, the trigger queue) to quiescence, for
     # callers -- mainly specs, and raw engine calls made outside Turn#take_action --
     # that skip the normal checkpoints and want "let everything that's already queued
-    # fully resolve" without simulating real priority passes. Stops as soon as a real
-    # (non-OrderTriggers) choice is pending, leaving it for the caller to resolve.
+    # fully resolve" without simulating real priority passes. Stops at a pending choice.
     def settle!
+      return if stack.resolving?
+
       loop do
         check_state_based_actions!
         break if stack.pending_choices?
@@ -438,11 +580,31 @@ module Magic
 
     # Rule 603.8
     def check_for_state_triggered_abilities
+      check_state_based_actions!
+    end
+
+    def collect_state_triggers!
       abilities = battlefield.flat_map(&:state_triggered_abilities).select(&:condition_met?)
       # Sub rule: A state-triggered ability doesn't trigger again until the ability has resolved, has been countered, or has otherwise left the stack.
-      abilities = abilities.reject { |ability| stack.include?(ability) }
-      abilities.each do
-        stack.add(_1)
+      abilities.each do |ability|
+        queue_trigger!(ability) unless stack.include?(ability) || pending_triggers.include?(ability)
+      end
+    end
+
+    def placing_triggers? = !!@trigger_batches
+
+    # 603.3d: choose targets during placement, before anyone can respond.
+    def place_trigger!(ability)
+      pending_triggers.delete(ability)
+      choice = ability.target_choice if ability.respond_to?(:target_choice)
+      return stack.add(ability) unless choice
+
+      choice.trigger_controller = ability.controller
+
+      if choice.choices.empty?
+        ability.choose_target!(choice, nil) if choice.target_choices.min.zero?
+      else
+        add_choice(Choice::TriggerTarget.new(ability: ability, choice: choice))
       end
     end
 
@@ -454,30 +616,34 @@ module Magic
 
     # The next player in turn order (skipping players who have lost).
     def player_after(player)
-      order = remaining_players
-      order[(order.index(player) + 1) % order.size]
+      @players.rotate((@players.index(player) || -1) + 1).find { !_1.lost? }
     end
 
-    # Rule 603.3b: each player, in APNAP order, puts the triggered abilities they
-    # control on the stack (choosing their own order for simultaneous ones). +players+
-    # is already active-player-first (see #next_active_player), so no separate APNAP
-    # ordering is needed. Only one player's batch is placed per call: a player with
-    # 2+ pending triggers gets a Choice::OrderTriggers, which pauses further draining
-    # (via the pending_choices? check in #check_state_based_actions!) until resolved.
+    # Freeze the two APNAP passes (603.3b). Triggers caused by choosing
+    # targets belong to the next batch, after another state-based check.
     def put_pending_triggers_on_stack!
-      player = players.find { |p| pending_triggers.any? { |ability| ability.controller == p } }
-      return false unless player
-
-      triggers = pending_triggers.select { |ability| ability.controller == player }
-
-      if triggers.one?
-        pending_triggers.delete(triggers.first)
-        stack.add(triggers.first)
-      else
-        add_choice(Choice::OrderTriggers.new(player: player, triggers: triggers))
+      unless @trigger_batches
+        order = @players.rotate(@players.index(current_turn.turn_player) || 0).reject(&:lost?)
+        pending_triggers.reject! { |ability| !order.include?(ability.controller) }
+        second, first = pending_triggers.partition { _1.respond_to?(:triggered_by_trigger?) && _1.triggered_by_trigger? }
+        @trigger_batches = [first, second].flat_map do |pass|
+          order.map { |player| [player, pass.select { _1.controller == player }] }
+        end
       end
 
-      true
+      while (batch = @trigger_batches.first)
+        player, triggers = batch
+        waiting = triggers & pending_triggers
+        if waiting.empty?
+          @trigger_batches.shift
+        elsif waiting.one? || (!enforce_priority? && !player.agent)
+          place_trigger!(waiting.first)
+        else
+          add_choice(Choice::OrderTriggers.new(player: player, triggers: waiting))
+        end
+        return if stack.pending_choices?
+      end
+      @trigger_batches = nil
     end
 
     def replacement_effect_chooser_for(effect, replacement_context = nil)

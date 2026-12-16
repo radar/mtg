@@ -48,6 +48,7 @@ RSpec.describe Magic::Cards::LakeTownMariners do
 
     it "can be cast at instant speed" do
       current_turn.beginning_of_combat!
+      p1.add_mana(blue: 4)
       expect { p1.cast_as(:adventure,card:) { |a| a.targeting(bear, land).pay_mana(generic: { blue: 3 }, blue: 1) } }.not_to raise_error
     end
   end

@@ -92,6 +92,7 @@ RSpec.describe "CardParser generated activated abilities in play" do
     current_turn.end!
     current_turn.cleanup!
     game.next_turn
+    p1.add_mana(green: 1)
     p1.activate_ability(ability: ability_of(idol)) { _1.pay_mana(generic: { green: 1 }) }
     game.stack.resolve!
     expect(p1.life).to eq(22)

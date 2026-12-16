@@ -15,7 +15,7 @@ module Magic
       # to its power to target creature you don't control."
       def resolve!(targets:)
         mine, victim = targets
-        add_counter "+1/+1", to: mine
+        add_counter "+1/+1", to: mine if mine
         controller.creatures.select(&:modified?).each { _1.bite!(victim) }
       end
     end

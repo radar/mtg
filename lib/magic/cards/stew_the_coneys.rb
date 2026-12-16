@@ -19,7 +19,7 @@ module Magic
       # Food token." One-sided: the second creature deals no damage back.
       def resolve!(targets:)
         mine, theirs = targets
-        deal_damage(mine.power, to: theirs, source: mine)
+        deal_damage(mine.power, to: theirs, source: mine) if mine && theirs
         create_token(token: Tokens::Food)
       end
     end

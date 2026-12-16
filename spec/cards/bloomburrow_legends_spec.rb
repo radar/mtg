@@ -85,7 +85,7 @@ RSpec.describe "Bloomburrow legends" do
       stalker_card = Card("Persistent Marshstalker", owner: p1).tap { p1.graveyard.add(_1) }
       6.times { p1.graveyard.add(Card("Grizzly Bears", owner: p1)) }
       rat = ResolvePermanent("Thought Shucker", owner: p1)
-      p1.add_mana(black: 3)
+      p1.add_mana_until_end_of_turn(black: 3)
       attack_with(rat)
       game.resolve_choice!
 

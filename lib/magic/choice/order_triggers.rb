@@ -13,16 +13,16 @@ module Magic
         super(actor: player)
       end
 
+      def targets? = false
+      def controller = @player
       def chooser = @player
       def choices = triggers
       def choice_amount = 1
 
       def resolve!(target:)
-        game.pending_triggers.delete(target)
-        game.stack.add(target)
+        raise ArgumentError, "Choose a waiting trigger" unless triggers.include?(target) && game.pending_triggers.include?(target)
 
-        remaining = triggers - [target]
-        game.add_choice(OrderTriggers.new(player: @player, triggers: remaining)) if remaining.any?
+        game.place_trigger!(target)
       end
     end
   end

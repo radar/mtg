@@ -36,7 +36,7 @@ RSpec.describe "Trigger queue (Game#queue_triggers?)" do
   describe "Choice::OrderTriggers" do
     let(:game) { Magic::Game.new(queue_triggers: true) }
 
-    it "puts one trigger on the stack and re-queues itself for the rest" do
+    it "lets the controller put either trigger on the stack first" do
       rider1 = ResolvePermanent("Wolverine Riders", owner: p1)
       rider2 = ResolvePermanent("Wolverine Riders", owner: p1)
       game.settle!
@@ -45,17 +45,18 @@ RSpec.describe "Trigger queue (Game#queue_triggers?)" do
       first_trigger = Magic::Cards::WolverineRiders::UpkeepTrigger.new(actor: rider1, event: event)
       second_trigger = Magic::Cards::WolverineRiders::UpkeepTrigger.new(actor: rider2, event: event)
 
-      choice = Magic::Choice::OrderTriggers.new(player: p1, triggers: [first_trigger, second_trigger])
+      p1.agent = Magic::Agents::FirstLegalAgent.new
+      game.pending_triggers.push(first_trigger, second_trigger)
+      game.check_state_based_actions!
+      choice = game.choices.first
       expect(choice.choices).to eq([first_trigger, second_trigger])
 
-      game.pending_triggers.push(first_trigger, second_trigger)
-      choice.resolve!(target: first_trigger)
+      game.resolve_choice!(target: second_trigger)
 
-      # A single trigger left doesn't need a real choice -- it auto-resolves too, so
-      # both ended up on the stack (second on top, since it went on after first).
+      # The remaining trigger goes on top without a second decision.
       expect(game.pending_triggers).to be_empty
       expect(game.choices).to be_empty
-      expect(game.stack.map(&:actor)).to eq([rider2, rider1])
+      expect(game.stack.map(&:actor)).to eq([rider1, rider2])
     end
   end
 

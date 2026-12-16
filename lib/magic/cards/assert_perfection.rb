@@ -14,6 +14,7 @@ module Magic
       # power to up to one target creature an opponent controls."
       def resolve!(targets:)
         creature, victim = targets
+        return unless creature
         pump(creature, 1, 0)
         game.tick! # so the +1/+0 counts towards the damage
         deal_damage(creature.power, to: victim) if victim

@@ -56,7 +56,11 @@ RSpec.describe Magic::Cards::EchoesOfEternity do
       player.cast(card: Card("Ulamog The Defiler", owner: player)) { |a| a.pay_mana(generic: { colorless: 10 }) }
       game.settle!
       10.times do
-        game.skip_choice! if game.choices.any?
+        if game.choices.first.is_a?(Magic::Choice::LegendRule)
+          game.resolve_choice!(target: game.choices.first.choices.first)
+        elsif game.choices.any?
+          game.skip_choice!
+        end
         game.stack.resolve! unless game.stack.empty?
         game.settle!
       end

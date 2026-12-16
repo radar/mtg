@@ -55,7 +55,7 @@ module Magic
         def resolve!(targets:)
           exiled, enchantment = targets
           # If the enchantment has already left, the "until" has already ended: nothing is exiled.
-          return unless enchantment.zone&.battlefield?
+          return unless exiled && enchantment && enchantment.zone&.battlefield?
 
           card = exiled.card
           exile_target exiled

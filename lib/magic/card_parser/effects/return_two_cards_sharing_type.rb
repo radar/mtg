@@ -27,7 +27,7 @@ module Magic
           RUBY
         end
 
-        def resolve_call = "targets.each(&:move_to_hand!)"
+        def resolve_call = "targets.compact.each(&:move_to_hand!)"
       end
     end
   end

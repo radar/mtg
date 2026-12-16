@@ -37,7 +37,7 @@ RSpec.describe Magic::Cards::TheaterOfHorrors do
       p1.library.add(bears)
       upkeep!
       current_turn.draw!
-      current_turn.first_main!
+      current_turn.first_main! unless current_turn.main_phase?
     end
 
     it "can't be cast before an opponent lost life this turn" do

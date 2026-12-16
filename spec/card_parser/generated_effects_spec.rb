@@ -27,7 +27,7 @@ RSpec.describe "CardParser generated effects in play" do
   it "targets on entering, and runs the effects after the target once it is chosen" do
     load_card("Parsed Pup {2}{R}\nCreature — Dog\nWhen Parsed Pup enters, it deals 2 damage to any target. You gain 1 life.\n2/2\n")
     pup = ResolvePermanent("Parsed Pup", owner: p1)
-    expect(game.choices.last).to be_a(pup.card.class::EntersTrigger::TargetChoice)
+    expect(game.choices.last.ability).to be_a(pup.card.class::EntersTrigger)
 
     game.resolve_choice!(target: p2)
     expect(p2.life).to eq(18)

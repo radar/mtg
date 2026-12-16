@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::GnarledSage do
   include_context "two player game"
+  let(:on_the_draw) { true }
   before { go_to_main_phase! }
 
   let!(:sage) { ResolvePermanent("Gnarled Sage", owner: p1) }

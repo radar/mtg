@@ -13,7 +13,7 @@ module Magic
       # Target creature you control deals damage equal to its power to target creature you don't control.
       def resolve!(targets:)
         mine, theirs = targets
-        mine.bite!(theirs)
+        mine&.bite!(theirs)
       end
     end
   end

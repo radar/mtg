@@ -16,125 +16,109 @@ module Magic
         @game = game
       end
 
+      # Collect every applicable action before moving anything. A legend can
+      # be chosen to stay even if another rule will put it in the graveyard.
       def perform!
-        changed = [
-          make_players_lose,
-          put_zero_toughness_creatures_into_graveyard,
-          destroy_lethally_damaged_creatures,
-          put_zero_loyalty_planeswalkers_into_graveyard,
-          put_illegally_attached_auras_into_graveyard,
-          unattach_illegally_attached_equipment,
-          annihilate_counters,
-          remove_tokens_from_other_zones,
-        ].any?
+        @legend_deaths = []
+        return false if queue_legend_rule_choices
 
-        queue_legend_rule_choices
-        changed
+        commit!
+      end
+
+      def keep!(permanents, target)
+        raise ArgumentError, "Choose one of these legendary permanents" unless permanents.include?(target)
+
+        @legend_deaths.concat(permanents - [target])
+        commit! unless game.choices.any? { _1.is_a?(Choice::LegendRule) }
       end
 
       private
 
-      # Rules 704.5a, 704.5b and 704.5c: 0 or less life, drew from an empty library, or 10+ poison counters.
-      def make_players_lose
-        losers = game.players.reject(&:lost?).select(&:can_lose?).select do |player|
+      def commit!
+        losers = losing_players
+        game.players.each(&:clear_empty_library_attempt!)
+        creatures = game.battlefield.creatures
+        zero = creatures.select { |creature| creature.toughness <= 0 && !creature.copy_choice_pending? }
+        planeswalkers = game.battlefield.planeswalkers.select { _1.loyalty <= 0 }
+        bestowed, auras = illegal_auras.partition(&:bestowed?)
+        equipment = illegal_equipment
+        graveyard = zero | planeswalkers | auras | @legend_deaths
+        lethal = (creatures - graveyard).select { _1.lethally_damaged? && !_1.indestructible? }
+        pairs = counter_pairs
+        tokens = misplaced_tokens
+
+        losers.each(&:lose!)
+        unless graveyard.empty? && lethal.empty?
+          game.current_turn.with_leaving_listeners do
+            graveyard.each { _1.put_into_graveyard! if _1.zone&.battlefield? }
+            lethal.each { |creature| creature.destroy! if creature.zone&.battlefield? }
+          end
+        end
+        (bestowed | equipment).each(&:detach!)
+        pairs.each do |permanent, count|
+          next unless permanent.zone&.battlefield?
+
+          permanent.take_counters!(Counters::Plus1Plus1, amount: count)
+          permanent.take_counters!(Counters::Minus1Minus1, amount: count)
+        end
+        tokens.each { |zone, token| zone.remove(token) }
+
+        [losers, graveyard, lethal, bestowed, equipment, pairs, tokens].any?(&:any?)
+      end
+
+      # Rules 704.5a–c
+      def losing_players
+        game.players.reject(&:lost?).select(&:can_lose?).select do |player|
           (player.life <= 0 && player.permanents.none? { _1.card.prevents_losing_at_zero_life? }) ||
             player.drew_from_empty_library? ||
             player.counters.of_type(Counters::Poison).count >= POISON_COUNTERS_TO_LOSE
         end
-        losers.each(&:lose!)
-        losers.any?
       end
 
-      # Rule 704.5f: toughness 0 or less. Indestructible does not help here.
-      def put_zero_toughness_creatures_into_graveyard
-        creatures = game.battlefield.creatures.select { |creature| creature.toughness <= 0 && !creature.copy_choice_pending? }
-        creatures.each(&:put_into_graveyard!)
-        creatures.any?
+      # A bestowed Aura becomes a creature again instead (702.103f).
+      def illegal_auras
+        game.battlefield.permanents.select { |permanent| aura?(permanent) && !legally_enchanting?(permanent) }
       end
 
-      # Rules 704.5g and 704.5h: lethal damage, or damage from a deathtouch source.
-      # These destroy the creature, so an indestructible one survives; `destroy!` reports
-      # whether it actually destroyed anything, which is what keeps an indestructible
-      # creature from looking like a change on every pass.
-      def destroy_lethally_damaged_creatures
-        game.battlefield.creatures.select(&:lethally_damaged?).map(&:destroy!).any?
-      end
-
-      # Rule 704.5i
-      def put_zero_loyalty_planeswalkers_into_graveyard
-        planeswalkers = game.battlefield.planeswalkers.select { |planeswalker| planeswalker.loyalty <= 0 }
-        planeswalkers.each(&:put_into_graveyard!)
-        planeswalkers.any?
-      end
-
-      # Rule 704.5m: an Aura attached to nothing, to something that has left the battlefield, to
-      # something that has protection from it, or to something its "enchant" restriction doesn't allow.
-      def put_illegally_attached_auras_into_graveyard
-        auras = game.battlefield.permanents.select do |permanent|
-          aura?(permanent) && !legally_enchanting?(permanent)
+      # Rules 704.5n and 702.16d
+      def illegal_equipment
+        game.battlefield.permanents.select do |permanent|
+          host = permanent.attached_to
+          equipment?(permanent) && host &&
+            (!attached_to_legal_host?(permanent) || !host.creature? || host.protected_from?(permanent))
         end
-        # A bestowed Aura that is illegally attached stays as a creature (702.103f).
-        bestowed, auras = auras.partition(&:bestowed?)
-        bestowed.each do |permanent|
-          permanent.detach!
-          permanent.apply_continuous_effects!
-        end
-        auras.each(&:put_into_graveyard!)
-        auras.any? || bestowed.any?
       end
 
-      # Rule 704.5n: Equipment attached to a non-creature or to nothing becomes unattached but stays on the battlefield.
-      def unattach_illegally_attached_equipment
-        equipment = game.battlefield.permanents.select do |permanent|
-          equipment?(permanent) &&
-            permanent.attached_to &&
-            !(attached_to_legal_host?(permanent) && permanent.attached_to.creature?)
+      # Rule 704.5q
+      def counter_pairs
+        game.battlefield.permanents.filter_map do |permanent|
+          plus = permanent.counters.of_type(Counters::Plus1Plus1).count
+          next if plus.zero?
+
+          minus = permanent.counters.of_type(Counters::Minus1Minus1).count
+          [permanent, [plus, minus].min] if minus.positive?
         end
-        equipment.each(&:detach!)
-        equipment.any?
       end
 
-      # Rule 704.5q: +1/+1 and -1/-1 counters on the same permanent cancel out in pairs.
-      def annihilate_counters
-        permanents = game.battlefield.permanents.select do |permanent|
-          permanent.counters.of_type(Counters::Plus1Plus1).any? &&
-            permanent.counters.of_type(Counters::Minus1Minus1).any?
-        end
-
-        permanents.each do |permanent|
-          pairs = [
-            permanent.counters.of_type(Counters::Plus1Plus1).count,
-            permanent.counters.of_type(Counters::Minus1Minus1).count,
-          ].min
-          permanent.take_counters!(Counters::Plus1Plus1, amount: pairs)
-          permanent.take_counters!(Counters::Minus1Minus1, amount: pairs)
-        end
-        permanents.any?
-      end
-
-      # Rule 704.5d: a token in a zone other than the battlefield ceases to exist.
-      def remove_tokens_from_other_zones
+      def misplaced_tokens
         zones = game.players.flat_map { |player| [player.hand, player.library, player.graveyard, player.exile] }
         zones << game.exile
-
-        removed = zones.flat_map do |zone|
-          zone.cards.select { |card| card&.token? }.each { |token| zone.remove(token) }
-        end
-        removed.any?
+        zones.flat_map { |zone| zone.cards.filter_map { |card| [zone, card] if card&.token? } }
       end
 
-      # Rule 704.5j: legend rule.
       def queue_legend_rule_choices
-        pending = game.choices.grep(Choice::LegendRule).flat_map(&:permanents)
+        return true if game.choices.any? { _1.is_a?(Choice::LegendRule) }
 
-        game.battlefield.permanents
-          .select(&:legendary?)
-          .group_by { |permanent| [permanent.controller, permanent.name] }
-          .each do |(controller, _name), permanents|
-            next if permanents.size < 2 || permanents.intersect?(pending)
+        legends = game.battlefield.permanents.select(&:legendary?)
+        groups = legends.group_by { [_1.controller, _1.name] }.values.select { _1.size > 1 }
+        return false if groups.empty?
 
-            game.add_choice(Choice::LegendRule.new(player: controller, permanents: permanents))
-          end
+        # Choices are prepended, so enqueue in reverse APNAP order.
+        order = game.players.rotate(game.players.index(game.current_turn.active_player) || 0)
+        groups.sort_by { order.index(_1.first.controller) }.reverse_each do |permanents|
+          game.add_choice(Choice::LegendRule.new(player: permanents.first.controller, permanents: permanents, actions: self))
+        end
+        true
       end
 
       def aura?(permanent)

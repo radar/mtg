@@ -4,11 +4,13 @@ module Magic
     include BattlefieldFilters
     include EffectShortcuts
     include TurnHistory
-    attr_reader :event, :actor
+    include Actions::ResolutionTargets
+    attr_reader :event, :actor, :targets
 
     def_delegators :@actor, :trigger_effect
 
     def initialize(event:, actor:)
+      @targets = []
       @event = event
       @actor = actor
     end
@@ -18,6 +20,13 @@ module Magic
     def copy_and_call!
       dup.call
     end
+
+    # Rule 603.3a: changing control of the source does not transfer a trigger.
+    def capture_controller!
+      @trigger_controller = actor.controller
+    end
+
+    def controller = @trigger_controller || actor.controller
 
     def you?
       controller == event.player
@@ -110,8 +119,26 @@ module Magic
       controller.hand
     end
 
+    # The synchronous path still asks the same question for unqueued triggers.
     def call
-      raise NotImplementedError, "#{self.class} must implement #call"
+      raise NotImplementedError, "#{self.class} must implement #call" unless respond_to?(:target_choice)
+
+      choice = target_choice
+      if choice.choices.any?
+        game.add_choice(choice)
+      elsif choice.respond_to?(:decline!)
+        choice.decline!
+      end
+    end
+
+    def triggered_by_trigger?
+      event.is_a?(Events::TriggerDoubled)
+    end
+
+    def choose_target!(choice, target)
+      @selection = choice
+      remember_targets(target ? [target] : [])
+      game.stack.add(self)
     end
 
     # Whether this ability triggers right now: `should_perform?` plus any
@@ -142,7 +169,14 @@ module Magic
     end
 
     def resolve!
-      call
+      return call unless @selection
+      if targets.empty?
+        @selection.decline! if @selection.respond_to?(:decline!)
+        return
+      end
+
+      legal = legal_targets_at_resolution(self) { |target| @selection.choices.include?(target) }
+      @selection.resolve!(target: legal.first) if legal.any?
     end
 
     # Countered on the stack (Consign to Memory, Sublime Epiphany): already removed from the stack, so only announce it.

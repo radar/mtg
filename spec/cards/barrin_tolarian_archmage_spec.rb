@@ -24,7 +24,7 @@ RSpec.describe Magic::Cards::BarrinTolarianArchmage do
     turn.untap!
     turn.upkeep!
     turn.draw!
-    turn.first_main!
+    turn.first_main! unless turn.main_phase?
     turn.beginning_of_combat!
     turn.declare_attackers!
     turn.end_of_combat!
@@ -54,7 +54,7 @@ RSpec.describe Magic::Cards::BarrinTolarianArchmage do
     turn.untap!
     turn.upkeep!
     turn.draw!
-    turn.first_main!
+    turn.first_main! unless turn.main_phase?
     turn.beginning_of_combat!
     turn.declare_attackers!
     turn.end_of_combat!
@@ -78,7 +78,7 @@ RSpec.describe Magic::Cards::BarrinTolarianArchmage do
     turn.untap!
     turn.upkeep!
     turn.draw!
-    turn.first_main!
+    turn.first_main! unless turn.main_phase?
     turn.beginning_of_combat!
     turn.declare_attackers!
     turn.end_of_combat!

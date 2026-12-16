@@ -26,39 +26,22 @@ module Magic
         end
 
         def kinds = PERMANENT_KINDS
-        def hook = :etb_triggers
-        def class_base_name = "ChooseCreatureTypeTrigger"
-
-        def class_source(name)
-          return counter_class_source(name) if counter
-
+        def body_source
           extra = ", options: #{options.inspect}" if options
+          choice = counter ? "TypeAndCountersChoice" : "Magic::Choice::ChooseCreatureTypeForPermanent"
+          method = "def entry_type_choice(actor) = #{choice}.new(actor: actor#{extra})\n"
+          return method unless counter
+
           <<~RUBY
-            class #{name} < TriggeredAbility::EnterTheBattlefield
-              def call
-                game.choices.add(Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor#{extra}))
+            class TypeAndCountersChoice < Magic::Choice::ChooseCreatureTypeForPermanent
+              def resolve!(creature_type:)
+                super
+                amount = actor.controller.creatures.count { _1.type?(creature_type) }
+                actor.add_counter(#{counter.downcase.inspect}, amount:) if amount.positive?
               end
             end
-          RUBY
-        end
 
-        private
-
-        def counter_class_source(name)
-          <<~RUBY
-            class #{name} < TriggeredAbility::EnterTheBattlefield
-              class TypeAndCountersChoice < Magic::Choice::ChooseCreatureTypeForPermanent
-                def resolve!(creature_type:)
-                  super
-                  amount = actor.controller.creatures.count { _1.type?(creature_type) }
-                  actor.add_counter(#{counter.downcase.inspect}, amount:) if amount.positive?
-                end
-              end
-
-              def call
-                game.choices.add(TypeAndCountersChoice.new(actor: actor))
-              end
-            end
+            #{method}
           RUBY
         end
       end

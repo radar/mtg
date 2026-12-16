@@ -18,11 +18,12 @@ module Magic
       # controls."
       def resolve!(targets:)
         mine, theirs = targets
+        return unless mine
         if controller.graveyard.delirium?
           add_counter "+1/+1", to: mine, amount: 2, source: mine
           game.tick!
         end
-        deal_damage mine.power, to: theirs, source: mine
+        deal_damage mine.power, to: theirs, source: mine if theirs
       end
     end
   end

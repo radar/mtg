@@ -22,9 +22,11 @@ RSpec.describe Magic::Cards::ThoughtweftLieutenant do
     game.resolve_choice!(target: bears)
     ResolvePermanent("Thoughtweft Lieutenant", owner: p1)
 
-    expect(game.choices.map(&:class).uniq.size).to eq(1)
+    # Both lieutenants trigger and both targets are announced before resolution.
     game.resolve_choice!(target: lieutenant)
-    game.tick!
+    expect(lieutenant.power).to eq(2)
+    game.resolve_choice!(target: bears)
+    game.settle!
     expect([lieutenant.power, lieutenant.toughness]).to eq([3, 3])
   end
 

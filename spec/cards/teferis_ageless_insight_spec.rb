@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::TeferisAgelessInsight do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:insight) { ResolvePermanent("Teferi's Ageless Insight", owner: p1) }
 

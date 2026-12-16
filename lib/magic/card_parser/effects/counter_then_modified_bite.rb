@@ -20,7 +20,7 @@ module Magic
         def target_choices = "[battlefield.controlled_by(controller).creatures, battlefield.not_controlled_by(controller).creatures]"
 
         def resolve_call
-          "mine, victim = targets\nadd_counter \"+1/+1\", to: mine\ncontroller.creatures.select(&:modified?).each { _1.bite!(victim) }"
+          "mine, victim = targets\nadd_counter \"+1/+1\", to: mine if mine\ncontroller.creatures.select(&:modified?).each { _1.bite!(victim) }"
         end
       end
     end

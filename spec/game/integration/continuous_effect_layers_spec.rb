@@ -22,6 +22,58 @@ RSpec.describe "Continuous effect layers (rule 613)" do
     game.settle!
   end
 
+  it "makes lands creatures in one evaluation regardless of the two grants' timestamps" do
+    land = ResolvePermanent("Forest", owner: p1)
+    animate = Class.new(Magic::Abilities::Static::TypeGrant) do
+      type_grants Magic::Types::Creature
+      def applies_to?(target) = target.artifact?
+    end
+    artifact = Class.new(Magic::Abilities::Static::TypeGrant) do
+      type_grants Magic::Types::Artifact
+      def applies_to?(target) = target.land?
+    end
+    sources = Array.new(2) { ResolvePermanent("Grizzly Bears", owner: p1) }
+    [sources, sources.reverse].each do |older, newer|
+      abilities = [animate.new(source: older), artifact.new(source: newer)]
+      allow(game.battlefield).to receive(:static_abilities).and_return(Magic::StaticAbilities.new(abilities))
+      land.apply_continuous_effects!
+      expect(land).to be_creature
+      abilities.pop
+      land.apply_continuous_effects!
+      expect(land).not_to be_creature
+    end
+  end
+
+  it "re-evaluates a flying-dependent grant after a newer grant of flying" do
+    bear = ResolvePermanent("Grizzly Bears", owner: p1)
+    grant = Class.new(Magic::Abilities::Static::KeywordGrant) do
+      keyword_grants Magic::Keywords::HASTE
+      def applies_to?(target) = target.flying?
+    end
+    allow(bear).to receive(:static_abilities).and_return([grant.new(source: bear)])
+    bear.grant_flying!
+    bear.apply_continuous_effects!
+    expect(bear).to be_haste
+  end
+
+  it "breaks a loop between mutually disabling grants by timestamp" do
+    bear = ResolvePermanent("Grizzly Bears", owner: p1)
+    second = ResolvePermanent("Grizzly Bears", owner: p2)
+    first_grant = Class.new(Magic::Abilities::Static::TypeGrant) do
+      type_grants Magic::Types::Artifact
+      def applies_to?(target) = !target.land?
+    end
+    second_grant = Class.new(Magic::Abilities::Static::TypeGrant) do
+      type_grants Magic::Types::Land
+      def applies_to?(target) = !target.artifact?
+    end
+    abilities = [second_grant.new(source: second), first_grant.new(source: bear)]
+    allow(bear).to receive(:static_abilities).and_return(abilities)
+    bear.apply_continuous_effects!
+    expect(bear).to be_artifact
+    expect(bear).not_to be_land
+  end
+
   describe "layer 1 (copy)" do
     it "a copied permanent's characteristics come from the copied card" do
       bears = ResolvePermanent("Grizzly Bears", owner: p1)

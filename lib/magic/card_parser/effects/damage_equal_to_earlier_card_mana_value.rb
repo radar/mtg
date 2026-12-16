@@ -18,7 +18,7 @@ module Magic
 
         def target_choices = "battlefield.creatures + battlefield.planeswalkers"
 
-        def resolve_call = "deal_damage(targets[0].mana_value, to: target) if target"
+        def resolve_call = "deal_damage(targets[0].mana_value, to: target) if targets[0] && target"
       end
     end
   end

@@ -31,10 +31,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       # "As long as there are three or more cards exiled with this creature, it gets +3/+3 ..."

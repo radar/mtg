@@ -15,9 +15,7 @@ module Magic
             (battlefield.creatures - [actor])
           end
 
-          def choice_amount = 1
-
-          def single_target? = false
+          def choice_amount = 0..1
 
           def resolve!(target:)
             target.modify_base_power(4)
@@ -26,10 +24,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

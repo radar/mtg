@@ -14,7 +14,7 @@ module Magic
 
         def resolve!(targets:)
           attacker, victim = targets
-          deal_damage(attacker.power, to: victim)
+          deal_damage(attacker.power, to: victim) if attacker && victim
         end
       end
 

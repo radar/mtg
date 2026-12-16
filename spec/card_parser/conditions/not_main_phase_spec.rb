@@ -22,11 +22,11 @@ RSpec.describe "Return target creature card from your graveyard to the battlefie
     load_card(text)
     p1.hand.add(card)
     p1.graveyard.add(elves)
-    p1.add_mana(white: 3)
     ResolvePermanent("Grizzly Bears", owner: p1)
   end
 
   def cast_it
+    p1.add_mana(white: 3)
     p1.cast(card:) { |a| a.pay_mana(white: 1, generic: { white: 2 }).targeting(elves) }
     game.stack.resolve!
     game.settle!

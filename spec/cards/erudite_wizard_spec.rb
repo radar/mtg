@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::EruditeWizard do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:wizard) { ResolvePermanent("Erudite Wizard", owner: p1) }
 

@@ -12,6 +12,7 @@ RSpec.describe Magic::Cards::GatheringStone do
   def resolve_stone(type: "Elf")
     stone = ResolvePermanent("Gathering Stone", owner: p1)
     game.resolve_choice!(creature_type: type)
+    game.settle!
     stone
   end
 

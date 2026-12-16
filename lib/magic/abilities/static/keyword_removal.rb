@@ -1,7 +1,7 @@
 module Magic
   module Abilities
     module Static
-      # "Equipped creature ... loses flying": removes keywords from its targets (applied after every grant).
+      # "Equipped creature ... loses flying": removes keywords from its targets.
       class KeywordRemoval < StaticAbility
         layer 6
 

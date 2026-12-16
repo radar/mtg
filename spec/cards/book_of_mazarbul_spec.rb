@@ -60,6 +60,7 @@ RSpec.describe Magic::Cards::BookOfMazarbul do
       next_chapter
       game.current_turn.end!
       game.current_turn.cleanup!
+      resolve_cleanup_discards!
       game.tick!
       expect(mine.power).to eq(2)
       expect(mine.menace?).to eq(false)

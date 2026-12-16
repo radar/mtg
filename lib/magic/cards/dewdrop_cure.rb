@@ -17,7 +17,7 @@ module Magic
       # Return up to two target creature cards each with mana value 2 or less from your graveyard to
       # the battlefield. If the gift was promised, return up to three instead.
       def resolve!(targets:)
-        targets.each do |card|
+        targets.compact.each do |card|
           reanimate card, controller: controller
         end
       end

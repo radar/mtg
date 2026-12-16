@@ -52,7 +52,7 @@ RSpec.describe Magic::CardParser::Effect, "(batch 3)" do
   it "parses a +1/+1 counter before a bite as one two-target effect" do
     bite = described_class.parse("Put a +1/+1 counter on target creature you control. Then that creature deals damage equal to its power to target creature an opponent controls.")
     expect(bite.counter).to be(true)
-    expect(bite.resolve_call.lines.map(&:strip)).to eq(["biter, victim = targets", 'add_counter "+1/+1", to: biter', "biter.bite!(victim)"])
+    expect(bite.resolve_call.lines.map(&:strip)).to eq(["biter, victim = targets", 'add_counter "+1/+1", to: biter if biter', "biter&.bite!(victim)"])
     expect(described_class.parse("Target creature you control deals damage equal to its power to target creature.").counter).to be(false)
   end
 

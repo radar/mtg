@@ -28,6 +28,7 @@ RSpec.describe "When ~ enters and at the beginning of your upkeep, look at the t
 
   def choose_bear!
     game.resolve_choice!(creature_type: "Bear")
+    game.settle!
   end
 
   it "is supported" do
@@ -56,6 +57,7 @@ RSpec.describe "When ~ enters and at the beginning of your upkeep, look at the t
     enter_stone
     game.settle!
     game.resolve_choice!(creature_type: "Elf")
+    game.settle!
 
     expect { game.resolve_choice!(destination: :hand) }.to raise_error(ArgumentError, /not of the chosen type/)
   end

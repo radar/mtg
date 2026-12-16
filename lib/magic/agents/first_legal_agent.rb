@@ -26,6 +26,13 @@ module Magic
       # here yet. Script one with `ScriptedAgent` until C2c gives choices a
       # shared query surface.
       def resolve_choice(game, choice)
+        case choice
+        when Choice::Discard
+          return { cards: choice.player.hand.cards.first(choice.amount) }
+        when Choice::OrderTriggers, Choice::LegendRule, Choice::TriggerTarget
+          return { target: choice.choices.first }
+        end
+
         raise NotImplementedError, "#{self.class} has no generic answer for #{choice.class}"
       end
     end

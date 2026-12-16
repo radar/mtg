@@ -35,7 +35,7 @@ module Magic
         def target_choices = "[battlefield.controlled_by(controller).creatures, battlefield.not_controlled_by(controller).creatures]"
 
         def resolve_call
-          "mine, other = targets\npump mine, #{power}, #{toughness}\nmine.fights!(other) if other"
+          "mine, other = targets\npump mine, #{power}, #{toughness} if mine\nmine&.fights!(other) if other"
         end
       end
     end

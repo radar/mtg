@@ -25,10 +25,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]
@@ -49,9 +46,7 @@ module Magic
           actor.attached_to && event.attacker == actor.attached_to
         end
 
-        def call
-          game.add_choice(TapChoice.new(actor: actor))
-        end
+        def target_choice = TapChoice.new(actor: actor)
       end
 
       def event_handlers

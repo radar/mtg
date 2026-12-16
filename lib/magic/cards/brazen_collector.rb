@@ -10,12 +10,12 @@ module Magic
 
     class BrazenCollector < Creature
       # Whenever this creature attacks, add {R}. Until end of turn, you don't lose this mana as steps and
-      # phases end. (A player's mana pool is not emptied between steps in this engine.)
+      # phases end.
       class AttacksTrigger < TriggeredAbility
         def should_perform? = event.attacks.any? { _1.attacker == actor }
 
         def call
-          controller.add_mana(red: 1)
+          controller.add_mana_until_end_of_turn(red: 1)
         end
       end
 

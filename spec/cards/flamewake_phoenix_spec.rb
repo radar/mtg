@@ -56,7 +56,7 @@ RSpec.describe Magic::Cards::FlamewakePhoenix do
       before { ResolvePermanent("Gate Colossus", owner: p1) }
 
       it "returns to the battlefield if you pay {R}" do
-        p1.add_mana(red: 1)
+        p1.add_mana_until_end_of_turn(red: 1)
         begin_combat!
         game.resolve_choice!
 
@@ -64,7 +64,7 @@ RSpec.describe Magic::Cards::FlamewakePhoenix do
       end
 
       it "stays in the graveyard if you decline" do
-        p1.add_mana(red: 1)
+        p1.add_mana_until_end_of_turn(red: 1)
         begin_combat!
         game.skip_choice!
 
@@ -80,7 +80,7 @@ RSpec.describe Magic::Cards::FlamewakePhoenix do
 
       it "doesn't trigger on the opponent's beginning of combat" do
         go_to_main_phase_for!(p2)
-        p1.add_mana(red: 1)
+        p1.add_mana_until_end_of_turn(red: 1)
         current_turn.beginning_of_combat!
         game.settle!
 
@@ -91,7 +91,7 @@ RSpec.describe Magic::Cards::FlamewakePhoenix do
 
     it "does nothing without a creature with power 4 or greater" do
       ResolvePermanent("Grizzly Bears", owner: p1)
-      p1.add_mana(red: 1)
+      p1.add_mana_until_end_of_turn(red: 1)
       begin_combat!
 
       expect(game.choices).to be_empty
@@ -100,7 +100,7 @@ RSpec.describe Magic::Cards::FlamewakePhoenix do
 
     it "doesn't count an opponent's big creature" do
       ResolvePermanent("Gate Colossus", owner: p2)
-      p1.add_mana(red: 1)
+      p1.add_mana_until_end_of_turn(red: 1)
       begin_combat!
 
       expect(game.choices).to be_empty

@@ -71,10 +71,8 @@ RSpec.describe Magic::Game, "combat -- pack leader prevents damage to other dogs
       game.take_action(action)
       game.stack.resolve!
 
-      current_turn.declare_blocker(
-        vastwood_gorger,
-        attacker: selfless_savior,
-      )
+      expect { current_turn.declare_blocker(vastwood_gorger, attacker: selfless_savior) }
+        .to raise_error(Magic::Game::CombatPhase::IllegalBlock)
 
       p2_starting_life = p2.life
 

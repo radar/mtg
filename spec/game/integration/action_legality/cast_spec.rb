@@ -186,8 +186,8 @@ RSpec.describe Magic::Game, "action legality -- casting spells" do
     it "can still be cast for its adventure side, which is not a land" do
       lindblum = Card("Lindblum, Industrial Regency", owner: p1)
       p1.hand.add(lindblum)
-      p1.add_mana(red: 3)
       go_to_main_phase!
+      p1.add_mana(red: 3)
 
       p1.cast_as(:adventure,card: lindblum) { |a| a.pay_mana(generic: { red: 2 }, red: 1) }
 

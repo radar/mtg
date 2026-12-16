@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Magic::Cards::SpitefulVisions do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let!(:visions) { ResolvePermanent("Spiteful Visions", owner: p1) }
 

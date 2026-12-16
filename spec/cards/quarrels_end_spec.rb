@@ -50,6 +50,7 @@ RSpec.describe Magic::Cards::QuarrelsEnd do
 
   it "cannot be cast outside the main phase of its controller's turn" do
     go_to_main_phase_for!(p2)
+    p1.add_mana(red: 3)
     expect(current_turn.active_player).to eq(p2)
     expect(current_turn).to be_main_phase
     expect do

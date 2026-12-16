@@ -14,6 +14,7 @@ module Magic
 
       def resolve!(targets:)
         mine, theirs = targets
+        return unless mine
 
         add_counter("+1/+1", to: mine, amount: 2)
         game.tick!

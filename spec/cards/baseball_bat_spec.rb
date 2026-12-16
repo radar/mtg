@@ -42,7 +42,7 @@ RSpec.describe Magic::Cards::BaseballBat do
     game.settle!
 
     choice = game.choices.last
-    expect(choice).to be_a(described_class::AttacksTrigger::TapChoice)
+    expect(choice.ability).to be_a(described_class::AttacksTrigger)
     game.resolve_choice!(target: blocker)
 
     expect(blocker).to be_tapped

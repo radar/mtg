@@ -59,6 +59,7 @@ RSpec.describe "Parsed 'When that creature dies this turn, create a 2/2 black an
     cast_malice
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     game.settle!
     bears.destroy!
     game.settle!

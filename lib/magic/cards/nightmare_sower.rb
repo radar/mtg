@@ -26,10 +26,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::SpellCast => OpponentsTurnSpellCastTrigger }

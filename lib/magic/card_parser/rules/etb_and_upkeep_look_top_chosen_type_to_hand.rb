@@ -50,14 +50,11 @@ module Magic
             end
 
             module LookTopCard
-              # `after_pending: true` queues the look behind choices already waiting (the creature type), since the
-              # newest choice is answered first.
-              def self.call(actor:, game:, after_pending: false)
+              def self.call(actor:, game:)
                 card = actor.controller.library.first
                 return unless card
 
                 game.choices.add(LookTopCardChoice.new(actor: actor, card: card))
-                game.choices.push(game.choices.shift) if after_pending
               end
             end
 
@@ -75,10 +72,7 @@ module Magic
           <<~RUBY
             class #{name} < TriggeredAbility::EnterTheBattlefield
               def call
-                # The "As ~ enters, choose a creature type" trigger may still be waiting beneath this one; let it ask
-                # first so the look is offered once the type is known.
-                game.stack.resolve_stack! if actor.chosen_creature_type.nil?
-                LookTopCard.call(actor: actor, game: game, after_pending: true)
+                LookTopCard.call(actor: actor, game: game)
               end
             end
           RUBY

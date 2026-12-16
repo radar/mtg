@@ -22,13 +22,23 @@ module Magic
         return "it is not #{player.inspect}'s turn" unless turn.active_player == player
         return "#{attacker.name} is not a creature" unless attacker.creature?
         return "#{player.inspect} does not control #{attacker.name}" unless attacker.controller == player
-        # Declaring an attacker again just retargets it.
-        return if turn.attacking?(attacker)
+        if game.enforce_priority?
+          return "attacker is no longer in play" unless game.battlefield.include?(attacker)
+          return "declarations are closed" unless turn.declaration_player == player
+          opponents = game.opponents(player)
+          return "invalid defender" unless opponents.include?(target) || game.battlefield.planeswalkers.any? { |p| p == target && opponents.include?(p.controller) }
+        elsif turn.attacking?(attacker)
+          old = turn.combat.attack_for_attacker(attacker).target
+          return "cannot change a paid attack" if target != old && attack_tax.positive?
+          return
+        end
         return "#{attacker.name} is tapped" if attacker.tapped?
         return "creatures can't attack this turn" if turn.attacks_prevented?
         return "#{attacker.name} can't attack" unless attacker.can_attack?
 
         return "#{attacker.name} is summoning sick" if attacker.summoning_sick?
+
+        return if game.enforce_priority?
 
         "#{player.inspect} can't pay {#{attack_tax}} to attack with #{attacker.name}" unless attack_tax_cost.can_pay?(player)
       end

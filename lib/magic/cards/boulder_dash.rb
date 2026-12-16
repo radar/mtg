@@ -15,8 +15,8 @@ module Magic
 
       def resolve!(targets:)
         first, second = targets
-        deal_damage(2, to: first)
-        deal_damage(1, to: second)
+        deal_damage(2, to: first) if first
+        deal_damage(1, to: second) if second
       end
     end
   end

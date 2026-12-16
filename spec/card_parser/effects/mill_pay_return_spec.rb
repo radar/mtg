@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "Mill three cards. Then you may pay {1} and 3 life. If you do, put a card from among those cards into your hand." do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let(:text) do
     "Parsed Ripples {1}{B}\nEnchantment\n" \
@@ -18,8 +19,8 @@ RSpec.describe "Mill three cards. Then you may pay {1} and 3 life. If you do, pu
   end
 
   def trigger_ripples
-    p1.add_mana(colorless: 1)
     go_to_main_phase!
+    p1.add_mana(colorless: 1)
     game.stack.resolve!
     game.settle!
   end

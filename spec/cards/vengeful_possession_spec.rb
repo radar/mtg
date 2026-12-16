@@ -26,8 +26,10 @@ RSpec.describe Magic::Cards::VengefulPossession do
   end
 
   it "returns control at end of turn" do
+    game.skip_choice!
     current_turn.end!
     current_turn.cleanup!
+    resolve_cleanup_discards!
     expect(bears.controller).to eq(p2)
   end
 

@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe "This ability costs {4}{B} less to activate if you've drawn three or more cards this turn." do
   include_context "two player game"
+  let(:on_the_draw) { true }
 
   let(:text) do
     "Parsed Thirst Spirit {2}{B}\nCreature — Spirit\n{4}{B}: Each opponent loses 2 life and you gain 2 life. This ability costs {4}{B} less to activate if you've drawn three or more cards this turn. Activate only once each turn.\n2/2\n"

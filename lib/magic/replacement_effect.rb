@@ -3,6 +3,11 @@ module Magic
     class InvalidApplicabilityResult < StandardError; end
     class InvalidReplacementResult < StandardError; end
 
+    # CR 616.1a-e. Self-replacement means an instruction modifying the
+    # spell or ability's own effect, not any effect applying to its source.
+    CATEGORIES = %i[self_replacement control copy back_face other].freeze
+    def category = :other
+
     attr_reader :receiver
 
     def initialize(receiver:)

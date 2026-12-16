@@ -18,7 +18,7 @@ module Magic
 
       # Return those creatures to their owners' hands.
       def resolve!(targets:)
-        targets.each(&:return_to_hand)
+        targets.compact.each(&:return_to_hand)
       end
     end
   end

@@ -64,6 +64,7 @@ RSpec.describe Magic::Cards::ShireScarecrow do
     p1.add_mana(red: 2)
     activate(:green)
     next_turn_cleanup
+    p1.add_mana(red: 1)
     activate(:white)
 
     expect(p1.mana_pool[:white]).to eq(1)

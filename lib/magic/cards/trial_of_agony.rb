@@ -33,7 +33,7 @@ module Magic
 
       def distinct_targets? = true
 
-      def target_choices = [battlefield.creatures, battlefield.creatures]
+      def target_choices = [battlefield.creatures.not_controlled_by(controller)] * 2
 
       # "Choose two target creatures controlled by the same opponent."
       def targets_legal?(targets)
@@ -41,7 +41,7 @@ module Magic
       end
 
       def resolve!(targets:)
-        creatures = targets.select { _1.zone&.battlefield? }
+        creatures = targets.compact.select { _1.zone&.battlefield? }
         return if creatures.empty?
 
         choice = OpponentChoice.new(actor: self, player: creatures.first.controller, creatures:)

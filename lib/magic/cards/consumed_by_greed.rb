@@ -37,9 +37,10 @@ module Magic
       end
 
       def resolve!(targets:)
-        opponent = targets.first
-        choice = SacrificeChoice.new(actor: self, player: opponent)
-        game.add_choice(choice) if choice.choices.any?
+        if (opponent = targets.first)
+          choice = SacrificeChoice.new(actor: self, player: opponent)
+          game.add_choice(choice) if choice.choices.any?
+        end
         targets[1]&.move_to_hand! if gift_promised?
       end
     end

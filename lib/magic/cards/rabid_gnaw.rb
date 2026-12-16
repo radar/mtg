@@ -14,6 +14,7 @@ module Magic
       # target creature you don't control.
       def resolve!(targets:)
         mine, theirs = targets
+        return unless mine
         pump(mine, 1, 0)
         game.tick!
         mine.bite!(theirs)

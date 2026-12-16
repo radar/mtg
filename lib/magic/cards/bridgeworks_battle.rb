@@ -32,6 +32,7 @@ module Magic
       # don't control."
       def resolve!(targets:)
         mine, theirs = targets
+        return unless mine
         pump(mine, 2, 2)
         mine.fights!(theirs) if theirs
       end

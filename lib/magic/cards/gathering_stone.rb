@@ -39,17 +39,11 @@ module Magic
         game.choices.add(TopCardChoice.new(actor: actor, card: card)) if card
       end
 
-      # The look happens after the type is chosen, so it hangs off the same choice.
-      class TypeChoice < Magic::Choice::ChooseCreatureTypeForPermanent
-        def resolve!(creature_type:)
-          super
-          GatheringStone.look_at_top_card(actor: actor, game: game)
-        end
-      end
+      def entry_type_choice(actor) = Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor)
 
       class ETB < TriggeredAbility::EnterTheBattlefield
         def call
-          game.choices.add(TypeChoice.new(actor: actor))
+          GatheringStone.look_at_top_card(actor: actor, game: game)
         end
       end
 

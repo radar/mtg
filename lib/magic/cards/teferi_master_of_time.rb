@@ -49,7 +49,7 @@ module Magic
         def description = "Take two extra turns after this one."
 
         def resolve!
-          2.times { game.take_additional_turn }
+          2.times { game.take_additional_turn(player: controller) }
         end
       end
 

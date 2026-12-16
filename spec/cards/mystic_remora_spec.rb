@@ -90,8 +90,8 @@ RSpec.describe Magic::Cards::MysticRemora do
     it "doesn't trigger for a creature spell" do
       spell = Card("Grizzly Bears", owner: p2)
       p2.hand.add(spell)
-      p2.add_mana(green: 2)
       go_to_main_phase_for!(p2)
+      p2.add_mana(green: 2)
       p2.cast(card: spell) { |action| action.pay_mana(generic: { green: 1 }, green: 1) }
 
       expect(game.choices).to be_empty

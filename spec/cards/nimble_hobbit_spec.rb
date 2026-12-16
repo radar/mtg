@@ -47,7 +47,7 @@ RSpec.describe Magic::Cards::NimbleHobbit do
   end
 
   it "pays {2}{W} on attack, then taps the chosen opponent creature" do
-    p1.add_mana(white: 3)
+    p1.add_mana_until_end_of_turn(white: 3)
     attack!
 
     game.resolve_choice!(pay: true)
@@ -60,7 +60,7 @@ RSpec.describe Magic::Cards::NimbleHobbit do
   end
 
   it "does not pay when a Food is sacrificed" do
-    p1.add_mana(white: 3)
+    p1.add_mana_until_end_of_turn(white: 3)
     fodder = food
     attack!
 
@@ -72,7 +72,7 @@ RSpec.describe Magic::Cards::NimbleHobbit do
 
   it "does nothing when the choice is declined" do
     food
-    p1.add_mana(white: 3)
+    p1.add_mana_until_end_of_turn(white: 3)
     attack!
     game.skip_choice!
     game.settle!
@@ -84,7 +84,7 @@ RSpec.describe Magic::Cards::NimbleHobbit do
   end
 
   it "offers nothing without a Food or enough mana" do
-    p1.add_mana(white: 2)
+    p1.add_mana_until_end_of_turn(white: 2)
     attack!
 
     expect(game.choices).to be_empty
@@ -99,7 +99,7 @@ RSpec.describe Magic::Cards::NimbleHobbit do
   end
 
   it "rejects a short payment" do
-    p1.add_mana(white: 2)
+    p1.add_mana_until_end_of_turn(white: 2)
     food
     attack!
 

@@ -61,11 +61,18 @@ module Magic
       end
 
       def applicable_replacement_effects(context:)
-        game.replacement_effect_sources.filter_map do |source|
-          next unless source.respond_to?(:replacement_effect_for)
-
-          source.replacement_effect_for(context)
+        candidates = game.replacement_effect_sources.flat_map do |source|
+          if source.respond_to?(:replacement_effects_for)
+            source.replacement_effects_for(context)
+          elsif source.respond_to?(:replacement_effect_for)
+            Array(source.replacement_effect_for(context))
+          else
+            []
+          end
         end
+        groups = candidates.group_by(&:category)
+        category = ReplacementEffect::CATEGORIES.find { groups.key?(_1) }
+        groups.fetch(category, [])
       end
 
       def replacement_key_for(replacement_effect)

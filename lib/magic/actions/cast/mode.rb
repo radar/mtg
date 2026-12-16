@@ -3,6 +3,7 @@ module Magic
     class Cast < Action
       class Mode
         include Magic::ResolvesWithArgs
+        include ResolutionTargets
 
         attr_reader :mode, :targets
 
@@ -15,12 +16,12 @@ module Magic
 
         def target_choices
           choices = mode.method(:target_choices)
-          choices = choices.arity == 1 ? mode.target_choices(player) : mode.target_choices
+          choices = choices.arity == 1 ? mode.target_choices(@controller) : mode.target_choices
         end
 
         def can_target?(target, index = nil)
           choices = index ? target_choices[index] : target_choices
-          choices.include?(target) && Targetable.targetable_by?(target, source: @source, controller: @controller, spell: true)
+          choices && choices.include?(target) && Targetable.targetable_by?(target, source: @source, controller: @controller, spell: true)
         end
 
         def targeting(*targets)
@@ -36,7 +37,7 @@ module Magic
           targets.each do |target|
             raise InvalidTarget, "Invalid target for #{mode.class}: #{target}" unless can_target?(target)
           end
-          @targets = targets
+          remember_targets(targets)
           self
         end
 
@@ -55,12 +56,18 @@ module Magic
             raise InvalidTarget, "Invalid targets for #{mode.class}: #{targets.map(&:name).join(', ')}"
           end
 
-          @targets = targets
+          remember_targets(targets)
           self
         end
 
-        def resolve!
-          resolve_with_args(mode, target: targets.first, targets: targets)
+        def resolution_targets
+          legal_targets_at_resolution(mode) { |target, index| can_target?(target, index) }
+        end
+
+        def resolve!(legal = resolution_targets)
+          return if targets.any? && legal.none?
+
+          resolve_with_args(mode, target: legal.first, targets: legal)
         end
 
       end

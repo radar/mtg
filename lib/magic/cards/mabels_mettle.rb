@@ -15,8 +15,8 @@ module Magic
       end
 
       def resolve!(targets:)
-        pump(targets[0], 2, 2)
-        pump(targets[1], 1, 1)
+        pump(targets[0], 2, 2) if targets[0]
+        pump(targets[1], 1, 1) if targets[1]
       end
     end
   end

@@ -21,8 +21,15 @@ module Magic
         biters.all? { |c| c.controller == controller && c.untapped? } && victim.controller != controller
       end
 
+      def check_target_roles(targets)
+        *biters, victim = targets
+        biters.map! { |creature| creature if creature&.controller == controller && creature.untapped? }
+        [*biters, (victim unless victim&.controller == controller)]
+      end
+
       def resolve!(targets:)
         *biters, victim = targets
+        biters.compact!
         biters.each(&:tap!)
         biters.each { |biter| biter.bite!(victim) }
       end

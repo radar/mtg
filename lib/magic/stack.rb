@@ -55,6 +55,18 @@ module Magic
       observer&.added(item)
     end
 
+    def remove_departed!(player)
+      @stack.delete_if do |item|
+        if item.is_a?(Actions::Cast) && item.card.owner == player
+          true
+        elsif (item.respond_to?(:controller) ? item.controller : item.respond_to?(:player) && item.player) == player
+          item.exile! if item.is_a?(Actions::Cast)
+          true
+        end
+      end
+      choices.delete_if { _1.chooser == player }
+    end
+
     def remove(target)
       @stack.delete(target)
     end
@@ -121,7 +133,7 @@ module Magic
     # Returns true if an item was resolved, false if the stack was empty or a
     # choice is pending.
     def resolve_top!
-      return false if @stack.empty?
+      return false if resolving? || @stack.empty?
       if pending_choices?
         logger.debug "Pending choices, pausing stack resolution."
         return false
@@ -129,11 +141,16 @@ module Magic
 
       item = @stack.shift
       logger.debug "Resolving #{item.name}"
-      observing(item) { item.resolve! }
-
-      resolve_effects!
+      during_resolution do
+        observing(item) { item.resolve! }
+        resolve_effects!
+      end
       game&.state_based_actions_checkpoint!
       true
+    end
+
+    def resolving?
+      @resolution_depth.to_i.positive?
     end
 
     def unresolved_effects
@@ -152,36 +169,69 @@ module Magic
 
     def skip_choice!
       logger.debug "Skipping Choice: #{@choices.first}"
-      choice = choices.shift
-      observing(choice) { choice.decline! if choice.respond_to?(:decline!) }
+      choice = choices.first
+      # In the automatic-pass harness a skipped mandatory target defaults
+      # to the first legal answer. With priority enabled the player must choose.
+      if choice.is_a?(Choice::TriggerTarget) && choice.target_choices.min.positive? && !game.enforce_priority?
+        return resolve_choice!(target: choice.choices.first)
+      end
+      if (game&.current_turn&.cleanup_waiting? && choice.is_a?(Choice::Discard)) ||
+          choice.is_a?(Choice::OrderTriggers) || choice.is_a?(Choice::LegendRule) ||
+          (choice.is_a?(Choice::TriggerTarget) && choice.target_choices.min.positive?)
+        raise ArgumentError, "This choice is required"
+      end
+      choices.shift
+      during_resolution { observing(choice) { choice.decline! if choice.respond_to?(:decline!) } }
+      finish_choice!(choice)
     end
 
     # A triggered ability's target is chosen here: announce it like a cast or activation does.
     def announce_targets(choice, args)
-      return unless game && choice.is_a?(Magic::Choice::Targeted) && choice.actor.respond_to?(:controller)
+      return unless game && choice.is_a?(Magic::Choice::Targeted) && choice.targets? && choice.actor.respond_to?(:controller)
 
       Array(args[:target]).each do |target|
         next unless target.is_a?(Magic::Permanent)
 
-        game.notify!(Events::BecameTarget.new(permanent: target, controller: choice.actor.controller, source: choice.actor))
+        game.notify!(Events::BecameTarget.new(permanent: target, controller: choice.controller, source: choice.actor))
       end
     end
     private :announce_targets
 
     def resolve_choice!(**args)
       choice = choices.shift
-      announce_targets(choice, args)
       begin
-        observing(choice) { choice.resolve!(**args) }
+        during_resolution do
+          announce_targets(choice, args) unless choice.is_a?(Choice::TriggerTarget)
+          observing(choice) { choice.resolve!(**args) }
+          announce_targets(choice, args) if choice.is_a?(Choice::TriggerTarget)
+        end
       rescue ArgumentError
         # An answer the choice refuses (too many cards, two lands that don't share a type) leaves it to be answered again.
         choices.unshift(choice)
         raise
       end
-      game&.state_based_actions_checkpoint!
+      finish_choice!(choice)
     end
 
     private
+
+    def finish_choice!(choice)
+      game&.state_based_actions_checkpoint!
+      return unless choice.is_a?(Choice::TriggerTarget) && !game.enforce_priority?
+      return if resolving? || game.placing_triggers?
+
+      # The automatic-pass path resumes after the target answer.
+      resolve_top! if first == choice.ability
+    end
+
+    # An automatic choice can be nested inside another choice or an item.
+    # Only the outermost return is a potential priority boundary (704.4).
+    def during_resolution
+      @resolution_depth = @resolution_depth.to_i + 1
+      yield
+    ensure
+      @resolution_depth -= 1
+    end
 
     def observing(item, &block)
       observer ? observer.resolving(item, &block) : yield

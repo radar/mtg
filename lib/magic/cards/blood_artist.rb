@@ -23,9 +23,7 @@ module Magic
 
       # "Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life."
       class CreatureDiedTrigger < TriggeredAbility
-        def call
-          game.add_choice(LoseLifeChoice.new(actor: actor))
-        end
+        def target_choice = LoseLifeChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::CreatureDied => CreatureDiedTrigger }

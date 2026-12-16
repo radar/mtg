@@ -19,7 +19,7 @@ RSpec.describe Magic::Cards::ScuzzbackScrounger do
     current_turn.untap!
     current_turn.upkeep!
     current_turn.draw!
-    current_turn.first_main!
+    current_turn.first_main! unless current_turn.main_phase?
 
     game.resolve_choice! # accept the "may"
     game.resolve_choice!(target: scrounger)
@@ -32,7 +32,7 @@ RSpec.describe Magic::Cards::ScuzzbackScrounger do
     current_turn.untap!
     current_turn.upkeep!
     current_turn.draw!
-    current_turn.first_main!
+    current_turn.first_main! unless current_turn.main_phase?
 
     game.skip_choice!
 

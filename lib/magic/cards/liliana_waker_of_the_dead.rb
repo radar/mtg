@@ -13,7 +13,8 @@ module Magic
         def description = "Each player discards a card. Each opponent who can't loses 3 life."
 
         def resolve!
-          game.players.each do |player|
+          # Choices are pushed to the front, so enqueue in reverse turn order.
+          game.players.rotate(game.players.index(game.current_turn.active_player) || 0).reverse_each do |player|
             if player.hand.any?
               game.add_choice(Magic::Choice::Discard.new(player:))
             elsif game.opponents(controller).include?(player)

@@ -35,6 +35,7 @@ module Magic
       @mana_pool = mana_pool
       @floating_mana = floating_mana
       @restricted_mana = []
+      @mana_kept_until_eot = Hash.new(0)
       @starting_life = life
       @life = life
       @counters = Counters::Collection.new([])
@@ -220,6 +221,7 @@ module Magic
 
       @lost = true
       game.unsubscribe(self)
+      game.player_left!(self)
     end
 
     # A static ability of a permanent can define `prevents_life_gain?(player)` (Mornsong Aria).
@@ -357,6 +359,31 @@ module Magic
       end
     end
 
+    def add_mana_until_end_of_turn(**colors)
+      add_mana(colors)
+      colors.each { |color, amount| @mana_kept_until_eot[color] += amount }
+    end
+
+    # Rule 500.5. A permanent can keep all mana of a color, including
+    # restricted units. A temporary effect only keeps the units it added.
+    def empty_mana_pool!(turn_ending: false)
+      @mana_kept_until_eot.clear if turn_ending
+      return if mana_pool.empty? && @restricted_mana.empty?
+
+      keepers = permanents.reject(&:lost_all_abilities?).map(&:card).select { _1.respond_to?(:keeps_mana?) }
+      @restricted_mana.reject! { |unit| keepers.none? { _1.keeps_mana?(unit.color) } }
+      mana_pool.keys.each do |color|
+        next if keepers.any? { _1.keeps_mana?(color) }
+
+        kept = @mana_kept_until_eot[color]
+        if kept.positive?
+          mana_pool[color] = [kept, mana_pool[color]].min
+        else
+          mana_pool.delete(color)
+        end
+      end
+    end
+
     RestrictedMana = Data.define(:color, :restriction)
 
     # The restricted mana `use` may spend, as { color => count }.
@@ -382,14 +409,39 @@ module Magic
       mana = mana.merge(colors)
       logger.debug "Paying mana: #{mana.inspect}" if game
       available = for_use ? spendable_mana_for(for_use) : mana_pool
-      if mana.any? { |color, count| available[color] - count < 0 }
+      if mana.any? { |color, count| !count.is_a?(Integer) || count.negative? || available[color] < count }
         raise UnpayableMana, "Cannot pay mana #{mana.inspect}, there is only #{available.inspect} available"
       end
 
-      mana.each do |color, count|
-        count -= spend_restricted_mana(color, count, for_use) if for_use
-        @mana_pool[color] -= count
+      # Decide and validate all colors before changing either pool. Restricted
+      # units can have different triggers even when they share a color.
+      payments = mana.map do |color, count|
+        restricted = for_use ? @restricted_mana.select { _1.color == color && _1.restriction.permits?(for_use) } : []
+        retained = @mana_kept_until_eot[color]
+        ordinary = @mana_pool[color] - retained
+        units = restricted + Array.new(ordinary, :ordinary) + Array.new(retained, :retained)
+        chosen = if agent && count < units.size && units.uniq.size > 1
+          agent.choose_mana_units(game, color, count, units.dup, for_use)
+        else
+          units.take(count)
+        end
+        unless chosen.size == count && chosen.tally.all? { |unit, amount| units.count(unit) >= amount }
+          raise UnpayableMana, "Invalid selection of #{color} mana"
+        end
+        [color, chosen]
       end
+      spent = []
+      payments.each do |color, units|
+        units.each do |unit|
+          if unit.is_a?(RestrictedMana)
+            spent << @restricted_mana.delete_at(@restricted_mana.index(unit))
+          else
+            @mana_pool[color] -= 1
+            @mana_kept_until_eot[color] -= 1 if unit == :retained
+          end
+        end
+      end
+      spent.each { |unit| unit.restriction.spent_on(for_use, self) if unit.restriction.respond_to?(:spent_on) }
 
       record_mana_spent(mana.values.sum)
     end
@@ -401,24 +453,15 @@ module Magic
     end
     private :record_mana_spent
 
-    def spend_restricted_mana(color, count, use)
-      used = []
-      @restricted_mana.reject! do |unit|
-        next false unless used.size < count && unit.color == color && unit.restriction.permits?(use)
-
-        used << unit
-        true
-      end
-      # A restriction may react to its mana being spent ("When that mana is spent to cast a creature spell, ...").
-      used.each { |unit| unit.restriction.spent_on(use, self) if unit.restriction.respond_to?(:spent_on) }
-      used.size
-    end
-    private :spend_restricted_mana
-
     # Rule 704.5b: drawing from an empty library doesn't lose immediately;
     # the player loses the next time state-based actions are checked.
     def drew_from_empty_library?
       @drew_from_empty_library
+    end
+
+    # Only attempts since the previous state-based action check count (704.5b).
+    def clear_empty_library_attempt!
+      @drew_from_empty_library = false
     end
 
     def draw!
@@ -670,7 +713,12 @@ module Magic
     end
 
     def choose_replacement_effect(effect:, replacement_effects:, replacement_context: nil)
-      replacement_effects.first
+      return replacement_effects.first unless agent && replacement_effects.size > 1
+
+      chosen = agent.choose_replacement_effect(game, replacement_context, replacement_effects.dup)
+      raise ArgumentError, "Invalid replacement choice" unless replacement_effects.include?(chosen)
+
+      chosen
     end
 
     def protected_from?(card)
