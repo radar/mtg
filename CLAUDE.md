@@ -211,7 +211,7 @@ Specs that count tokens: use `def tokens = p1.creatures.select { ... }`, not a m
 
 Endure and Behold (TDM): endure is a `Choice::Endure` (`resolve_choice!` = counters, `skip_choice!` = Spirit token); an optional "you may behold" additional cost is the card's `kicker_cost` (`Costs::OptionalBehold`, `pay_kicker`), and "if a Dragon was beheld" is `kicker_cost.paid?`; a destroyed permanent's `zone` is nil, so check `p2.graveyard.cards.map(&:name)` in specs. Details: `docs/card_parser.md`.
 
-`printf 'Name {cost}\nType — Sub\nrules\nP/T\n' | bundle exec rake parse_card` writes `lib/magic/cards/<name>.rb` from plain card text. How it works, what it supports, and how to add a rule or effect: `docs/card_parser.md`. Read it before changing `lib/magic/card_parser/`, `card_parser.rb` or `card_generator.rb`.
+`printf 'Name {cost}\nType — Sub\nrules\nP/T\n' | bundle exec rake parse_card` writes `lib/magic/cards/<name>.rb` from plain card text. How it works, what it supports, and how to add a rule or effect: `docs/card_parser.md` (500+ lines: `rg -n '^#{2,3} ' docs/card_parser.md` for the section map, then `Read` with offset/limit; never read it whole). Read the relevant section before changing `lib/magic/card_parser/`, `card_parser.rb` or `card_generator.rb`.
 
 ## Engine notes (read the section you need: `docs/engine_notes.md`)
 

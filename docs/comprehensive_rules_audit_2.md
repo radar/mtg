@@ -1,17 +1,131 @@
 # Comprehensive Rules audit, second pass
 
-**Reviewed commit** `d14575bd` on `fixes/comprehensive-rules-audit`, based on local `master` at `f18bfb67`. Rules references use [Magic Comprehensive Rules, 25 September 2026](../data/MagicCompRules%2020260925.txt). This report supplements the [first audit](comprehensive_rules_audit.md). The second pass changes no engine behavior.
+**Reviewed commit** `d14575bd` on `fixes/comprehensive-rules-audit`, based on local `master` at `f18bfb67`. Rules references use [Magic Comprehensive Rules, 25 September 2026](../data/MagicCompRules%2020260925.txt). This report supplements the [first audit](comprehensive_rules_audit.md).
 
-**Start with illegal actions and unfinished resolution.** The engine can play another player's cards, take costs for rejected actions, and give a decision to the wrong player. Two other failures stop play outright. Copying Gaze of Granite raises an argument error and a multiplayer end step can crash when the active player has left.
+**Repair status, 17 December 2026.** All 48 numbered reproductions now pass on the working branch. The [integration suite](../spec/game/integration/second_rules_audit_spec.rb) runs them alongside the three original controls and four additional checks. The findings below describe the original behavior at `d14575bd`. The repair column also suggests broader coverage beyond the individual reproductions.
 
-## Evidence and reproduction
+## Split second, ninjutsu and copy follow-up
+
+The [integration examples](../spec/game/integration/remaining_audit_leads_spec.rb) cover all seven previously failing probes, three controls and six additional cases. The [original reproduction command](comprehensive_rules_follow_up_probes.rb) loads the same suite.
+
+| Order | Finding and rules | Repair and verification |
+|---|---|---|
+| 1 | **F01–F03, F06** · 702.61a–b, 702.29a, 702.49a | A shared activation check blocks cycling, instant-speed loyalty abilities and ninjutsu while Siege Smash is pending. The legal action list excludes cycling and it becomes available again after resolution. Forest can still produce mana. |
+| 2 | **F07** · 113.1c, 602.2a, 702.49a | Stack queries now include ninjutsu. Sublime Epiphany counters Kaito’s ability. Both Kaito and the returned attacker remain in hand. |
+| 3 | **F05** · 109.5, 707.10 | A spell copy has its own controller and owner. After saving and restoring a copied Opt, the copier makes the first scry decision and draws, then the original caster resolves their own Opt. |
+| 4 | **F04** · 115.7d–f, 707.10c | The copy keeps its target slots, modes and division. The engine checks the complete selection before placing the copy on the stack and announcing targets. The tests cover swaps, duplicate rejection, an unchanged illegal target, separate choices for Twinning Staff copies, a modal spell, divided damage and automated choices. |
+
+For a single replacement, pass `target:` and the zero-based `index:` (default 0) to `resolve_choice!`. For a simultaneous change, pass the complete `targets:` array. Declining the initial offer retains the original targets on every copy. After accepting, skipping a decision keeps the current copy’s targets and advances to the next copy.
+
+```sh
+bundle exec rspec spec/deck_validator_spec.rb spec/game/integration/{second_rules_audit,audit_follow_up,remaining_audit_leads,simultaneous_rules,trigger_targets_rules,commander_rules,rules_boundaries}_spec.rb --seed 529
+```
+
+## Simultaneous events, combat and multiplayer priority
+
+The [17 examples](../spec/game/integration/simultaneous_rules_spec.rb) cover three areas from the original audit.
+
+### Grouped departures and sacrifices (101.4, 603.10a, 704.3)
+
+Effects using `Permanent.move_together` and grouped state-based deaths determine replacements and announce departures while the original battlefield is intact. They then commit the moves and announce entries. Tests check Poison-Tip Archer in either entry order, Stone of Erech leaving with a creature it would exile, and a departing Aura’s control of its host. The shared sacrifice choice collects decisions in turn order before moving any permanents. Rise of the Witch-king now offers its return choice after the sacrifices.
+
+This path covers grouped battlefield departures. Separate instructions still execute sequentially. A review of card code found battlefield-wide or multi-target moves still looping one permanent at a time. Extinguish All Hope, Cacophony Unleashed, Split Up, Farewell, Ugin the Spirit Dragon's −X, Season of Weaving, Ugin's Binding, The Eagles Are Coming, Calamitous Tide, Get Out, Essence Reliquary, Lake-Town Mariners and Sadistic Shell Game now use `Permanent.move_together`. The parser's generated bounce effects now emit the same call. Tests with Poison-Tip Archer cover Extinguish All Hope and Split Up. Loops that exile cards from libraries and graveyards remain sequential. Those moves cause no leaves-the-battlefield lookback.
+
+Accursed Marauder, Voracious Fell Beast, Vile Mutilator and Season of Loss sacrificed after each player's pick. They now use `Choice::SimultaneousSacrifice`. All players choose in turn order, then the creatures leave together. Vile Mutilator repeats this for enchantments and then creatures. It previously asked Vile Mutilator's controller to choose. Winnowing sacrifices every player's creatures in one group.
+
+When a player leaves with a decision pending, rule 800.4g passes the decision to another player. If the departed player's own cards and permanents were the only options, nothing is left to choose. `Stack#departure_choice` now drops such a decision, so Ruthless Winnower's sacrifice is not passed to someone else. A Sadistic Shell Game pick among other players' creatures still goes to a remaining opponent.
+
+Driftgloom Coyote, Shire Shirriff, Battle at the Helvault and Kitesail Freebooter returned their "exiled until this leaves" cards with a leaves-the-battlefield trigger. Under 610.3c the return is not a trigger. When the source's controller conceded, that trigger was never put on the stack (800.4d), so the card stayed in exile. All four now use `Permanent#exile_until_leaves!`. Freebooter uses `#exile_card_from_hand_until_leaves!`, which returns the card to its owner's hand. Regressions concede with the Coyote on the battlefield and destroy the Freebooter.
+
+Eleven cards that say "target opponent" or "two target players" affected every opponent or every player without targeting. In a multiplayer game they hit opponents nobody chose. They also ignored player hexproof. Popular Egotist, Hired Claw, Iridescent Vinelasher, Thornplate Intimidator, Thought-Stalker Warlock, Starseer Mentor, Hearthborn Battler, Enduring Tenacity, The Great Goblin and Kitesail Freebooter now return a `Choice::TargetOpponent` from `target_choice`. The opponent is chosen as the trigger goes on the stack (603.3d). Kindlespark Duo's activated ability and Gleaming Splendor's two target players use `target_choices`.
+
+A38 also applies to card-specific triggers. Twenty cards added their targeted choice when the trigger resolved, instead of announcing the target when it went on the stack (603.3d). Sawblade Skinripper, Screaming Nemesis, Curious Colossus, Plumecreed Escort, Pitchburn Devils, Aether Revolt, Eldrazi Linebreaker, Crabomination, Skoa Embermage, Kaervek the Merciless, Bone-Pit Brute, Stratosoarer, The Lord of Pain, Ticket Booth, Volatile Stormdrake, Cracked Skull, Deceit, Surgical Suite, Hunter's Talent (level 2) and Brash Taunter now return the choice from `target_choice`. A report over all card triggers found 75 more whose `call` only asked a targeted choice. Examples are Skyclave Apparition, Phlage, Omnath, Kozilek, the Talents and the Fear cycle. These now use `target_choice` as well. Checking Oracle text found 21 more among triggers with other code around the choice, including Jackdaw Savior, Emptiness, Wistfulness and Chandra's Incinerator. Five more were cards whose DSL `enters_the_battlefield` block only asked a target: Basri's Lieutenant, Roaming Ghostlight, Pridemalkin, Daybreak Charger and Meteorite. The new `enters_the_battlefield_targeting` block returns the choice instead. Eternal Witness ("you may return target card") still asks on resolution. Terror of the Peaks also read the entering creature's power when it triggered. It now targets on placement and reads the power on resolution (608.2h). The report still lists about 20 triggers whose targeted choice sits inside other effects or loops. Examples are Echoing Assault and Thief of Existence. Each needs a card-specific change. The Rollercrusher Ride now announces its up to X targets on placement. Persistent Constrictor is done too: its "up to one target" is announced on placement, and the life loss happens on resolution even with no target. Skyclave Apparition's "up to one" target can now be left empty. Soul-Shackled Zombie checks "from a single graveyard" when its targets are announced. The report skips Sun Titan, Dualcaster Mage and Shrieking Drake, which don't target, and Curse of the Pierced Heart, which chooses on resolution without targeting. Hydroelectric Specimen now targets the spell at placement and asks "you may change the target" on resolution. Similar reports over activated abilities (602.2b) and instants and sorceries (601.2c) found none that pick a real target on resolution.
+
+Modal triggered abilities chose their mode, and then any target, when they resolved. Under 700.2b both are chosen as the trigger goes on the stack. The new `TriggeredAbility::Modal` and `Choice::TriggerMode` ask for the mode during placement. They announce the mode's target next and leave out modes with no legal target (700.2a). [Modal trigger tests](../spec/game/integration/modal_trigger_rules_spec.rb) run with priority enforced. Nineteen cards use this path: Proud Pack-Rhino, Glamermite, Downwind Ambusher, Hivespine Wolverine, Elven Raft Steerer, Aether Channeler, Inspired Inventor, Galadriel (entry and attack), Skemfar Shadowsage, Kastral, Bejeweled Warg, Ghostly Dancers, Bill Ferny, Apothecary Stomper, Silent Hallcreeper, Gollum, Warren Warleader, Tectonic Giant and Depth Defiler. Kicked Depth Defiler announces both targets together. The parser's modal triggers generate it too. For "choose one that hasn't been chosen", the mode counts as chosen when the trigger goes on the stack, so a countered trigger still uses it up. A [Gollum test](../spec/game/integration/modal_trigger_rules_spec.rb) checks this.
+
+Reflexive triggers ("When you do, ...") were not triggers. Their parent asked for the target while it resolved, so nobody could respond (603.12). `Game#reflexive_trigger!` now queues a `TriggeredAbility::Reflexive`. It goes on the stack at the next priority, with its target announced then. A trigger with no legal target is dropped. [Reflexive trigger tests](../spec/game/integration/reflexive_trigger_rules_spec.rb) exile Curious Forager's target in response. Twenty-five cards use it, along with the parser's TokensThenTap and Ajani effects. Exploit (Infernal Captor) uses the same path, and declining the sacrifice no longer steals a permanent. Tolarian Kraken's "tap or untap" is now decided on resolution.
+
+Battle-Rattle Shaman now announces its target on placement and asks "you may" on resolution. Voltstorm Angel and Gorbag ("When you do, choose one") use `TriggeredAbility::ReflexiveModal`. The parser's energy-paid modal trigger now generates the same reflexive form. Only its kicked "choose both" cast trigger still chooses targets on resolution. No implemented card uses that form. Hunter's Talent's entry ability now announces both targets at placement with `Choice::TargetRoles`. It deals no damage if either target is gone.
+
+### Competing attack requirements (508.1c–d, 701.15b–d, 702.141a)
+
+Each distinct goader contributes one requirement to attack and one to attack another player. Each encore token remembers its assigned opponent. Declaration checks and the legal-action list use the best score available without paying optional costs. Ties are allowed. The group check accounts for creatures that cannot attack alone. A shared attacker cap now uses the highest attainable requirement scores for the available slots. A regression uses a synthetic static ability to exercise the cap.
+
+### Trigger ordering and departures (117.4, 603.3b, 800.4a, 800.4d, 800.4j)
+
+The active player’s original seat anchors both passes of trigger ordering. Tests cover a concession during a saved ordering decision, a required target disappearing, a trigger joining the next batch and a player leaving after passing. Tracking passes by player prevents a departed player’s pass from denying another player a response. Variant support remains a separate scope decision.
+
+## Standard and Commander
+
+The following changes extend the original reproductions. Standard is the default. Brawl and shared team turns are outside the requested scope.
+
+### Setup and deck checks
+
+Use the local Oracle export for pregame validation. It records legality at the date of that export. Supply a different file to check another snapshot. Short fixtures can omit the validator. Without one, the game uses the card implementations for commander colors and does not enforce deck size, card legality or pairing restrictions.
+
+```ruby
+validator = Magic::DeckValidator.load
+player.add_commander(leader)
+opponent.add_commander(other_leader)
+game = Magic::Game.start!(players: [player, opponent], format: :commander,
+                          deck_validator: validator, enforce_priority: true)
+```
+
+- [Deck checks](../spec/deck_validator_spec.rb) cover 100.2a, 100.4a, 702.124 and 903.3–5. For standalone validation, pass English card names to `validator.errors(format: :standard, deck: names, sideboard: extras)`. For Commander include the leaders in the 100 names and supply `commanders:` separately. Game setup counts a registered commander once if the same card object is already in the library.
+- [Commander play](../spec/game/integration/commander_rules_spec.rb) covers 903.6–10. Each commander has independent cast and damage totals. A countered command-zone cast counts. A cast from hand does not. Agents decide whether to return a commander via `return_commander?(game, card, destination)`. The default accepts. Graveyard and exile choices happen at the next state-based check. Hand and library returns use the replacement resolver.
+- [Deflecting Swat](../spec/cards/deflecting_swat_spec.rb) uses `pay_nothing: true` when the caster controls a commander. Selecting new targets preserves the original spell or ability controller, target count and division.
+
+### Trigger and instruction timing
+
+- [Placement and resolution](../spec/game/integration/trigger_targets_rules_spec.rb) cover announcing multiple targets, duplicate rejection, partial resolution, redirecting a trigger, delayed trigger control and graveyard contents changing before Bojuka Bog resolves. Generated intervening conditions are checked again on resolution under 603.4.
+- Tests for Commune with Evil, Through the Forest Gate, Roads Go Ever, Ever On, Vibrance, Malevolent Rumble, Arbiter of Woe, Promising Stairs and Ruthless Negotiation cover instructions that depend on finishing a choice. Gollum the Abandoned and Rooftop Percher distinguish choosing zero targets from losing all chosen targets.
+- [Combat payments](../spec/game/integration/rules_boundaries_spec.rb) cover 508.1h–j and 733.1. The agent can decline reversal via `reverse_attack_mana?(game)`. The default reverses reversible activations after insufficient payment.
+
+### Open checks
+
+1. Exercise combinations of different target roles and generated sequences of choices. Manual probes of last known information passed. Juri, Master of the Revue used its anthem-boosted power when the anthem left with it or after it. A departed source with lifelink still gained life, and one with deathtouch still destroyed its target.
+2. Entry counters use replacement hooks such as `entering_counters`. Choices made as a permanent enters used ETB triggers in 18 cards and 3 parser rules, contrary to 614.12. Opponents could respond before the choice, and the trigger could be countered. These choices now use `entry_choice`. [Entry choice tests](../spec/game/integration/entry_choice_rules_spec.rb) check that the choice is pending with an empty stack. Shock lands use `shock_life`. The [shared attack check](../spec/game/integration/simultaneous_rules_spec.rb) already enforces attacker caps against one defender (`attacker_limit_against`).
+3. Check merged and melded commanders, interchangeable deck names, pregame color choices and commander costs with nonmana alternatives. The validator uses the export’s supported fields and common English deck-building exceptions. [Layer 3 text changes](../spec/game/integration/text_change_rules_spec.rb) now cover basic land types, colors and creature types.
+4. The suite exercises implemented cards and shared engine paths. A passing run does not establish compliance for all Standard and Commander cards.
+
+## Verification after repairs
+
+- On 17 December 2026 the shared working tree passed all 13,020 examples with `bundle exec rspec --seed 529`. The focused command above passed 138 examples.
+- The parser tests now check the once-per-turn attack condition and use distinct names for the generated Giants in the vivid and Ugin’s Binding examples. Reusing a constant allowed one example to inherit another card’s mana cost.
+- The original examples now also check outcomes after the initial action. These include countering cycling, finishing a borrowed Opt after a save and restore, resolving both Scrapshooter triggers in the chosen order, and keeping a shield when the player chooses regeneration.
+
+## Follow-up on the three shared engine paths
+
+The [follow-up suite](../spec/game/integration/audit_follow_up_spec.rb) adds 16 examples. Run both sets of regressions with the following command.
+
+```sh
+bundle exec rspec spec/game/integration/{second_rules_audit,audit_follow_up}_spec.rb --seed 529
+```
+
+### Reversing partial payments (733.1)
+
+Player actions and the game runner take an in-memory snapshot before preparing costs. A rejected proposal restores the same game objects, including zone versions, life, mana, taps, subscriptions, trigger queues and action history. The tests include retrying a failed discard payment and undoing a sacrifice that triggered Blood Artist. The engine automatically undoes reversible mana activations nested in a failed payment. It preserves irreversible library actions such as reveals and shuffles.
+
+The snapshot covers engine state. It cannot retract messages already sent to external observers or payments a caller made independently before starting the action. Raw cost helpers should be used within the player action block or the game runner. The snapshot adds work proportional to the reachable game state.
+
+### Dependency ordering (613.4, 613.6–8)
+
+The engine starts from the copiable face, follows control dependencies, then evaluates name overrides, types, colors, abilities and creature stats across the battlefield. A multi-layer setting retains its affected objects. The engine recomputes dependencies after applying each effect and breaks loops in timestamp order. Creature stats progress through characteristic-defining effects, base setters, modifiers and switches. Keyword counters receive refreshed timestamps when another counter of the same kind arrives.
+
+This covers the effect types represented by the engine. Copy choices produce concrete copiable values. The engine does not implement a general rewrite system for arbitrary card text.
+
+### Departures during decisions (800.4a, 800.4f–h)
+
+The stack handles both pending decisions and decisions queued after a departure. A departed payer cannot pay. A surviving object's controller selects a replacement opponent when several remain. A rule decision passes to the next remaining player. Decisions that require vanished objects are removed, and an interrupted spell can release priority. The tests include a four-seat decision that survives save and restore. Card-specific payment prompts must identify themselves through `payment_choice?` or `payment_cost`. Choices tied to objects that leave with the player use `requires_original_player?`.
+
+## Baseline evidence and reproduction
 
 | Run against a clean export of the reviewed commit | Examples | Passed | Failed |
 |---|---:|---:|---:|
 | Existing RSpec suite | 12,844 | 12,844 | 0 |
 | [Manual audit probes](comprehensive_rules_audit_2_probes.rb) | 51 | 3 | 48 |
 
-The counts describe checks. Several failures can be fixed together. The probes assert the desired behavior and live outside normal spec discovery. Run them on the audit branch with the project's Ruby dependencies and data available. Use the example ID to isolate one result.
+The original probes are preserved at `2afb4a8e`. The old command now loads the integration suite. Use an example ID to select a single finding.
 
 ```sh
 bundle exec rspec docs/comprehensive_rules_audit_2_probes.rb
@@ -90,7 +204,5 @@ The shared damage code should first determine the damage remaining after prevent
 
 The pass sampled general rules and costs (100s), characteristics and card types (200s–300s), zone moves (400s), turns and combat (500s), spells, abilities and effects (600s), keyword and state-based rules (700s), and multiplayer departure (800s). The 900s review was limited to checking for variant infrastructure. The 48 failures do not measure all implemented cards or establish a total count of bugs.
 
-- **First-audit follow-up.** Reopen target handling for loyalty and bespoke triggers (A07, A38), suspended resolution (A34–A35), cleanup (A29), replacement choice (A46), dependencies (A33) and departures (A17, A21–A22). The original caveats about last known information, simultaneous characteristics, interacting attack requirements and trigger ordering remain open where this pass lacks a new reproduction.
-- **Source-review leads, outside the count.** Check forced changes to the number of copy targets in `choice/copy_targets.rb` against 707.10c, ability activations under split second against 702.61a, and departure during pending choices against 800.4f–h. Exercise multiple-agent decisions and save/restore at those boundaries.
-- **Variant scope.** `Player#add_commander` records a commander. I found no complete command-zone, repeated-cast cost or commander-damage loss path in the reviewed shared engine. Establish the intended Commander and Brawl support before treating 903.8, 903.10a or 903.12h as ordinary-game defects. Shared team turns and other optional formats were not exercised.
-- **Delivery.** Start with A22 and A09 as isolated crash fixes. Then address action validation and rollback, suspended resolution, the shared damage pipeline, and the remaining rows. Move each repaired probe into the relevant integration suite, add a legal control and rerun the full suite. Keep the original audit IDs separate from the A-series probe IDs.
+- **First-audit follow-up.** The regression suite revisits target handling for loyalty and bespoke triggers (A07, A38), suspended resolution (A34–A35), cleanup (A29), replacement choice (A46), dependencies (A33) and departures (A17, A21–A22). The follow-up sections above describe which shared engine paths have been exercised and where card-specific checks are still needed.
+- The [Standard and Commander follow-up](#standard-and-commander) records subsequent work on the command zone, casting, damage and deck construction.

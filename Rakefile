@@ -47,6 +47,12 @@ task :parser_coverage, :phase do |_task, args|
   load "script/parser_coverage.rb"
 end
 
+desc "% of Oracle cards CardParser::Coverage fully parses, plus gaps by mechanic (script/card_coverage.rb; run it directly for --set/--top/--lines/--mechanic/--csv; about a minute)"
+task :card_coverage do
+  ARGV.replace([])
+  load "script/card_coverage.rb"
+end
+
 desc "Generate lib/magic/cards/<name>.rb from card text on stdin (see Magic::CardParser)"
 task :parse_card do
   result = Magic::CardParser.parse($stdin.read.force_encoding(Encoding::UTF_8))
