@@ -20,6 +20,7 @@ RSpec.describe "Parsed 'Basic landcycling {1}{U}'" do
     p1.library.add(island)
     p1.add_mana(blue: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { blue: 1 }, blue: 1) }
+    game.stack.resolve!
     game.choices.last.resolve!(targets: [island])
 
     expect(card.zone).to be_graveyard

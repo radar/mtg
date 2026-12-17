@@ -20,8 +20,8 @@ RSpec.describe "Whenever you cast a colorless spell with mana value 7 or greater
     unless Magic::Cards.const_defined?(:ParsedTitan)
       TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse(titan_text)))
     end
-    unless Magic::Cards.const_defined?(:ParsedGiant)
-      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse("Parsed Giant {5}{G}{G}\nCreature — Giant\n8/8\n")))
+    unless Magic::Cards.const_defined?(:ParsedBindingGiant)
+      TOPLEVEL_BINDING.eval(Magic::CardGenerator.generate(Magic::CardParser.parse("Parsed Binding Giant {5}{G}{G}\nCreature — Giant\n8/8\n")))
     end
     go_to_main_phase!
   end
@@ -66,7 +66,7 @@ RSpec.describe "Whenever you cast a colorless spell with mana value 7 or greater
   end
 
   it "ignores a coloured spell with mana value 7" do
-    giant = Card("Parsed Giant", owner: p1)
+    giant = Card("Parsed Binding Giant", owner: p1)
     p1.hand.add(giant)
     p1.add_mana(green: 7)
     p1.cast(card: giant) { |a| a.pay_mana(generic: { green: 5 }, green: 2) }

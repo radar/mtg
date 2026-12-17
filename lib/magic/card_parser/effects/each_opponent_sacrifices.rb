@@ -37,34 +37,12 @@ module Magic
 
         def definitions
           <<~RUBY
-            class SacrificeChoice < Magic::Choice::Targeted
-              def initialize(actor:, player:)
-                @player = player
-                super(actor: actor)
-              end
-
-              def chooser = @player
-              def targets? = false
+            class SacrificeChoice < Magic::Choice::SimultaneousSacrifice
+              def ask_for_single? = true
 
               def choices
                 #{choices_source}
               end
-
-            #{resolve_source.gsub(/^(?=.)/, '  ')}
-            end
-          RUBY
-        end
-
-        def resolve_source
-          return "def choice_amount = 1\n\ndef resolve!(target:)\n  target.sacrifice!\nend" if amount == 1
-
-          <<~RUBY.chomp
-            def choice_amount = #{amount}
-
-            def resolve!(targets:)
-              raise ArgumentError, "choose #{amount} permanents" unless targets.uniq.size == #{amount} && targets.all? { choices.include?(_1) }
-
-              targets.each(&:sacrifice!)
             end
           RUBY
         end
@@ -79,18 +57,8 @@ module Magic
         end
 
         def resolve_call
-          <<~RUBY.chomp
-            #{each_player ? 'game.players' : 'game.opponents(controller)'}.each do |opponent|
-              choice = SacrificeChoice.new(actor: #{THIS}, player: opponent)
-              #{add_choice_source}
-            end
-          RUBY
-        end
-
-        def add_choice_source
-          return "game.choices.add(choice) if choice.choices.any?" if amount == 1
-
-          "choice.choices.count > #{amount} ? game.choices.add(choice) : choice.choices.each(&:sacrifice!)"
+          players = each_player ? "game.turn_order" : "game.opponents(controller)"
+          "SacrificeChoice.each_player(actor: #{THIS}, players: #{players}, amount: #{amount})"
         end
       end
     end

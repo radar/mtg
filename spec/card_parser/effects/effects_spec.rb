@@ -382,7 +382,7 @@ RSpec.describe Magic::CardParser::Effect do
     sacrifice = described_class.parse("Each opponent sacrifices a creature or planeswalker of their choice.")
     expect(sacrifice).to eq(e.const_get(:EachOpponentSacrifices).new(%w[Creature Planeswalker]))
     expect(sacrifice.target_choices).to be_nil
-    expect(sacrifice.definitions).to include("class SacrificeChoice < Magic::Choice::Targeted", 'by_any_type("Creature", "Planeswalker")')
+    expect(sacrifice.definitions).to include("class SacrificeChoice < Magic::Choice::SimultaneousSacrifice", 'by_any_type("Creature", "Planeswalker")')
     expect(described_class.parse("Each opponent sacrifices an artifact.").permanent_types).to eq(%w[Artifact])
   end
 

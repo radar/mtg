@@ -28,7 +28,7 @@ module Magic
         def resolve_call
           <<~RUBY.chomp
             returned = targets.first(2)
-            returned.each { bounce _1 }
+            Magic::Permanent.move_together(returned) { bounce _1 }
             game.tick!
             create_token(token: #{token.token_const}, amount: returned.count) if returned.any? && controller.creatures.by_type(#{type.inspect}).any?
           RUBY

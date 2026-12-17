@@ -28,13 +28,14 @@ RSpec.describe "At the beginning of combat on your turn, you may have target cre
   end
 
   it "gives the chosen creature +2/+0 when accepted" do
-    game.resolve_choice!
     game.resolve_choice!(target: bears)
+    game.resolve_choice!
     expect(bears.power).to eq(4)
     expect(shaman.power).to eq(2)
   end
 
   it "does nothing when declined" do
+    game.resolve_choice!(target: bears)
     game.skip_choice!
     expect(game.choices).to be_empty
     expect(bears.power).to eq(2)

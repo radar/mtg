@@ -52,10 +52,11 @@ RSpec.describe "Draw X cards. If X is 10 or more, instead shuffle your graveyard
     expect(p1.graveyard.cards).to be_empty
     expect(p1.hand.cards.count).to eq(hand + 10)
     expect(p1.library.cards.count).to eq(library + 2 - 10)
-    expect(game.exile.cards).to include(card)
+    expect(card.zone).to be_stack
 
     expect { game.resolve_choice!(targets: Array.new(6) { islands.first }) }.to raise_error(ArgumentError)
     game.resolve_choice!(targets: islands)
+    expect(game.exile.cards).to include(card)
     expect(islands).to all(be_untapped)
 
     20.times { p1.hand.add(Card("Forest", owner: p1)) }

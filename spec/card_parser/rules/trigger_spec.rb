@@ -106,12 +106,10 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
     expect(parse("When ~ enters, draw a card, then discard a card.").effect_list.effects.size).to eq(2)
   end
 
-  it "chooses each of several targets in turn, doing nothing unless all have one" do
+  it "announces each target role together" do
     source = parse("When ~ enters, put a +1/+1 counter on target creature you control. Tap target creature an opponent controls.")
       .class_source("EntersTrigger")
-    expect(source).to include("class TargetChoice < Magic::Choice::Targeted", "class TargetChoice2 < Magic::Choice::Targeted",
-                              "choice = TargetChoice2.new(actor: actor)",
-                              "return if battlefield.controlled_by(controller).creatures.none? || battlefield.not_controlled_by(controller).creatures.none?")
+    expect(source).to include("class TargetChoice < Magic::Choice::TargetRoles", "targets[0]", "targets[1]")
   end
 
   it "parses life gain, card draw and sacrifice triggers" do
@@ -255,11 +253,9 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
                               "def call\n    game.choices.add(MayChoice.new(actor: actor))")
   end
 
-  it "asks before choosing targets for an optional targeted effect" do
+  it "chooses targets before asking whether to perform the effect" do
     source = parse("When ~ enters, you may destroy target artifact.").class_source("EntersTrigger")
-    expect(source).to include("class MayChoice < Magic::Choice::May\n    class TargetChoice < Magic::Choice::Targeted",
-                              "def resolve!\n      choice = TargetChoice.new(actor: actor)",
-                              "def call\n    return if battlefield.artifacts.none?\n    game.choices.add(MayChoice.new(actor: actor))")
+    expect(source).to include("def target_choice", "class Continuation < Magic::Choice::May")
   end
 
   it "adapts the cast trigger to the spell type, with a or an" do
@@ -327,10 +323,9 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
                               "def target_choice\n    TargetChoice.new(actor: actor)")
   end
 
-  it "nests a target choice inside a scry choice, doing nothing without a target" do
+  it "announces a target before asking for a scry" do
     source = parse("When ~ enters, scry 1. Destroy target creature.").class_source("EntersTrigger")
-    expect(source).to include("class ScryChoice < Magic::Choice::Scry\n    class TargetChoice < Magic::Choice::Targeted",
-                              "def call\n    return if battlefield.creatures.none?\n    game.choices.add(ScryChoice.new(actor: actor, amount: 1))")
+    expect(source).to include("def target_choice", "class Continuation < Magic::Choice::Scry")
   end
 
   it "runs the effects after an optional one whether or not it is accepted" do
@@ -357,11 +352,8 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
     expect([rule.class_base_name, rule.handled_event, rule.condition]).to eq(["FlurryTrigger", "Events::SpellCast", "you? && second_spell_this_turn?"])
   end
 
-  it "rejects effects after an optional effect that makes its own choice" do
-    expect { parse("When ~ enters, you may scry 1. Draw a card.").class_source("X") }.to raise_error(Magic::CardParser::UnsupportedCard)
-  end
-
-  it "rejects effects after an optional discard, since discard is itself a choice" do
-    expect { parse("When ~ dies, you may draw a card. If you do, discard a card. You gain 1 life.").class_source("X") }.to raise_error(Magic::CardParser::UnsupportedCard)
+  it "places later instructions inside each optional branch" do
+    source = parse("When ~ enters, you may scry 1. Draw a card.").class_source("X")
+    expect(source).to include("class Accepted", "class Declined", "class ScryChoice")
   end
 end

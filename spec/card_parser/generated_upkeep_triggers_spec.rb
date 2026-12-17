@@ -137,6 +137,20 @@ RSpec.describe "CardParser generated upkeep triggers in play" do
       expect(p1.life).to eq(20)
     end
 
+    context "with priority" do
+      let(:game) { Magic::Game.new(enforce_priority: true) }
+
+      it "rechecks the life threshold after a response" do
+        p1.lose_life(15)
+        upkeep!
+        expect(game.stack).not_to be_empty
+        p1.gain_life(1)
+        2.times { game.pass_priority! }
+        expect(p1.life).to eq(6)
+        expect(game.stack).to be_empty
+      end
+    end
+
     it "acts when the condition is true, and not in the opponent's upkeep" do
       p1.lose_life(15)
       go_to_main_phase!

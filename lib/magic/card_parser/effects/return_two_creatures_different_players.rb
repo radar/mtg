@@ -29,7 +29,7 @@ module Magic
           RUBY
         end
 
-        def resolve_call = "targets.compact.each(&:return_to_hand)"
+        def resolve_call = "Magic::Permanent.move_together(targets.compact, &:return_to_hand)"
       end
     end
   end

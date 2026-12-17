@@ -37,7 +37,7 @@ module Magic
         def class_source(name)
           # Any colour in the controller's commander's colour identity.
           choices = case colors
-                    when [:commander] then "def choices = controller.commander.color_identity"
+                    when [:commander] then "def choices = controller.commander_colors"
                     when [:chosen] then "def choices = [source.card.chosen_color].compact"
                     else "choices #{colors.map(&:inspect).join(', ')}"
                     end

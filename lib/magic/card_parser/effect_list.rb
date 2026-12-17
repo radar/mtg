@@ -356,8 +356,18 @@ module Magic
         raise UnsupportedCard, "multiple targets are only supported in instants and sorceries" if leaves(effects).any? { _1.respond_to?(:multi_target?) && _1.multi_target? }
         targets = leaves(effects).select(&:target_choices)
         point = targets.first
-        if entry == "call" && targets.one? && effects.first.equal?(point) && !point.choice_base &&
-            (!point.respond_to?(:max_targets) || point.max_targets == 1)
+        if entry == "call" && targets.size > 1 && targets.none?(&:optional_target?) &&
+            effects.all? { !_1.is_a?(OptionalEffect) && !_1.is_a?(KickedEffect) && !_1.choice_base }
+          pools = targets.map { expand(_1.target_choices, "actor") }
+          lines = calls(effects, Context.new(this: "actor", targets_in_scope: true))
+          body = [method("pools", ["[#{pools.join(', ')}]"]), method("resolve!(targets:)", lines)]
+          return placed_choice_source("Magic::Choice::TargetRoles", body)
+        end
+        if entry == "call" && targets.one? && !point.optional_target? && !point.choice_base
+          nested = nested_target_source(point)
+          return nested if nested
+        end
+        if entry == "call" && targets.one? && effects.first.equal?(point) && !point.choice_base
           klass, _ = target_choice(point, effects.drop(1), INSIDE_CHOICE)
           args = klass.include?("event.") ? "actor: actor, event: event" : "actor: actor"
           return (definitions + [klass, method("target_choice", ["TargetChoice.new(#{args})"])]).join("\n")
@@ -377,6 +387,41 @@ module Magic
       end
 
       private
+
+      def placed_choice_source(base, body)
+        klass = class_source("TargetChoice", base, body)
+        (definitions + [klass, method("target_choice", ["TargetChoice.new(actor: actor, event: event)"])]).join("\n")
+      end
+
+      # A decision made during resolution must not defer target selection.
+      def nested_target_source(point)
+        # Noninteractive instructions before the target still resolve in
+        # printed order, after all targets have been announced.
+        if effects.include?(point) && !effects.first.equal?(point) &&
+            effects.none? { _1.is_a?(OptionalEffect) || _1.is_a?(KickedEffect) || _1.choice_base }
+          lines = calls(effects, Context.new(this: "actor", targets_in_scope: true))
+          body = [method("choices", [expand(point.target_choices, "actor")]), "def choice_amount = 1",
+                  method("resolve!(target:)", lines)]
+          return placed_choice_source("Magic::Choice::Targeted", body)
+        end
+        return unless effects.size.between?(1, 2)
+
+        first = effects.first
+        optional = first.is_a?(OptionalEffect) && first.effects == [point] && first.if_you_dont.empty? && effects.one?
+        preceding_choice = effects.last.equal?(point) && effects.size == 2 && first.respond_to?(:choice_base) &&
+          %w[Magic::Choice::Scry Magic::Choice::Surveil Magic::Choice::Discard].include?(first.choice_base) && !first.target_choices
+        return unless optional || preceding_choice
+
+        base = optional ? "Magic::Choice::May" : first.choice_base
+        args = optional ? "" : ", #{expand(first.choice_args, 'actor')}"
+        signature = optional ? "resolve!" : "resolve!(**args)"
+        lines = optional ? [] : ["super(**args)"]
+        lines << expand(point.resolve_call, "actor")
+        continuation = class_source("Continuation", base, ["attr_accessor :target", method(signature, lines)])
+        body = [method("choices", [expand(point.target_choices, "actor")]), "def choice_amount = 1", continuation,
+          method("resolve!(target:)", ["choice = Continuation.new(actor: actor#{args})", "choice.target = target", "game.choices.add(choice)"])]
+        placed_choice_source("Magic::Choice::Targeted", body)
+      end
 
       # Effects with optional and kicked ones opened up.
       def leaves(list)
@@ -453,6 +498,20 @@ module Magic
       # Asks first; accepted runs the optional effects, and the effects after
       # them run either way.
       def may_choice(point, rest, context)
+        # 608.2c. Each branch owns its continuation. Nest the classes to
+        # avoid colliding names if both branches ask the same kind of question.
+        if rest.any? && (point.effects + point.if_you_dont).any? { choice_point?(_1, INSIDE_CHOICE) }
+          branches = { "Accepted" => point.effects, "Declined" => point.if_you_dont }
+          body = branches.flat_map do |name, branch|
+            classes, lines = render(branch + rest, INSIDE_CHOICE)
+            entry = name == "Accepted" ? "resolve!" : "decline!"
+            [class_source(name, "Magic::Choice", classes + [method("resolve!", lines)]),
+             method(entry, ["#{name}.new(actor: actor, event: event).resolve!"])]
+          end
+          return [class_source("MayChoice", "Magic::Choice::May", body),
+                  ["game.choices.add(MayChoice.new(actor: #{context.this}))"]]
+        end
+
         accepted_classes, accepted = render(point.effects, INSIDE_CHOICE)
         rest_classes, after = render(rest, INSIDE_CHOICE)
         # They would run before that choice resolved.

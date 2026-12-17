@@ -18,7 +18,7 @@ module Magic
         def optional_target? = optional
 
         def resolve_call
-          "target.attachments.select { _1.controller == controller && _1.card.is_a?(Magic::Cards::Aura) }.each { bounce(_1) }\nbounce target"
+          "Magic::Permanent.move_together([*target.attachments.select { _1.controller == controller && _1.card.is_a?(Magic::Cards::Aura) }, target]) { bounce(_1) }"
         end
       end
     end

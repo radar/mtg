@@ -24,7 +24,7 @@ RSpec.describe "Whenever an opponent casts a spell, you may reveal the top card 
     spell = Card(name, owner: p2)
     p2.hand.add(spell)
     p2.add_mana(red: 1)
-    p2.cast(card: spell) { |a| a.pay_mana(red: 1) }
+    p2.cast(card: spell) { |a| a.pay_mana(red: 1).targeting(p1) }
     game.settle!
   end
 

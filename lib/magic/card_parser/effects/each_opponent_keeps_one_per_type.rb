@@ -51,7 +51,7 @@ module Magic
 
                   rest = rest.drop(1)
                 end
-                (battlefield.controlled_by(@player).reject(&:land?) - kept).each(&:sacrifice!)
+                Magic::Permanent.move_together((battlefield.controlled_by(@player).reject(&:land?) - kept), &:sacrifice!)
               end
             end
           RUBY

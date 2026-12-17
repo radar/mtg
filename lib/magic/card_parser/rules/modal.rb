@@ -123,9 +123,10 @@ module Magic
                 @trigger = trigger
               end
 
+              # "When you do, choose one": a modal reflexive trigger (603.12, 700.2b).
               def resolve!(**args)
                 super(**args)
-                game.choices.add(ModeChoice.new(actor:, trigger: @trigger))
+                game.reflexive_trigger!(ModeChoice.new(actor:, trigger: @trigger))
               end
             end
           RUBY
@@ -176,25 +177,45 @@ module Magic
                           <<~RUBY
                             def choices = MODES.each_index.reject { actor.mode_chosen?(_1) }
 
-                            def resolve!(mode:)
-                              raise ArgumentError, "invalid or already-chosen mode" unless choices.include?(mode)
-
-                              actor.choose_mode!(mode)
-                              MODES.fetch(mode).new(event: @trigger.event, actor:).call
-                            end
+                            # Chosen as the trigger is put on the stack (700.2b); it stays chosen even if the ability
+                            # is countered.
+                            def mode_chosen!(mode) = actor.choose_mode!(mode)
 
                             # A mode is mandatory, so skipping takes the first one left.
-                            def decline! = resolve!(mode: choices.first)
+                            def default_mode = choices.first
+
+                            # A mode whose ability announces a target (`target_choice`) does so with the mode (603.3d).
+                            def target_choice_for(mode)
+                              ability = MODES.fetch(mode).new(event: @trigger.event, actor:)
+                              ability.target_choice if ability.respond_to?(:target_choice)
+                            end
+
+                            def resolve!(mode:)
+                              MODES.fetch(mode).new(event: @trigger.event, actor:).call
+                            end
                           RUBY
                         else
                           <<~RUBY
                             def choices = MODES.each_index.to_a
+
+                            # A mode whose ability announces a target (`target_choice`) does so with the mode (603.3d).
+                            def target_choice_for(mode)
+                              ability = MODES.fetch(mode).new(event: @trigger.event, actor:)
+                              ability.target_choice if ability.respond_to?(:target_choice)
+                            end
 
                             def resolve!(mode:)
                               MODES.fetch(mode).new(event: @trigger.event, actor:).call
                             end
                           RUBY
                         end
+          # 700.2b: a plain modal trigger chooses its mode as it is put on the stack (`TriggeredAbility::Modal`).
+          modal = !energy && !cast
+          tail = if modal
+                   "include TriggeredAbility::Modal\n\ndef mode_choice = ModeChoice.new(actor:, trigger: self)\n"
+                 else
+                   "def call\n  #{start}\nend\n"
+                 end
           body = [condition, *mode_classes, (energy_source if energy), <<~RUBY].compact
             MODES = [#{names}].freeze
 
@@ -206,10 +227,8 @@ module Magic
 
             #{choice_body.gsub(/^(?=.)/, '  ')}end
 
-            def call
-              #{cast ? 'return MODES.each { _1.new(event:, actor:).call } if spell.kicker_cost.paid?' + "\n\n  " : ''}#{start}
-            end
           RUBY
+          body << (cast ? tail.sub("def call\n  ", "def call\n  return MODES.each { _1.new(event:, actor:).call } if spell.kicker_cost.paid?\n\n  ") : tail)
           "class #{name} < #{trigger_base}\n#{body.join("\n").gsub(/^(?=.)/, '  ')}end\n"
         end
       end

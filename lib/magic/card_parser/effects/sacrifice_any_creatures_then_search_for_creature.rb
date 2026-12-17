@@ -51,7 +51,7 @@ module Magic
                 chosen = Array(sacrifices)
                 raise ArgumentError, "choose only creatures you control" unless (chosen - choices).empty?
 
-                chosen.each(&:sacrifice!)
+                Magic::Permanent.move_together(chosen, &:sacrifice!)
                 game.add_choice(FindCreatureChoice.new(actor:, limit: chosen.size))
               end
 

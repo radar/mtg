@@ -19,7 +19,7 @@ RSpec.describe Magic::CardParser::Rules::TapForManaChoice do
     rule = described_class.parse("{T}: Add one mana of any color in your commander's color identity.")
     expect(rule).to eq(described_class.new([:commander]))
     expect(rule.class_source("ManaAbility"))
-      .to eq("class ManaAbility < Magic::TapManaAbility\n  def choices = controller.commander.color_identity\nend\n")
+      .to eq("class ManaAbility < Magic::TapManaAbility\n  def choices = controller.commander_colors\nend\n")
   end
 
   it "parses an energy cost alongside the tap" do

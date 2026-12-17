@@ -20,7 +20,7 @@ module Magic
         def resolve_call
           filter = attacking ? ".attacking" : ""
           filter += ".reject { _1.type?(#{excluded.inspect}) }" if excluded
-          "battlefield.creatures#{filter}.each { bounce _1 }"
+          "Magic::Permanent.move_together(battlefield.creatures#{filter}) { bounce _1 }"
         end
       end
     end

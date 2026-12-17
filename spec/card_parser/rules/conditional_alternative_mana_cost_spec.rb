@@ -39,7 +39,7 @@ RSpec.describe "Blasphemous Edict: a conditional alternative mana cost, and sacr
       cast_for_b
       game.stack.resolve!
 
-      expect(p1.creatures).to be_empty
+      expect(p1.creatures).not_to be_empty
       choice = game.choices.last
       expect(choice.chooser).to eq(p2)
       expect { game.resolve_choice!(targets: theirs.first(12)) }.to raise_error(ArgumentError)
@@ -47,6 +47,7 @@ RSpec.describe "Blasphemous Edict: a conditional alternative mana cost, and sacr
       game.resolve_choice!(targets: theirs.first(13))
       game.settle!
 
+      expect(p1.creatures).to be_empty
       expect(p2.creatures).to eq([theirs.last])
     end
   end

@@ -13,18 +13,8 @@ module Magic
         def self.parse(line) = LINE.match?(line) ? new : nil
 
         def kinds = PERMANENT_KINDS
-        def hook = :etb_triggers
-        def class_base_name = "ChooseColorTrigger"
-
-        def class_source(name)
-          <<~RUBY
-            class #{name} < TriggeredAbility::EnterTheBattlefield
-              def call
-                game.choices.add(Magic::Choice::ChooseColorForPermanent.new(actor: actor))
-              end
-            end
-          RUBY
-        end
+        # 614.12: made as it enters (`Permanent.enter`), not by a trigger.
+        def body_source = "def entry_choice(actor) = Magic::Choice::ChooseColorForPermanent.new(actor: actor)\n"
       end
     end
   end

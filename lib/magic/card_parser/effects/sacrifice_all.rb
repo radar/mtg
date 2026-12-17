@@ -14,7 +14,7 @@ module Magic
         end
 
         def resolve_call
-          "battlefield.controlled_by(controller).by_any_type(#{type.inspect}).to_a.each(&:sacrifice!)"
+          "Magic::Permanent.move_together(battlefield.controlled_by(controller).by_any_type(#{type.inspect}).to_a, &:sacrifice!)"
         end
       end
     end

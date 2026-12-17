@@ -152,7 +152,12 @@ RSpec.describe Magic::CardParser::Rules::Trigger do
   it "reads counters put on ~ with a once-each-turn limit" do
     trigger = parse("Whenever you put one or more +1/+1 counters on ~, draw a card. This ability triggers only once each turn.")
     expect(trigger.kind.base).to eq("TriggeredAbility::OncePerTurn")
-    expect(parse("Whenever you attack, draw a card. This ability triggers only once each turn.")).to be_nil
+  end
+
+  it "preserves the attack condition on a once-each-turn trigger" do
+    trigger = parse("Whenever you attack, draw a card. This ability triggers only once each turn.")
+    expect(trigger.kind.base).to eq("TriggeredAbility::OncePerTurn")
+    expect(trigger.condition).to eq("event.active_player == controller && event.attacks.any?")
   end
 
   it "reads a keyword creature's combat damage to a player" do

@@ -41,7 +41,7 @@ RSpec.describe "CardParser generated Soulherder" do
   it "does nothing when declined" do
     bears = ResolvePermanent("Grizzly Bears", owner: p1)
     current_turn.end!
-    expect(game.choices.last).to be_a(herder_class::EndStepTrigger::MayChoice)
+    expect(game.choices.last).to be_a(Magic::Choice::May)
     game.skip_choice!
 
     expect(bears.zone).to be_battlefield
@@ -55,9 +55,9 @@ RSpec.describe "CardParser generated Soulherder" do
     card = ally.card
 
     current_turn.end!
-    game.resolve_choice!
     expect(game.choices.last.choices).to contain_exactly(ally, other_ally)
     game.resolve_choice!(target: ally)
+    game.resolve_choice!
     game.settle!
 
     returned = p1.permanents.by_name("Grizzly Bears").first

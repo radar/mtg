@@ -39,7 +39,7 @@ module Magic
           <<~RUBY.chomp
             #{token.resolve_call}
             if battlefield.controlled_by(controller).any? { _1 != #{THIS} && _1.colors.include?(:red) }
-              game.add_choice(DamageChoice.new(actor: #{THIS}))
+              game.reflexive_trigger!(DamageChoice.new(actor: #{THIS}))
             end
           RUBY
         end

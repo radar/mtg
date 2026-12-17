@@ -24,12 +24,13 @@ module Magic
         def class_source(name)
           <<~RUBY
             class #{name} < TriggeredAbility::EnterTheBattlefield
+              include TriggeredAbility::TriggersOnceEachTurn
+
               def should_perform?
-                another_creature? && under_your_control? && event.from&.graveyard? && !actor.triggered_once_this_turn?(self.class)
+                another_creature? && under_your_control? && event.from&.graveyard?
               end
 
               def call
-                actor.trigger_once_this_turn!(self.class)
                 Permanent.token_copy(game:, owner: controller, card: event.permanent.copiable_card)
               end
             end

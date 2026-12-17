@@ -166,7 +166,7 @@ RSpec.describe "CardParser generated bounce, counter, tap, mill, search, blockin
       expect(milled.map(&:zone)).to all(be_graveyard)
     end
 
-    it "chooses both targets of a trigger in turn" do
+    it "chooses both targets of a trigger before resolution" do
       load_card("Parsed Scout {2}{G}\nCreature — Elf Scout\nWhen Parsed Scout enters, put a +1/+1 counter on target creature you control. " \
                 "Tap target creature an opponent controls.\n2/2\n")
       bears = ResolvePermanent("Grizzly Bears", owner: p1)
@@ -174,8 +174,7 @@ RSpec.describe "CardParser generated bounce, counter, tap, mill, search, blockin
       ResolvePermanent("Wood Elves", owner: p2)
       ResolvePermanent("Parsed Scout", owner: p1)
 
-      game.resolve_choice!(target: bears)
-      game.resolve_choice!(target: theirs)
+      game.resolve_choice!(targets: [bears, theirs])
       game.tick!
       expect(bears.power).to eq(3)
       expect(theirs).to be_tapped

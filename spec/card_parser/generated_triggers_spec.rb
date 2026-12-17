@@ -143,14 +143,15 @@ RSpec.describe "CardParser generated triggers in play" do
     expect(game.choices).to be_empty
   end
 
-  it "scries, then asks for a target, for a trigger with both" do
+  it "chooses a target before scrying and waits to destroy it" do
     load_card("Parsed Seer {2}{B}\nCreature — Wizard\nWhen Parsed Seer enters, scry 1. Destroy target creature an opponent controls.\n1/1\n")
     bears = ResolvePermanent("Grizzly Bears", owner: p2)
     ResolvePermanent("Grizzly Bears", owner: p2)
     ResolvePermanent("Parsed Seer", owner: p1)
 
-    game.resolve_choice!(top: [p1.library.first])
     game.resolve_choice!(target: bears)
+    expect(bears.zone).to be_battlefield
+    game.resolve_choice!(top: [p1.library.first])
     expect(bears.card.zone).to be_graveyard
   end
 

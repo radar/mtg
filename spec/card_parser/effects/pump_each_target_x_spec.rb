@@ -25,6 +25,7 @@ RSpec.describe "When ~ enters, up to X target creatures you control get +X/+X un
   it "pumps the chosen creatures by the number of colors" do
     bears = ResolvePermanent("Grizzly Bears", owner: p1)
     elves = ResolvePermanent("Llanowar Elves", owner: p1)
+    lions = ResolvePermanent("Savannah Lions", owner: p1) # green and white: X is 2, so two targets
     card = Card("Parsed Prismabasher", owner: p1)
     p1.hand.add(card)
     p1.add_mana(green: 5)
@@ -34,7 +35,8 @@ RSpec.describe "When ~ enters, up to X target creatures you control get +X/+X un
     game.resolve_choice!(targets: [bears, elves])
     game.settle!
 
-    expect(bears.power).to eq(3)
-    expect(elves.power).to eq(2)
+    expect(bears.power).to eq(4)
+    expect(elves.power).to eq(3)
+    expect(lions.power).to eq(2)
   end
 end

@@ -36,7 +36,8 @@ module Magic
         end
 
         def resolve_call
-          "#{token.resolve_call}\nchoice = TapChoice.new(actor: #{THIS})\ngame.add_choice(choice) if choice.choices.any?"
+          # "When you do" is a reflexive trigger (603.12): its target is chosen as it goes on the stack.
+          "#{token.resolve_call}\ngame.reflexive_trigger!(TapChoice.new(actor: #{THIS}))"
         end
       end
     end

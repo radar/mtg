@@ -230,6 +230,7 @@ RSpec.describe "CardParser generated keywords with values, in play" do
     top_card = p1.library.first
 
     p1.cycle(card: card) { _1.pay_mana(generic: { blue: 1 }, blue: 1) }
+    game.stack.resolve!
 
     expect(card.zone).to be_graveyard
     expect(p1.hand).to include(top_card)

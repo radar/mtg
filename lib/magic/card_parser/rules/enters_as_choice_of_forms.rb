@@ -21,9 +21,8 @@ module Magic
 
         def kinds = %i[creature]
         def defines_star_stats? = true
-        def hook = :etb_triggers
-        def class_base_name = "EntersAsFormTrigger"
-
+        # 614.12: the form is chosen as it enters (`entry_choice`), not by a trigger. `enters_as_copy` keeps state-based
+        # actions from killing the 0/0 until the choice is answered.
         def body_source
           entries = forms.map do |power, toughness, keyword|
             "#{form_key(power, toughness, keyword)}: { power: #{power}, toughness: #{toughness}, keyword: Keywords::#{keyword} },"
@@ -53,16 +52,8 @@ module Magic
                 resolve!(form: choices.first)
               end
             end
-          RUBY
-        end
 
-        def class_source(name)
-          <<~RUBY
-            class #{name} < TriggeredAbility::EnterTheBattlefield
-              def call
-                game.choices.add(FormChoice.new(actor:))
-              end
-            end
+            def entry_choice(actor) = FormChoice.new(actor:)
           RUBY
         end
 

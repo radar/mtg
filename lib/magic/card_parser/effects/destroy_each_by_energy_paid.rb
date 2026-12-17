@@ -17,7 +17,7 @@ module Magic
         end
 
         def resolve_call
-          "battlefield.by_any_type(#{types.map(&:inspect).join(', ')}).select { _1.mana_value <= energy_paid }.each(&:destroy!)"
+          "Magic::Permanent.move_together(battlefield.by_any_type(#{types.map(&:inspect).join(', ')}).select { _1.mana_value <= energy_paid }, &:destroy!)"
         end
       end
     end

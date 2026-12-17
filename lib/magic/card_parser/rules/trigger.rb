@@ -12,7 +12,7 @@ module Magic
       #   Whenever another creature you control dies, you may draw a card.
       #   Whenever ~ enters or attacks, create a 1/1 white Soldier creature token.
       #   Whenever ~ becomes tapped, draw a card, then discard a card.
-      class Trigger < Data.define(:kind, :condition, :effect_list)
+      class Trigger < Data.define(:kind, :condition, :effect_list, :intervening_condition)
         include Rule
 
         # hook: where the trigger class is listed (an event handler, or a
@@ -509,7 +509,6 @@ module Magic
         THAT_MANY = { "AttackWithManyTrigger" => "event.attacks.count" }.freeze
         # Triggers whose "that much" is an amount on the event.
         THAT_MUCH = { "EnergyGainedTrigger" => "event.amount", "LifeLossTrigger" => "event.life" }.freeze
-        PERMANENT_EVENTS =%w[Events::CounterAddedToPermanent Events::CreatureDied Events::EnteredTheBattlefield].freeze
         ONCE_EACH_TURN =/ This ability triggers only once each turn\.?\z/
         KICKED = /\Aif (?:it|~) was kicked, /
         # "if it was kicked with its {G} kicker, ..." (a card with several kickers).
@@ -595,17 +594,17 @@ module Magic
               condition = spent[:was] == "was" ? needed : "!(#{needed})"
             end
 
-            # "At the beginning of your upkeep, if you have 5 or less life, ..." (rule 603.4,
-            # checked when it triggers only; it should also be rechecked on resolution).
+            # 603.4. Recheck only the intervening clause on resolution.
+            intervening_condition = nil
             if (intervening = INTERVENING_IF.match(effects)) && (ruby = Condition.parse(intervening[:condition]))
               effects = intervening[:rest]
-              condition = [condition || "super", "(#{ruby.gsub(/\bsource\b/, 'actor')})"].join(" && ")
+              intervening_condition = ruby.gsub(/\bsource\b/, 'actor')
+              condition = [condition || "super", "(#{intervening_condition})"].join(" && ")
             end
 
             # "... This ability triggers only once each turn."
             if effects.sub!(ONCE_EACH_TURN, "")
-              # OncePerTurn keys on `event.permanent`, so only events that carry one.
-              return unless kind.base == "TriggeredAbility" && PERMANENT_EVENTS.include?(kind.event)
+              return unless kind.base == "TriggeredAbility"
 
               kind = kind.with(base: "TriggeredAbility::OncePerTurn")
             end
@@ -613,23 +612,23 @@ module Magic
             # "put that many incubation counters on it" / "you draw that many cards": the damage dealt.
             if (DAMAGE_KINDS.include?(kind.name) || THAT_MANY.key?(kind.name)) && effects.match?(/\bthat many\b/)
               effect_list = Number.with_x(THAT_MANY.fetch(kind.name, "event.damage")) { EffectList.parse(effects.gsub(/\bthat many\b/, "X")) } or return
-              return new(kind:, condition:, effect_list:)
+              return new(kind:, condition:, effect_list:, intervening_condition:)
             end
 
             # "~ deals that much damage to any target": the energy gained / the life lost.
             if (that_much = THAT_MUCH[kind.name]) && effects.match?(/\bthat much\b/)
               effect_list = Number.with_x(that_much) { EffectList.parse(effects.gsub(/\bthat much\b/, "X")) } or return
-              return new(kind:, condition:, effect_list:)
+              return new(kind:, condition:, effect_list:, intervening_condition:)
             end
 
             # "When ~ enters, it explores X times." (Jadelight Spelunker): the X paid to cast it.
             if kind.name == "EntersTrigger" && effects.match?(/\A~ explores X times\.?\z/)
               effect_list = Number.with_x("actor.x_value.to_i") { EffectList.parse(effects) } or return
-              return new(kind:, condition:, effect_list:)
+              return new(kind:, condition:, effect_list:, intervening_condition:)
             end
 
             effect_list = EffectList.parse(effects) or return
-            return new(kind:, condition:, effect_list:)
+            return new(kind:, condition:, effect_list:, intervening_condition:)
           end
           nil
         rescue RuntimeError => e
@@ -676,6 +675,9 @@ module Magic
             body << "def should_perform?\n  actor.zone&.graveyard?#{" && (#{condition})" if condition}\nend\n"
           elsif condition
             body << "def should_perform?\n  #{condition}\nend\n"
+          end
+          if intervening_condition
+            body << "def resolve!\n  super if #{intervening_condition}\nend\n"
           end
           body << effect_list.trigger_source
           "class #{name} < #{kind.base}\n#{body.join("\n").gsub(/^(?=.)/, '  ')}end\n"

@@ -23,7 +23,7 @@ module Magic
 
         def resolve_call
           filter = limit ? ".select { _1.mana_value <= #{limit} }" : ""
-          "battlefield.by_any_type(#{type.inspect})#{filter}.each(&:destroy!)"
+          "Magic::Permanent.move_together(battlefield.by_any_type(#{type.inspect})#{filter}, &:destroy!)"
         end
       end
     end

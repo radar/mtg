@@ -14,7 +14,7 @@ module Magic
         end
 
         def resolve_call
-          "battlefield.permanents.reject { _1.controller == controller || _1.land? }.each { bounce _1 }"
+          "Magic::Permanent.move_together(battlefield.permanents.reject { _1.controller == controller || _1.land? }) { bounce _1 }"
         end
       end
     end

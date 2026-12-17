@@ -18,18 +18,8 @@ module Magic
         end
 
         def kinds = PERMANENT_KINDS
-        def hook = :etb_triggers
-        def class_base_name = "ChooseCardNameTrigger"
-
-        def class_source(name)
-          <<~RUBY
-            class #{name} < TriggeredAbility::EnterTheBattlefield
-              def call
-                game.choices.add(Magic::Choice::ChooseCardNameForPermanent.new(actor: actor))
-              end
-            end
-          RUBY
-        end
+        # 614.12: made as it enters (`Permanent.enter`), not by a trigger.
+        def body_source = "def entry_choice(actor) = Magic::Choice::ChooseCardNameForPermanent.new(actor: actor)\n"
       end
     end
   end

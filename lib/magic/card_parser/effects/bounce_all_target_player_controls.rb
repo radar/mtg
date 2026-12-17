@@ -18,7 +18,7 @@ module Magic
         def target_choices = who == "player" ? "game.players" : "game.opponents(controller)"
 
         def resolve_call
-          "battlefield.controlled_by(target).#{kind}.each { bounce _1 }"
+          "Magic::Permanent.move_together(battlefield.controlled_by(target).#{kind}) { bounce _1 }"
         end
       end
     end
