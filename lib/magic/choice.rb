@@ -26,6 +26,22 @@ module Magic
     # (the opponent sacrificing to Ruthless Winnower, the caster paying for Mystic Remora).
     def chooser = actor.controller
 
+    module Reassigned
+      def chooser = @decision_maker
+    end
+
+    def assign_decision_to(player)
+      @decision_maker = player
+      extend Reassigned
+      self
+    end
+
+    # Choices over a specific player's vanished cards or objects have
+    # no legal answers once that player has left.
+    def requires_original_player? = false
+    def payment_choice? = respond_to?(:payment_cost)
+    def rule_choice? = actor.nil? || actor.is_a?(Player)
+
     def hand = chooser.hand
     def graveyard = chooser.graveyard
     def library = chooser.library

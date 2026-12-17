@@ -1,14 +1,7 @@
 module Magic
   module Permanents
-    # Applies rule 613's layers, in order, recomputing every characteristic from
-    # scratch each time (called after any mutation that could change one: entering
-    # the battlefield, gaining/losing a modifier, cleanup, ...). Layers 1 and 2 are
-    # resolved elsewhere (Permanent#copiable_card/#copied_card and
-    # Permanent#controller=/#gain_control_until_eot! respectively -- both already
-    # apply eagerly rather than being recomputed here) and are only labelled below
-    # so the pipeline documents all seven layers rather than silently skipping two.
-    #
-    # Type and keyword effects use dependency order within layers 4 and 6.
+    # Rule 613. Start from each object's copiable face, resolve control,
+    # then finish each layer across the battlefield before moving on.
     class ContinuousEffects
       extend Forwardable
 
@@ -21,25 +14,6 @@ module Magic
         @permanent = permanent
       end
 
-      # 613.7, layer 7b: the resolved base power/toughness (before 7c modifiers,
-      # counters and attachments) -- exposed publicly so Permanent#base_power/
-      # #base_toughness (e.g. Zinnia, Valley's Voice's "base power 1" count) share
-      # the same timestamp-ordered resolution as #calculate_power/#calculate_toughness,
-      # rather than a second, characteristic-setting-blind implementation.
-      def base_power
-        last_by_timestamp(
-          modifiers_by_type(Modifications::BasePower).map { [_1.timestamp, _1.base_power] } +
-          characteristic_settings.filter_map { |setting| (value = setting_value(setting, :set_base_power)) && [setting.timestamp, value] },
-        ) || (copiable_card.base_power if copiable_card.respond_to?(:base_power)) || 0
-      end
-
-      def base_toughness
-        last_by_timestamp(
-          modifiers_by_type(Modifications::BaseToughness).map { [_1.timestamp, _1.base_toughness] } +
-          characteristic_settings.filter_map { |setting| (value = setting_value(setting, :set_base_toughness)) && [setting.timestamp, value] },
-        ) || (copiable_card.base_toughness if copiable_card.respond_to?(:base_toughness)) || 0
-      end
-
       # A characteristic-setting ability's base power/toughness may depend on the permanent it applies to (Starfield of
       # Nyx: "equal to its mana value"): then `set_base_power(permanent)` takes it as an argument.
       def setting_value(setting, name)
@@ -47,41 +21,223 @@ module Magic
         method.arity.zero? ? method.call : method.call(permanent)
       end
 
+      def self.apply_battlefield!(game)
+        calculators = game.battlefield.to_a.uniq.map { |p| new(game: game, permanent: p) }
+        calculators.first&.apply_layers!(calculators)
+      end
+
+      def apply_layers!(all)
+        @affected = {}
+        all.each do |calc|
+          p = calc.permanent
+          p.layer_base_stats = nil
+          p.lost_all_abilities_by_effect = false
+          p.name_override = p.color_override = nil
+          p.text_changes = []
+          p.types = [*calc.copiable_card.types].uniq
+        end
+        apply_control!(all)
+        abilities = static_abilities
+        settings = abilities.of_type(Abilities::Static::CharacteristicSetting).to_a
+        run_layer(all, :name_override, settings.select(&:set_name))
+        run_layer(all, :text_changes, abilities.of_type(Abilities::Static::TextChange)) { _1.modifiers_by_type(Modifications::TextChange) }
+        all.each do |calc|
+          p = calc.permanent
+          p.types = p.types.map { p.printed_word(_1) }.uniq if p.text_changes.any?
+        end
+        run_layer(all, :types, shared_type_effects(abilities)) { _1.local_type_effects }
+        all.each { |calc| calc.permanent.types = calc.final_types(calc.permanent.types) }
+        run_layer(all, :color_override, settings.select(&:set_colors)) { _1.modifiers_by_type(Modifications::Color) }
+        all.each do |calc|
+          calc.permanent.lost_all_abilities_by_effect = calc.land_type_settings.any?
+          calc.permanent.keywords = calc.initial_keywords
+          calc.permanent.activated_abilities = calc.initial_activated_abilities
+        end
+        grants = abilities.select do |effect|
+          effect.is_a?(Abilities::Static::KeywordGrant) || effect.is_a?(Abilities::Static::KeywordRemoval) ||
+            effect.is_a?(Abilities::Static::GrantActivatedAbilities)
+        end.to_a
+        run_layer(all, :abilities, grants + settings.select(&:loses_all_abilities?)) { _1.local_keyword_effects }
+        creatures = all.select { creature?(_1.permanent.types) }
+        creatures.each do |calc|
+          card = calc.copiable_card
+          calc.permanent.power = (card.base_power if card.respond_to?(:base_power)) || 0
+          calc.permanent.toughness = (card.base_toughness if card.respond_to?(:base_toughness)) || 0
+        end
+        defining, setters = settings.partition(&:characteristic_defining?)
+        run_layer(creatures, :base, defining)
+        run_layer(creatures, :base, setters) do |calc|
+          calc.modifiers_by_type(Modifications::BasePower) + calc.modifiers_by_type(Modifications::BaseToughness)
+        end
+        creatures.each do |calc|
+          p = calc.permanent
+          p.layer_base_stats = [p.power, p.toughness]
+        end
+        run_layer(creatures, :stats, static_abilities.of_type(Abilities::Static::PowerAndToughnessModification)) do |calc|
+          calc.modifiers_by_type(Modifications::Power) + calc.modifiers_by_type(Modifications::Toughness) +
+            calc.permanent.attachments.to_a + calc.permanent.counters.to_a
+        end
+        creatures.each do |calc|
+          p = calc.permanent
+          p.power, p.toughness = p.toughness, p.power if calc.switch_power_and_toughness?
+        end
+      end
+
+      # A control Aura reads its own controller after effects on the Aura.
+      # Probe without invoking controller=, which would remove attackers and
+      # reset continuous control even for a purely hypothetical change.
+      def apply_control!(all)
+        effects = {}
+        controllers = {}
+        all.each do |calc|
+          p = calc.permanent
+          chain = p.control_change_effects
+          next if chain.empty?
+
+          controllers[p] = chain.first.previous_controller
+          chain.each { |effect| effects[effect] = p }
+        end
+        remaining = effects.keys.sort_by(&:timestamp)
+        until remaining.empty?
+          dependencies = remaining.to_h do |effect|
+            [effect, remaining.select { |other| effect.source == effects[other] && effect != other }]
+          end
+          effect = independent_effect(remaining, dependencies) { true }
+          target = effects.fetch(effect)
+          effect.previous_controller = controllers.fetch(target)
+          controllers[target] = effect.source ? controllers.fetch(effect.source) { effect.source.controller } : effect.controller
+          remaining.delete(effect)
+        end
+        controllers.each { |p, player| p.controller = player unless p.controller == player }
+      end
+
+      # Rule 613.8. Probe each remaining effect against the same partial
+      # battlefield. Compare its operation (including affected objects),
+      # not the resulting characteristic, then restore before the next probe.
+      def run_layer(all, layer, shared)
+        # 613.6. A characteristic-setting effect keeps its affected set
+        # when it continues into a later layer, even if its source lost it.
+        operations = shared.to_h { |effect| [effect, @affected.key?(effect) ? all & @affected[effect] : all] }
+        if block_given?
+          all.each do |calc|
+            yield(calc).each { |effect| (operations[effect] ||= []) << calc }
+          end
+        end
+        effects = operations.keys.sort_by { |effect| effect.respond_to?(:timestamp) ? effect.timestamp : 0 }
+        until effects.empty?
+          values = effects.to_h { |effect| [effect, changes(effect, operations[effect], layer)] }
+          if values.values.all?(&:empty?)
+            effects.grep(Abilities::Static::CharacteristicSetting).each { @affected[_1] ||= [] }
+            break
+          end
+
+          dependencies = effects.to_h { |effect| [effect, []] }
+          dynamic = effects.grep(StaticAbility)
+          if dynamic.empty?
+            effects.each { apply_changes(values.fetch(_1), layer) }
+            break
+          end
+          effects.each do |other|
+            next if values[other].empty?
+            original = values[other].keys.to_h { |calc| [calc, calc.read_layer(layer)] }
+            begin
+              apply_changes(values[other], layer)
+              dynamic.each do |effect|
+                next if effect.equal?(other)
+                dependencies[effect] << other if changes(effect, operations[effect], layer) != values[effect]
+              end
+            ensure
+              original.each { |calc, value| calc.write_layer(layer, value) }
+            end
+          end
+          effect = independent_effect(effects, dependencies) { !values[_1].empty? }
+          if effect.is_a?(Abilities::Static::CharacteristicSetting)
+            @affected[effect] ||= values.fetch(effect).keys
+          end
+          apply_changes(values.fetch(effect), layer)
+          effects.delete(effect)
+        end
+      end
+
+      def changes(effect, calculators, layer)
+        calculators.each_with_object({}) do |calc, changes|
+          operation = calc.operation_for(effect, layer, @affected.key?(effect))
+          changes[calc] = operation if operation
+        end
+      end
+
+      def read_layer(layer)
+        case layer
+        when :base, :stats then [permanent.power, permanent.toughness]
+        when :abilities then [permanent.keywords, permanent.activated_abilities, permanent.lost_all_abilities_by_effect]
+        else permanent.public_send(layer)
+        end
+      end
+
+      def write_layer(layer, value)
+        case layer
+        when :base, :stats then permanent.power, permanent.toughness = value
+        when :abilities then permanent.keywords, permanent.activated_abilities, permanent.lost_all_abilities_by_effect = value
+        else permanent.public_send("#{layer}=", value)
+        end
+      end
+
+      def operation_for(effect, layer, continuing)
+        if !continuing && effect.is_a?(StaticAbility)
+          return if effect.respond_to?(:source) && effect.source.is_a?(Permanent) && effect.source.lost_all_abilities?
+          return unless effect.conditions_met? && effect.applies_to?(permanent)
+        end
+        case layer
+        when :types then layer_operation(effect, :types)
+        when :text_changes then effect.replacement
+        when :name_override then effect.set_name
+        when :color_override then effect.is_a?(StaticAbility) ? effect.set_colors : effect.colors
+        when :abilities
+          return [:grant, [effect.keyword]] if effect.is_a?(Counters::KeywordCounter)
+          return [:clear] if effect.is_a?(Abilities::Static::CharacteristicSetting)
+          return [:activate, [effect.ability_class]] if effect.is_a?(Modifications::GrantActivatedAbility)
+          return [:activate, effect.granted_abilities] if effect.is_a?(Abilities::Static::GrantActivatedAbilities)
+          layer_operation(effect, :keywords)
+        when :base
+          case effect
+          when Modifications::BasePower then [effect.base_power, nil]
+          when Modifications::BaseToughness then [nil, effect.base_toughness]
+          else
+            values = [setting_value(effect, :set_base_power), setting_value(effect, :set_base_toughness)]
+            values if values.any?
+          end
+        when :stats
+          [effect.respond_to?(:power_modification) ? effect.power_modification : 0,
+           effect.respond_to?(:toughness_modification) ? effect.toughness_modification : 0]
+        end
+      end
+
+      def apply_changes(changes, layer)
+        changes.each do |calc, op|
+          current = calc.read_layer(layer)
+          value = case layer
+          when :abilities
+            keywords, activated, lost = current
+            case op.first
+            when :clear then [[], [], true]
+            when :activate then [keywords, activated + op.last.map { _1.new(source: calc.permanent) }, lost]
+            else [apply_operation(keywords, op), activated, lost]
+            end
+          when :text_changes then current + [op]
+          when :types then apply_operation(current, op)
+          when :base then [op.first || current.first, op.last || current.last]
+          when :stats then [current.first + op.first, current.last + op.last]
+          else op
+          end
+          calc.write_layer(layer, value)
+        end
+      end
+
       def apply!
-        game.logger.debug "Applying continuous effects for #{permanent}"
-
-        # Layer 1 (copy): Permanent#copiable_card already resolves copy effects
-        # for every characteristic below.
-        # Layer 2 (control): applied eagerly by Permanent#gain_control_until_eot!/
-        # #controller=, not recomputed here.
-
-        # Layer 3 (text-changing, e.g. "loses all abilities")
-        permanent.lost_all_abilities_by_effect = characteristic_settings.any?(&:loses_all_abilities?) || land_type_settings.any?
-
-        # Layer 4 (type-changing)
-        types = calculate_types
-        permanent.types = types
-        game.logger.debug "Types: #{types}"
-
-        # Layer 5 (colour-changing)
-        permanent.color_override = calculate_color
-        permanent.name_override = characteristic_settings.select(&:set_name).max_by(&:timestamp)&.set_name
-
-        # Layer 6 (ability add/remove)
-        permanent.activated_abilities = calculate_activated_abililities
-        permanent.keywords = calculate_keywords
-        game.logger.debug "Keywords: #{permanent.keywords}"
-
-        # Layer 7: power/toughness (7a characteristic-defining, 7b set, 7c modify
-        # incl. counters, 7d switch)
-        if creature?(types)
-          power = calculate_power
-          toughness = calculate_toughness
-          power, toughness = toughness, power if switch_power_and_toughness?
-          permanent.power = power
-          game.logger.debug "Power: #{permanent.power}"
-          permanent.toughness = toughness
-          game.logger.debug "Toughness: #{permanent.toughness}"
+        if game.battlefield.include?(permanent)
+          self.class.apply_battlefield!(game)
+        else
+          apply_layers!([self])
         end
       end
 
@@ -107,40 +263,6 @@ module Magic
         types.include?(T::Creature)
       end
 
-      # 613.7: among effects competing to set the same layer-7b value, the one
-      # with the latest timestamp wins. `entries` is a list of `(timestamp, value)`
-      # pairs; nil values (no setter present) are already filtered by the callers.
-      def last_by_timestamp(entries)
-        entries.max_by(&:first)&.last
-      end
-
-      def calculate_power
-        [
-          permanent.counters,
-          modifiers_by_type(Modifications::Power),
-          power_toughness_static_abilities,
-          permanent.attachments,
-        ]
-          .flatten
-          .sum(base_power) do |modification|
-            # A counter with no rules of its own (blessing, poison, page...) adds nothing, even to a creature.
-            modification.respond_to?(:power_modification) ? modification.power_modification : 0
-          end
-      end
-
-      def calculate_toughness
-        [
-          permanent.counters,
-          modifiers_by_type(Modifications::Toughness),
-          power_toughness_static_abilities,
-          permanent.attachments,
-        ]
-          .flatten
-          .sum(base_toughness) do |modification|
-            modification.respond_to?(:toughness_modification) ? modification.toughness_modification : 0
-          end
-      end
-
       def switch_power_and_toughness?
         # Multiple switches commute -- only parity matters.
         modifiers_by_type(Modifications::SwitchPowerToughness).count.odd?
@@ -150,18 +272,23 @@ module Magic
         permanent.modifiers.select { |modifier| modifier.is_a?(type) }
       end
 
-      def calculate_types
-        types = [*copiable_card.types].uniq
-        effects = static_abilities.select do |ability|
+      def shared_type_effects(abilities)
+        abilities.select do |ability|
           ability.is_a?(Abilities::Static::TypeGrant) || ability.is_a?(Abilities::Static::TypeRemoval) ||
             ability.is_a?(Abilities::Static::LandTypeSetting) ||
             (ability.is_a?(Abilities::Static::CharacteristicSetting) && ability.set_types)
         end.to_a
-        effects.concat(permanent.attachments.select { _1.type_grants.any? })
+      end
+
+      def local_type_effects
+        effects = permanent.attachments.select { _1.type_grants.any? }
         [Modifications::AdditionalType, Modifications::RemoveTypes, Modifications::LoseCreatureTypes,
          Modifications::SetCreatureTypes].each { |kind| effects.concat(modifiers_by_type(kind)) }
 
-        types = ordered_layer(types, effects, :types)
+        effects
+      end
+
+      def final_types(types)
         # Reconfigure (702.151): "While attached, this isn't a creature."
         types -= [T::Creature] if permanent.attached_to && copiable_card.respond_to?(:reconfigure?) && copiable_card.reconfigure?
         # Impending: "isn't a creature until the last is removed."
@@ -171,26 +298,7 @@ module Magic
         types
       end
 
-      # Evaluate against the current partial layer, never the result of a previous tick.
-      def ordered_layer(values, effects, layer)
-        effects.sort_by!(&:timestamp)
-        until effects.empty?
-          operations = effects.to_h { |effect| [effect, layer_operation(effect, values, layer)] }
-          break unless operations.values.any?
-
-          effect = next_effect(effects, operations, values, layer)
-          values = apply_operation(values, operations.fetch(effect))
-          effects.delete(effect)
-        end
-        values
-      end
-
-      def layer_operation(effect, values, layer)
-        saved = permanent.public_send(layer)
-        permanent.public_send("#{layer}=", values)
-        if effect.is_a?(StaticAbility)
-          return unless effect.conditions_met? && effect.applies_to?(permanent)
-        end
+      def layer_operation(effect, layer)
         if layer == :keywords
           return case effect
           when Abilities::Static::KeywordRemoval then [:lose, effect.keyword_removals]
@@ -209,8 +317,6 @@ module Magic
         when Modifications::SetCreatureTypes then [:subtypes, effect.type_grants]
         else [:add, effect.type_grants]
         end
-      ensure
-        permanent.public_send("#{layer}=", saved)
       end
 
       def apply_operation(types, operation)
@@ -231,78 +337,41 @@ module Magic
 
       # 613.8: re-evaluate after every application. Ignore edges inside
       # dependency loops, preserving dependencies on effects outside the loop.
-      def next_effect(effects, operations, types, layer)
-        return effects.first if effects.one?
-
-        dependencies = effects.to_h do |effect|
-          [effect, effects.select do |other|
-            next false if effect == other || !operations[other]
-
-            after = apply_operation(types, operations[other])
-            after != types && layer_operation(effect, after, layer) != operations[effect]
-          end]
-        end
+      def independent_effect(effects, dependencies)
         effects.each do |via|
           dependencies.each_value { |deps| deps.replace(deps | dependencies[via]) if deps.include?(via) }
         end
-        effects.find { |effect| operations[effect] && dependencies[effect].all? { |other| dependencies[other].include?(effect) } }
+        effects.find { |effect| yield(effect) && dependencies[effect].all? { |other| dependencies[other].include?(effect) } }
       end
+
+      protected :local_type_effects, :final_types, :layer_operation
 
       def land_type_settings
         static_abilities_for(permanent).of_type(Abilities::Static::LandTypeSetting)
       end
 
-      def calculate_color
-        last_by_timestamp(
-          modifiers_by_type(Modifications::Color).map { [_1.timestamp, _1.colors] } +
-          characteristic_settings.select(&:set_colors).map { [_1.timestamp, _1.set_colors] },
-        )
+      def initial_keywords
+        permanent.lost_all_abilities? ? [] : [*copiable_card.keywords]
       end
 
-      def calculate_keywords
-        keywords = permanent.lost_all_abilities? ? [] : [*copiable_card.keywords]
-        if survives_losing_abilities?(0)
-          keywords.concat(permanent.counters.filter_map { _1.keyword if _1.respond_to?(:keyword) })
-        end
-        effects = static_abilities.select do |ability|
-          ability.is_a?(Abilities::Static::KeywordGrant) || ability.is_a?(Abilities::Static::KeywordRemoval)
-        end.to_a
-        effects.concat(modifiers_by_type(Modifications::KeywordGrant))
-        effects.concat(modifiers_by_type(Modifications::KeywordRemoval))
-        effects.concat(permanent.attachments.select { _1.keyword_grants.any? })
-        effects.select! { survives_losing_abilities?(_1.timestamp) }
-        ordered_layer(keywords, effects, :keywords)
-      end
-
-      # 613.1f and 613.7: "loses all abilities" (layer 6) removes the abilities other effects have granted *before* it,
-      # in timestamp order. An ability granted after it (Humility, then an Equipment that gives flying) is kept. Without
-      # such an effect, everything granted is kept.
-      def survives_losing_abilities?(granted_at)
-        latest_loss = characteristic_settings.select(&:loses_all_abilities?).map(&:timestamp).max
-        latest_loss.nil? || granted_at > latest_loss
-      end
-
-      def characteristic_settings
-        static_abilities_for(permanent).of_type(Abilities::Static::CharacteristicSetting)
-      end
-
-      def power_toughness_static_abilities
-        static_abilities_for(permanent).of_type(Abilities::Static::PowerAndToughnessModification)
+      def local_keyword_effects
+        effects = modifiers_by_type(Modifications::GrantActivatedAbility) + modifiers_by_type(Modifications::KeywordGrant) +
+          modifiers_by_type(Modifications::KeywordRemoval) + permanent.attachments.select { _1.keyword_grants.any? } +
+          permanent.counters.grep(Counters::KeywordCounter)
+        effects.select { _1.timestamp > permanent.ability_loss_timestamp }
       end
 
       def static_abilities_for(permanent)
         static_abilities.applies_to(permanent)
       end
 
-      def calculate_activated_abililities
+      def initial_activated_abilities
         class_types = permanent.lost_all_abilities? ? [] : permanent.types.select { |type| type.is_a?(Class) }
         [
           *(permanent.lost_all_abilities? ? [] : copiable_card.activated_abilities),
           # Land types specifically give one mana ability each
           *class_types.flat_map { |type| type::ManaAbility},
           *land_type_setting_mana_ability,
-          *granted_activated_abilities,
-          *modifiers_by_type(Modifications::GrantActivatedAbility).map(&:ability_class),
         ]
         .map do |ability|
           ability.new(source: permanent)
@@ -310,17 +379,14 @@ module Magic
       end
 
       # The land type set by a LandTypeSetting brings its mana ability even though the land lost its own abilities.
+      protected :modifiers_by_type, :land_type_settings, :initial_keywords,
+                :local_keyword_effects, :initial_activated_abilities, :switch_power_and_toughness?
+
       def land_type_setting_mana_ability
         setting = land_type_settings.max_by(&:timestamp)
         setting ? [setting.land_type::ManaAbility] : []
       end
 
-      def granted_activated_abilities
-        static_abilities_for(permanent)
-          .of_type(Abilities::Static::GrantActivatedAbilities)
-          .select { survives_losing_abilities?(_1.timestamp) }
-          .flat_map(&:granted_abilities)
-      end
     end
   end
 end

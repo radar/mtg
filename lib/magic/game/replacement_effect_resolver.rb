@@ -1,6 +1,17 @@
 module Magic
   class Game
     class ReplacementEffectResolver
+      # 903.9b. Check the destination again after any other replacement.
+      # The owner may decline for this destination and choose again if it changes.
+      class CommanderReturn < ReplacementEffect
+        def call(move)
+          card = move.target
+          return move unless card.owner.return_commander?(card, move.to)
+
+          Effects::MoveCardZone.new(source: move.source, target: card, from: move.from, to: card.game.command_zone)
+        end
+      end
+
       def initialize(game:)
         @game = game
       end
@@ -69,6 +80,12 @@ module Magic
           else
             []
           end
+        end
+        move = context.effect
+        if game.commander? && move.is_a?(Effects::MoveCardZone) && (move.to.hand? || move.to.library?) &&
+            move.target.owner.commander_card?(move.target)
+          replacement = CommanderReturn.new(receiver: move)
+          candidates << replacement unless context.applied_replacement_keys.include?(replacement_key_for(replacement))
         end
         groups = candidates.group_by(&:category)
         category = ReplacementEffect::CATEGORIES.find { groups.key?(_1) }

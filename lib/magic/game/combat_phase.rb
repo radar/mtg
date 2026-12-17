@@ -271,33 +271,126 @@ module Magic
         game.notify!(Events::CreatureBlocked.new(attacker: attacker, blocker: blocker)) if notify
       end
 
-      # Rule 508.1d: a creature that "attacks each combat if able" and could attack (untapped, not summoning
-      # sick, not a defender) has to be declared as an attacker; checked when leaving declare attackers.
-      def validate_attackers!(active_player)
-        unless game.current_turn.attacks_prevented?
-          available = active_player.creatures.select do |creature|
-            next true if attacking?(creature)
-            next false if creature.tapped? || creature.summoning_sick? || !creature.can_attack?
+      # 508.1c–d. A global cap makes required attackers compete for slots.
+      def attacker_limit(player)
+        game.battlefield.static_abilities.filter_map do |ability|
+          ability.attacker_limit(player) if ability.respond_to?(:attacker_limit) && ability.conditions_met?
+        end.min
+      end
 
-            defenders = game.opponents(active_player)
-            targets = defenders + game.battlefield.planeswalkers.select { defenders.include?(_1.controller) }
-            targets.any? do |target|
-              Actions::DeclareAttacker.new(game: game, player: active_player, attacker: creature, target: target).attack_tax.zero?
+      # Limits on attacking a particular player do not consume slots for
+      # attacks against planeswalkers that player controls.
+      def defender_limits(player)
+        abilities = game.battlefield.static_abilities.select { _1.respond_to?(:attacker_limit_against) && _1.conditions_met? }
+        return {} if abilities.empty?
+
+        targets = game.opponents(player) + game.battlefield.planeswalkers.to_a
+        targets.to_h { |target| [target, abilities.filter_map { _1.attacker_limit_against(player, target) }.min] }.compact
+      end
+
+      # Keep the best assignment for each occupied set of slots. A single
+      # attacker that needs company is a viable prefix but not a legal finish.
+      def best_group_score(available, required, limits, maximum)
+        states = { [0, Array.new(limits.size, 0), false] => 0 }
+        available.each do |creature|
+          options = free_defenders(creature).group_by { limits.keys.index(_1) }.map do |slot, targets|
+            score = required.include?(creature) ? targets.map { requirement_score(creature, _1) }.max : 0
+            [slot, score]
+          end
+          states = states.dup.tap do |next_states|
+            states.each do |(count, used, _), score|
+              next if count >= maximum
+              options.each do |slot, points|
+                occupied = used.dup
+                if slot
+                  next if used[slot] >= limits.values[slot]
+                  occupied[slot] += 1
+                end
+                key = [count + 1, occupied, count.zero? && creature.cant_attack_alone?]
+                next_states[key] = [next_states.fetch(key, 0), score + points].max
+              end
             end
           end
-          available.each do |creature|
-            next unless creature.must_attack? && !attacking?(creature)
-            next if creature.cant_attack_alone? && available.one?
-
-            raise IllegalAttack, "#{creature.name} attacks each combat if able"
-          end
         end
+        states.reject { |key, _| key.last }.values.max
+      end
 
-        # Rule 508.1c: "can't attack alone" is checked against everything declared as an attacker.
+      def validate_attackers!(active_player)
+        return unless active_player
+
         attackers = @attacks.map(&:attacker)
+        limit = attacker_limit(active_player)
+        limits = defender_limits(active_player)
+        limits.each do |target, capacity|
+          raise IllegalAttack, "Too many attackers against #{target.name}" if @attacks.count { _1.target == target } > capacity
+        end
+        raise IllegalAttack, "Too many attackers" if limit && attackers.size > limit
         if attackers.one? && attackers.first.cant_attack_alone?
           raise IllegalAttack, "#{attackers.first.name} can't attack alone"
         end
+        return if game.current_turn.attacks_prevented?
+
+        required = active_player.creatures.select(&:must_attack?)
+        return if required.empty?
+
+        available = active_player.creatures.select do |creature|
+          attacking?(creature) || (!creature.tapped? && !creature.summoning_sick? &&
+            creature.can_attack? && free_defenders(creature).any?)
+        end
+        if limits.any?
+          actual = @attacks.sum { required.include?(_1.attacker) ? requirement_score(_1.attacker, _1.target) : 0 }
+          best = best_group_score(available, required, limits, limit || available.size)
+          raise IllegalAttack, "Must satisfy the most attack requirements" if actual < best
+          return
+        end
+        if limit && limit < available.size
+          # With two or more slots a companion can always be added. A sole
+          # slot can only go to a creature that may attack alone.
+          scores = (available & required).filter_map do |creature|
+            next if limit == 1 && creature.cant_attack_alone?
+
+            best_free_score(creature)
+          end
+          actual = @attacks.sum do |attack|
+            required.include?(attack.attacker) ? requirement_score(attack.attacker, attack.target) : 0
+          end
+          raise IllegalAttack, "Must satisfy the most attack requirements" if actual < scores.max(limit).sum
+          return
+        end
+        (available & required).each do |creature|
+          next if creature.cant_attack_alone? && available.one?
+
+          attack = attack_for_attacker(creature)
+          best = best_free_score(creature)
+          next if best.zero? || (attack && requirement_score(creature, attack.target) >= best)
+
+          raise IllegalAttack, "#{creature.name} attacks each combat if able and must satisfy the most attack requirements"
+        end
+      end
+
+      def free_defenders(creature)
+        player = creature.controller
+        opponents = game.opponents(player)
+        targets = opponents + game.battlefield.planeswalkers.select { opponents.include?(_1.controller) }
+        targets.select do |target|
+          Actions::DeclareAttacker.new(game: game, player: player, attacker: creature, target: target).attack_tax.zero?
+        end
+      end
+
+      def requirement_score(creature, target)
+        # Also support cards that implement only a generic must_attack?.
+        score = creature.attack_score(target)
+        return score if creature.required_defenders.any?
+
+        [score, 1].max
+      end
+
+      def best_free_score(creature)
+        free_defenders(creature).map { requirement_score(creature, _1) }.max || 0
+      end
+
+      def optimal_defender?(creature, target)
+        !creature.must_attack? || requirement_score(creature, target) >= best_free_score(creature)
       end
 
       # Rule 509.1c: checked once all blockers are declared.
@@ -461,7 +554,9 @@ module Magic
 
         attacking.each(&:clear_damage_assignment!)
         logged = game.current_turn.events.size
-        assignments.each { |source, recipient, amount| source.fight(recipient, amount) }
+        game.simultaneous_damage do
+          assignments.each { |source, recipient, amount| source.fight(recipient, amount) if amount.positive? }
+        end
         notify_combat_damage_totals(game.current_turn.events.drop(logged))
       end
 

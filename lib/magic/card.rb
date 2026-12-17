@@ -346,6 +346,18 @@ module Magic
         end
       end
 
+      # "When this enters, <effect with a target>": the block returns the `Choice::Targeted` that performs the effect.
+      # Its target is announced as the trigger goes on the stack (603.3d), not when it resolves.
+      def enters_the_battlefield_targeting(&block)
+        etb = Class.new(TriggeredAbility::EnterTheBattlefield)
+        etb.define_method(:target_choice, &block)
+        const_set(:GeneratedEnterTheBattlefieldTrigger, etb)
+
+        define_method(:etb_triggers) do
+          [etb]
+        end
+      end
+
       def enters_tapped
         define_method(:enters_tapped?) do
           true
@@ -441,7 +453,10 @@ module Magic
     alias_method :cmc, :mana_value
     alias_method :converted_mana_cost, :mana_value
 
+    attr_accessor :commander_color
+
     def colors
+      return [commander_color] if commander_color
       return [] if devoid?
 
       prototyped ? prototype_cost.colors : cost.colors
@@ -469,7 +484,7 @@ module Magic
     def self_mana_cost_adjustment = nil
 
     def color_identity
-      cost.colors.dup
+      cost.colors | [commander_color].compact
     end
 
     def multi_colored?
@@ -544,6 +559,16 @@ module Magic
 
     # Set as the card is cast (Actions::Cast#perform), for a player casting a card they don't own.
     attr_writer :controller
+
+    # 707.10. Choices may retain this object beyond the resolution call.
+    # Keep the original spell's controller and zone untouched.
+    def spell_copy_for(player)
+      dup.tap do |copy|
+        copy.instance_variable_set(:@owner, player)
+        copy.instance_variable_set(:@state, @state.dup) if @state
+        copy.controller = player
+      end
+    end
 
     def move_zone!(to:)
       @revealed = false
@@ -639,6 +664,7 @@ module Magic
     end
 
     def reveal!(notify: true)
+      game&.payment_transaction&.irreversible! if zone&.library?
       @revealed = true
       game&.notify!(Events::CardsRevealed.new(player: controller, cards: [self])) if notify
       self
@@ -1016,6 +1042,9 @@ module Magic
       # is still subscribed from an earlier zone must not handle the event a second time, as a bare card.
       return if zone&.battlefield?
       return if zone&.graveyard? && !handler_class.respond_to?(:works_from_graveyard?)
+      if zone.is_a?(Zones::Command)
+        return unless handler_class.respond_to?(:works_from_command_zone?) && handler_class.works_from_command_zone?
+      end
       # Likewise, an exiled card only handles events its handler says work from exile.
       return if zone&.exile? && !handler_class.respond_to?(:works_from_exile?)
 

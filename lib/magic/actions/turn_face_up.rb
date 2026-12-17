@@ -19,8 +19,6 @@ module Magic
         "#<Actions::TurnFaceUp permanent: #{permanent.card.name}, player: #{player.inspect}>"
       end
 
-      def uses_priority? = false
-
       def mana_cost
         return unless permanent.card.creature?
 

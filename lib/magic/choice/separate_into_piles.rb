@@ -30,10 +30,11 @@ module Magic
 
         def initialize(actor:, face_down:, face_up:)
           super(actor: actor)
+          @opponent = game.opponents(actor.controller).first
           @piles = { face_down:, face_up: }
         end
 
-        def chooser = game.opponents(actor.controller).first
+        def chooser = @opponent
 
         def choices = piles.keys
 

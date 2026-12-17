@@ -15,6 +15,8 @@ module Magic
         @marked_for_death = true
       end
 
+      def clear_deathtouch_damage! = @marked_for_death = false
+
       def dead?
         @marked_for_death || !alive? || zone.nil?
       end
@@ -25,14 +27,22 @@ module Magic
         @marked_for_death || (toughness.positive? && damage >= toughness)
       end
 
-      # Layer 7b (613): shares ContinuousEffects' timestamp-ordered resolution
-      # rather than a second, characteristic-setting-blind "last modifier wins".
+      # Read the actual layer 7b result. Later boosts and switches do not
+      # change the base values (613.4b).
+      attr_writer :layer_base_stats
+
       def base_power
-        Permanents::ContinuousEffects.new(game: game, permanent: self).base_power
+        return @layer_base_stats.first if @layer_base_stats
+        return copiable_card.base_power if !creature? && copiable_card.respond_to?(:base_power)
+
+        power || 0
       end
 
       def base_toughness
-        Permanents::ContinuousEffects.new(game: game, permanent: self).base_toughness
+        return @layer_base_stats.last if @layer_base_stats
+        return copiable_card.base_toughness if !creature? && copiable_card.respond_to?(:base_toughness)
+
+        toughness || 0
       end
 
       def take_damage(damage)

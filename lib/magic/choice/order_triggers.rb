@@ -5,6 +5,8 @@ module Magic
     # Stack#add_choice auto-resolves a single choice, so a lone trigger skips the
     # choice entirely (see Game#put_pending_triggers_on_stack!).
     class OrderTriggers < Targeted
+      def requires_original_player? = true
+
       attr_reader :triggers
 
       def initialize(player:, triggers:)

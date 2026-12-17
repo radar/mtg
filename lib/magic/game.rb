@@ -1,5 +1,6 @@
 module Magic
   class Game
+    attr_accessor :payment_transaction
     extend Forwardable
     include LoggerlessMarshal
 
@@ -43,10 +44,10 @@ module Magic
 
     def_delegators :@current_turn, :take_action, :take_actions, :can_cast_sorcery?
 
-    def self.start!(players:, starting_player: nil, shuffle: true, **options)
+    def self.start!(players:, starting_player: nil, shuffle: true, deck_validator: nil, **options)
       new(**options).tap do |game|
         players.each { |player| game.add_player(player) }
-        game.start!(starting_player:, shuffle:)
+        game.start!(starting_player:, shuffle:, deck_validator:)
       end
     end
 
@@ -58,8 +59,11 @@ module Magic
       stack: nil,
       logger: nil,
       queue_triggers: true,
+      format: :standard,
       enforce_priority: false
     )
+      @format = format
+      @command_zone = Zones::Command.new(owner: self)
       @battlefield = battlefield
       @exile = exile
       @stack_zone = Zones::Stack.new(owner: self)
@@ -77,12 +81,14 @@ module Magic
       @pending_triggers = []
       @enforce_priority = enforce_priority
       @priority_player = nil
-      @priority_passes = 0
+      @passed_players = []
       subscribe(self)
       add_players(*players)
     end
 
-    attr_reader :priority_player, :priority_passes
+    attr_reader :priority_player
+
+    def priority_passes = @passed_players.count
 
     # Built lazily, and not marshalled (see LoggerlessMarshal).
     def logger
@@ -99,19 +105,22 @@ module Magic
     def grant_priority!(player)
       player ||= current_turn.turn_player
       @priority_player = player.lost? ? player_after(player) : player
-      @priority_passes = 0
+      @passed_players = []
     end
 
     # Steps with no priority (untap, cleanup).
     def revoke_priority!
       @priority_player = nil
-      @priority_passes = 0
+      @passed_players = []
     end
 
     def priority_reason(action)
       return unless enforce_priority?
       return "player has left the game" if action.player.lost?
       return unless action.uses_priority?
+      if action.is_a?(Actions::ActivateManaAbility) && current_turn.declaration_player == action.player && current_turn.attack_payment_pending?
+        return
+      end
       return "a choice is pending" if stack.pending_choices?
       return if priority_player == action.player
 
@@ -132,8 +141,8 @@ module Magic
       return :choice_pending if stack.pending_choices?
       raise "No player has priority" unless priority_player
 
-      @priority_passes += 1
-      if @priority_passes < remaining_players.size
+      @passed_players << priority_player
+      if (remaining_players - @passed_players).any?
         @priority_player = player_after(priority_player)
         return :passed
       end
@@ -171,11 +180,28 @@ module Magic
       @pending_triggers << ability
     end
 
+    # 603.12: "When you do, <targeted effect>." The reflexive trigger goes on the stack the next time a player would
+    # receive priority, and its target is chosen then. `choice` is the `Choice::Targeted` that performs the effect. Its
+    # controller is the controller of the ability or spell that is resolving. A mode choice ("When you do, choose one")
+    # makes a modal reflexive trigger instead. Without the trigger queue, the choice is asked at once.
+    def reflexive_trigger!(choice, controller: choice.controller)
+      return add_choice(choice) unless queue_triggers?
+
+      klass = choice.is_a?(Choice::Targeted) ? TriggeredAbility::Reflexive : TriggeredAbility::ReflexiveModal
+      ability = klass.new(choice:)
+      ability.capture_controller!(controller)
+      queue_trigger!(ability)
+    end
+
     # A trigger lasting until end of turn that belongs to no permanent ("Until end of turn, whenever a creature you control
     # dies, ..."). See `Magic::DelayedTrigger`.
     def add_delayed_trigger(source:, event_class:, trigger_class:, until_turn_of: nil)
       DelayedTrigger.new(game: self, source: source, event_class: event_class, trigger_class: trigger_class, until_turn_of: until_turn_of).tap { subscribe(_1) }
     end
+
+    attr_reader :command_zone, :format
+
+    def commander? = format == :commander
 
     def add_players(*players)
       players.each(&method(:add_player))
@@ -201,9 +227,14 @@ module Magic
     end
 
     # Supply a predetermined starter and shuffle: false for ordered fixtures.
-    def start!(starting_player: nil, shuffle: true)
+    def start!(starting_player: nil, shuffle: true, deck_validator: nil)
       raise ArgumentError, "Game already started" if current_turn
       raise ArgumentError, "No players" if players.empty?
+
+      identities = players.to_h { |player| [player, deck_validator&.validate_player!(player, format:)] }
+      if commander?
+        raise ArgumentError, "Each player needs a commander" if players.any? { _1.commanders.empty? }
+      end
 
       unless starting_player
         chooser = players.sample
@@ -211,6 +242,7 @@ module Magic
       end
       raise ArgumentError, "Unknown starting player" unless players.include?(starting_player)
 
+      players.each { _1.prepare_commanders!(colors: identities[_1]) } if commander?
       @players = players.rotate(players.index(starting_player))
       @current_turn = add_turn(active_player: starting_player)
       @skip_opening_draw = players.size == 2
@@ -338,30 +370,37 @@ module Magic
     def player_left!(player)
       return unless multiplayer?
 
+      @passed_players.delete(player)
+      if monarch == player
+        successor = current_turn.active_player || player_after(player)
+        successor ? make_monarch!(successor) : @monarch = nil
+      end
       emblems.remove_owned_by(player)
       zone_replacement_cards.delete_if { _1.owner == player }
-      [player.library, player.hand, player.graveyard, exile, stack_zone].each do |zone|
+      [player.library, player.hand, player.graveyard, exile, stack_zone, command_zone].each do |zone|
         zone.select { _1.owner == player }.each do |card|
           zone.remove(card)
           card.zone = nil
           unsubscribe(card)
         end
       end
-      battlefield.select { _1.owner == player }.each do |permanent|
+      leaving = battlefield.including_phased_out.select { _1.owner == player }
+      leaving.each do |permanent|
         current_turn.combat.remove_from_combat(permanent)
         permanent.detach! if permanent.respond_to?(:detach!)
         battlefield.remove(permanent)
         unsubscribe(permanent)
         permanent.zone = nil
-        permanent.card.zone = nil unless permanent.copy?
+        permanent.component_cards.each { _1.zone = nil }
       end
-      battlefield.each { _1.end_control_by!(player) }
-      stack.remove_departed!(player)
+      battlefield.including_phased_out.each { _1.end_control_by!(player) }
       pending_triggers.reject! { _1.controller == player }
-      event_listeners.delete_if { |l| l.is_a?(DelayedTrigger) && l.source.controller == player }
-      battlefield.select { _1.controller == player }.each(&:exile!)
+      event_listeners.delete_if { |l| l.is_a?(DelayedTrigger) && l.controller == player }
+      Permanent.move_together(battlefield.including_phased_out.select { _1.controller == player }, &:exile!)
+      leaving.each(&:return_cards_exiled_until_leaves!)
       current_turn.combat.attacks.reject! { _1.defending_player == player }
       current_turn.declarer_left!(player)
+      stack.remove_departed!(player)
       grant_priority!(player_after(player)) if priority_player == player
     end
 
@@ -453,16 +492,57 @@ module Magic
       "Search your library for #{cards}. #{outcome}"
     end
 
+    # Rule 725.2. These triggers have no permanent source. Both the
+    # controller and the damage source's controller are recorded on trigger.
+    class MonarchTrigger < TriggeredAbility
+      def initialize(monarch, event)
+        super(actor: monarch, event: event)
+        @recipient = event.source.controller if event.is_a?(Events::CombatDamageDealt)
+      end
+
+      def controller = actor
+      def capture_controller! = actor
+
+      def call
+        if @recipient
+          game.make_monarch!(@recipient) unless @recipient.lost?
+        else
+          game.add_effect(Effects::DrawCards.new(source: controller, player: controller))
+        end
+      end
+    end
+
     def receive_event(event)
+      return unless monarch
+
       case event
       when Events::CombatDamageDealt
-        if monarch && event.target == monarch && event.source.respond_to?(:controller) && event.source.controller != monarch
-          make_monarch!(event.source.controller)
-        end
+        return unless event.target == monarch && event.source.respond_to?(:controller)
       when Events::BeginningOfEndStep
-        # An effect, so that replacement effects ("if you would draw a card", Abundance) apply to it as well.
-        add_effect(Effects::DrawCards.new(source: monarch, player: monarch)) if monarch == event.active_player
+        return unless monarch == event.active_player
+      else
+        return
       end
+      trigger = MonarchTrigger.new(monarch, event)
+      queue_triggers? ? queue_trigger!(trigger) : trigger.call
+    end
+
+    # One gain per source, even when its damage is split among blockers.
+    def simultaneous_damage
+      previous = @lifelink_gains
+      gains = @lifelink_gains = Hash.new(0)
+      begin
+        yield
+      ensure
+        @lifelink_gains = previous
+      end
+      gains.each { |(_, player), amount| player.gain_life(amount) }
+    end
+
+    def record_lifelink!(source, player, amount)
+      return player.gain_life(amount) unless @lifelink_gains
+
+      @lifelink_gains[[source, player]] += amount
     end
 
     def any_target
@@ -493,8 +573,44 @@ module Magic
       @simultaneous_sources || Game::ReplacementEffectSources.new(game: self).all
     end
 
-    # Re-evaluate applicability per event, retaining sources that leave
-    # during the same state-based action (614.4).
+    # 603.10a. Decide replacements and announce departures against the
+    # original battlefield. Only after every departure is known do we move
+    # the objects and publish the resulting zone entries.
+    def simultaneous_zone_changes
+      return yield if @zone_changes
+
+      changes = {}.compare_by_identity
+      begin
+        @zone_changes = changes
+        result = current_turn.with_leaving_listeners { yield }
+      ensure
+        @zone_changes = nil
+      end
+      begin
+        @departing = changes
+        changes.each_value(&:commit_move!)
+      ensure
+        @departing = nil
+      end
+      changes.each_value(&:announce_entry!)
+      result
+    end
+
+    def defer_departure?(effect)
+      return false unless @zone_changes && effect.from&.battlefield? && !effect.to.battlefield?
+
+      # A replacement can already have moved the card backing a permanent.
+      unless @zone_changes.key?(effect.target)
+        @zone_changes[effect.target] = effect
+        effect.announce_departure!
+      end
+      true
+    end
+
+    def leaving_together?(object)
+      (@zone_changes || @departing)&.key?(object)
+    end
+
     def with_simultaneous_sources
       previous = @simultaneous_sources
       @simultaneous_sources = replacement_effect_sources
@@ -510,7 +626,7 @@ module Magic
       # Some card instructions refresh power/toughness between effects.
       # Leave creatures in play until all instructions have finished.
       if stack.resolving? || (@priority_after_resolution && stack.pending_choices?)
-        battlefield.each(&:apply_continuous_effects!)
+        Permanents::ContinuousEffects.apply_battlefield!(self)
         return
       end
 
@@ -524,7 +640,7 @@ module Magic
             break if stack.pending_choices?
           end
 
-          battlefield.map(&:apply_continuous_effects!)
+          Permanents::ContinuousEffects.apply_battlefield!(self)
           # Ascend is a static ability: the blessing is gained the moment a player controls ten permanents.
           players.each(&:citys_blessing?)
           sba_changed = StateBasedActions.new(game: self).perform!
@@ -596,6 +712,15 @@ module Magic
     # 603.3d: choose targets during placement, before anyone can respond.
     def place_trigger!(ability)
       pending_triggers.delete(ability)
+      return if multiplayer? && ability.controller.lost?
+      if ability.is_a?(TriggeredAbility::Modal) && !ability.mode_chosen?
+        mode_choice = Choice::TriggerMode.new(ability:, choice: ability.mode_choice)
+        # 700.2a: with no mode that can be chosen, the trigger is removed.
+        return if mode_choice.modes&.empty?
+
+        return add_choice(mode_choice)
+      end
+
       choice = ability.target_choice if ability.respond_to?(:target_choice)
       return stack.add(ability) unless choice
 
@@ -619,11 +744,17 @@ module Magic
       @players.rotate((@players.index(player) || -1) + 1).find { !_1.lost? }
     end
 
+    # Keep the original turn seat as the anchor even if that player left.
+    def turn_order
+      @players.rotate(@players.index(current_turn.turn_player) || 0).reject(&:lost?)
+    end
+    public :player_after, :turn_order
+
     # Freeze the two APNAP passes (603.3b). Triggers caused by choosing
     # targets belong to the next batch, after another state-based check.
     def put_pending_triggers_on_stack!
       unless @trigger_batches
-        order = @players.rotate(@players.index(current_turn.turn_player) || 0).reject(&:lost?)
+        order = turn_order
         pending_triggers.reject! { |ability| !order.include?(ability.controller) }
         second, first = pending_triggers.partition { _1.respond_to?(:triggered_by_trigger?) && _1.triggered_by_trigger? }
         @trigger_batches = [first, second].flat_map do |pass|

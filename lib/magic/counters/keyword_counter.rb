@@ -1,9 +1,13 @@
 module Magic
   module Counters
-    # A keyword counter ("a flying counter"): the permanent has the keyword for as long as it has
-    # the counter, even after losing all abilities (the counter is applied after that effect).
-    # Subclasses define `.keyword`.
+    # 613.7c. Adding a counter refreshes all counters of the same kind.
     class KeywordCounter
+      attr_accessor :timestamp
+
+      def initialize
+        @timestamp = Permanents::ContinuousEffect.next_timestamp
+      end
+
       def self.keyword = raise(NotImplementedError, "#{name} must define .keyword")
 
       def keyword = self.class.keyword

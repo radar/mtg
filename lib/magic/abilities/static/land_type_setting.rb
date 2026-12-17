@@ -14,7 +14,9 @@ module Magic
         attr_reader :source
 
         # A basic land type class from Types::Lands (Island, Swamp, ...).
-        def self.sets_land_type(type) = define_method(:land_type) { type }
+        def self.sets_land_type(type)
+          define_method(:land_type) { source.is_a?(Permanent) ? source.printed_word(type) : type }
+        end
 
         def applies_to?(target)
           applicable_targets.include?(target)

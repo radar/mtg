@@ -28,7 +28,7 @@ module Magic
           raise ArgumentError, "keep one permanent of each of #{choices.keys.join(', ')}"
         end
 
-        (permanents - keep.values).each(&:sacrifice!)
+        Permanent.move_together((permanents - keep.values), &:sacrifice!)
       end
 
       def decline! = resolve!(keep: choices.transform_values(&:first))

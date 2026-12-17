@@ -120,9 +120,13 @@ module Magic
       # The mana this cost was paid with, as { color => amount } (generic and X payments included, by the
       # colour actually spent): what "if {W}{W} was spent to cast it" reads.
       def mana_spent
+        combined_payment.slice(*Magic::Mana::COST_SYMBOLS)
+      end
+
+      def combined_payment
         colored = @any_color ? @actual_color_payments : color_costs.merge(@hybrid_actual_payments) { |_key, a, b| a + b }
         [colored, @payments[:generic], @payments[:x]].each_with_object(Hash.new(0)) do |payment, spent|
-          payment.each { |color, amount| spent[color] += amount if Magic::Mana::COST_SYMBOLS.include?(color) }
+          payment.each { |color, amount| spent[color] += amount }
         end
       end
 
@@ -133,14 +137,10 @@ module Magic
 
         for_use.treasure_mana_spent = false if for_use.respond_to?(:treasure_mana_spent=)
         for_use.haste_mana_spent = false if for_use.respond_to?(:haste_mana_spent=)
-        player.pay_mana(@payments[:generic], for_use: for_use) if @payments[:generic].any?
-        player.pay_mana(@payments[:x], for_use: for_use) if @payments[:x].any?
-        if @any_color
-          player.pay_mana(@actual_color_payments, for_use: for_use) if @actual_color_payments.any?
-        else
-          fixed_payments = color_costs.merge(@hybrid_actual_payments) { |_key, a, b| a + b }
-          player.pay_mana(fixed_payments, for_use: for_use) if fixed_payments.values.any?(&:positive?)
-        end
+        # One payment across all buckets. A unit allocated to generic
+        # mana cannot also pay a colored, hybrid or X symbol.
+        payment = combined_payment
+        player.pay_mana(payment, for_use: for_use) unless payment.empty?
       end
 
       def pay!(player:, payment:)
@@ -216,6 +216,7 @@ module Magic
       end
 
       def pay_bucket(bucket, payment)
+        raise Player::UnpayableMana unless payment.values.all? { _1.is_a?(Integer) && _1 >= 0 }
         balance[bucket] -= payment.values.sum
         @payments[bucket].merge!(payment) { |key, old_value, new_value| old_value + new_value }
       end

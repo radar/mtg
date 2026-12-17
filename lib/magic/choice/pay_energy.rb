@@ -4,6 +4,8 @@ module Magic
     # (`game.skip_choice!`) does nothing. The effects that follow "If you do" are run by a subclass after `super`, so
     # they never run when the choice is declined. Callers add it only when `can_pay?`. Like Choice::PayMana.
     class PayEnergy < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :amount
 
       def initialize(actor:, amount: 1)

@@ -32,7 +32,7 @@ module Magic
           lose_life payer, life if life
           payer.hand.discard(discard) if discard?
           sacrifice.sacrifice! if sacrifice_type
-          sacrifices.each(&:sacrifice!) if sacrifice_nonland || sacrifice_any
+          Permanent.move_together(sacrifices, &:sacrifice!) if sacrifice_nonland || sacrifice_any
         else
           item = stack_item
           game.stack.counter!(item) if item

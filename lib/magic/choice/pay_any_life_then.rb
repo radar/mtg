@@ -4,6 +4,8 @@ module Magic
     # 0..life; default all of it). Declining pays nothing. Follow-up effects live in a generated subclass's `resolve!`
     # (after `super`) and read `life_paid`; they are guarded on it being positive ("If you do").
     class PayAnyLifeThen < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :life_paid
 
       def initialize(actor:, **)

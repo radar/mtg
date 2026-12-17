@@ -5,6 +5,8 @@ module Magic
     # `resolve!(discard: card)` or `resolve!(sacrifice: permanent)`, or decline (`game.skip_choice!`) to lose the life.
     # Something that isn't a legal way out also loses the life.
     class LoseLifeUnless < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :player, :life, :discard, :sacrifice
 
       def chooser = player
@@ -32,7 +34,7 @@ module Magic
       end
 
       def decline!
-        lose_life player, life
+        lose_life player, life unless player.lost?
       end
     end
   end

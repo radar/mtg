@@ -92,7 +92,7 @@ module Magic
       end
 
       def return_to_hand!
-        card.move_to_hand!(player)
+        card.move_to_hand!(card.owner)
       end
 
       def exile!
@@ -125,6 +125,11 @@ module Magic
           # way and don't share `Costs::Mana`'s `#cost`/`#adjusted_by` shape, so they're
           # just `dup`'d as before.
           fresh_cost = cost.is_a?(Costs::Mana) ? Costs::Mana.new(cost.cost.dup) : cost.dup
+          if card.zone.equal?(game.command_zone)
+            fresh_cost = Costs::TaxedAlternative.new(fresh_cost) unless fresh_cost.is_a?(Costs::Mana)
+            tax = player.commander_tax(card)
+            fresh_cost.increase!(generic: tax) if tax.positive?
+          end
           cost = mana_cost_adjustment_abilities.each_with_object(fresh_cost) { |ability, cost| ability.apply(cost) }
           cost.adjusted_by(card.self_mana_cost_adjustment) if cost.is_a?(Costs::Mana) && card.self_mana_cost_adjustment
           # {X}{X} (Valgavoth's Onslaught) asks twice X in all.
@@ -157,7 +162,11 @@ module Magic
         return false unless plain_cost?
         return false if @pay_life
 
-        @pay_nothing && static_ability_allows?(:may_pay_nothing_for?)
+        @pay_nothing && (commander_free_cast? || static_ability_allows?(:may_pay_nothing_for?))
+      end
+
+      def commander_free_cast?
+        card.respond_to?(:free_with_commander?) && card.free_with_commander? && player.controls_commander?
       end
 
       # "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast" (Leyline of Mutation), chosen by
@@ -184,9 +193,14 @@ module Magic
         pays_life_instead? ? card.mana_value : 0
       end
 
+      def life_payment_allowed?
+        total = life_payment + @black_life.to_i * 2
+        total.zero? || (!player.life_total_frozen? && player.life >= total)
+      end
+
       def can_perform?
         return false if already_on_stack?
-        return false if player.life < life_payment
+        return false unless life_payment_allowed?
         return false unless castable_from_current_zone?
         return false if !@by_effect && card.cast_prohibited_reason(player)
         return false unless modes_satisfiable?
@@ -217,7 +231,7 @@ module Magic
           end
         end
 
-        return "#{player.inspect} cannot pay #{life_payment} life for #{card.name}" if player.life < life_payment
+        return "#{player.inspect} cannot pay #{life_payment} life for #{card.name}" unless life_payment_allowed?
 
         "#{player.inspect} cannot cast any more spells this turn" if player.spell_cast_limit_reached?
       end
@@ -261,6 +275,9 @@ module Magic
       # A spell that divides an amount among its targets (`divided_amount`, `max_divided_targets`) takes
       # `distribution: { target => amount }` (rule 601.2d); see DividedTargeting.
       def targeting(*targets, distribution: nil)
+        if targets.size > 1 && required_single_target?
+          raise InvalidTarget, "#{card.name} requires exactly one target"
+        end
         if card.respond_to?(:multi_target?) && card.multi_target?
           return multi_target(*targets)
         end
@@ -664,7 +681,18 @@ module Magic
         self
       end
 
+      # A required target: keyword in the resolver is also a declaration
+      # requirement, including cards without a single_target? annotation.
+      def required_single_target?
+        return false if card.respond_to?(:multi_target?) && card.multi_target?
+        return false if card.respond_to?(:target_count_illegal_reason)
+        card.respond_to?(:target_choices) && card.method(resolve_method).parameters.include?([:keyreq, :target])
+      end
+
       def perform
+        if modes.empty? && required_single_target? && targets.size != 1
+          raise IllegalAction.new(self, "#{card.name} requires exactly one target")
+        end
         validate_modes!
 
         # Additional costs with nothing to choose (Festival of Embers' 1 life) are paid on their own.
@@ -689,7 +717,7 @@ module Magic
             game.battlefield.static_abilities.each { _1.paid_life_for_spell!(card, player) if _1.respond_to?(:paid_life_for_spell!) }
           end
         end
-        if pays_nothing_instead?
+        if pays_nothing_instead? && !commander_free_cast?
           game.battlefield.static_abilities.each { _1.paid_nothing_for_spell!(card, player) if _1.respond_to?(:paid_nothing_for_spell!) }
         end
         player.lose_life(@black_life * 2) if @black_life.to_i.positive?
@@ -709,6 +737,7 @@ module Magic
         origin_zone&.remove(card)
         game.stack_zone.add(card)
         card.cast_from_zone = origin_zone
+        player.record_command_cast!(card) if origin_zone.equal?(game.command_zone)
 
         cast_event = Events::SpellCast.new(
           spell: card,
@@ -748,7 +777,7 @@ module Magic
         own = card.respond_to?(:phyrexian_black) ? card.phyrexian_black : 0
         raise "#{card.name} has no {B} to pay with life" unless count <= own || static_ability_allows?(:may_pay_life_for_black?)
         raise "#{card.name}'s cost has only #{mana_cost.balance[:black].to_i} {B} left" if mana_cost.balance[:black].to_i < count
-        raise "#{player.inspect} cannot pay #{count * 2} life" if player.life < (@black_life.to_i + count) * 2
+        raise "#{player.inspect} cannot pay #{count * 2} life" if !count.positive? || player.life_total_frozen? || player.life < life_payment + (@black_life.to_i + count) * 2
 
         mana_cost.adjusted_by(black: -count)
         @black_life = @black_life.to_i + count
@@ -826,10 +855,12 @@ module Magic
       end
 
       # Gift (rule 702.174): as you cast the spell you may promise an opponent a gift. Only cards
-      # with a `gift` can; the gift is given as the spell resolves, before its effects.
-      def promise_gift
+      # with a gift can. Permanent spells give it through an enters trigger.
+      def promise_gift(recipient: game.opponents(player).first)
         raise "#{card.name} has no gift" unless card.gift_kind
 
+        raise ArgumentError, "Choose an opponent" unless game.opponents(player).include?(recipient)
+        @gift_recipient = recipient
         @gift_promised = true
         card.gift_promised = true # so the card's target_choices can already depend on it
         self
@@ -844,14 +875,24 @@ module Magic
           return leave_stack_unresolved!
         end
 
-        give_gift! if @gift_promised
+        give_gift! if @gift_promised && (card.instant? || card.sorcery?)
         resolve_spell!(legal, mode_targets)
       ensure
         card.gift_promised = false if @gift_promised
       end
 
+      class GiftTrigger < TriggeredAbility
+        def initialize(permanent, cast)
+          super(actor: permanent, event: nil)
+          @cast = cast
+        end
+
+        def call = @cast.give_gift!
+      end
+
       def give_gift!
-        recipient = game.opponents(player).first
+        recipient = @gift_recipient
+        return if recipient.lost?
         case card.gift_kind
         when :card then card.draw_card(player: recipient)
         when :food then card.create_token(token:Tokens::Food, controller: recipient)
@@ -859,6 +900,14 @@ module Magic
         when :tapped_fish then card.create_token(token:Tokens::Fish, controller: recipient, enters_tapped: true)
         end
         game.notify!(Events::GiftGiven.new(player: player, recipient: recipient))
+      end
+
+      # 707.10: preserve choices, not the mana payment or the card moves.
+      def copy_options
+        {
+          value_for_x: value_for_x || (mana_cost.x && mana_cost.x / card.x_multiplier) || 0,
+          kicked: kicker_cost.paid?, overloaded: overloaded?, distribution: copy_distribution,
+        }
       end
 
       def resolve_spell!(legal, mode_targets)
@@ -891,11 +940,23 @@ module Magic
         kicker_cost.reset! if kicker_cost.is_a?(Costs::OptionalBehold) || kicker_cost.is_a?(Costs::OptionalBeholdChosenType) || kicker_cost.is_a?(Costs::Gift) || kicker_cost.is_a?(Costs::MultipleKickers)
 
         if resolved.is_a?(Permanent)
+          if @gift_promised
+            trigger = GiftTrigger.new(resolved, self)
+            game.queue_triggers? ? game.queue_trigger!(trigger) : trigger.call
+          end
           @paid_additional_costs.each { |cost| cost.resolved!(resolved) if cost.respond_to?(:resolved!) }
         end
 
         queue_offspring_triggers(resolved) if paid_offspring_costs.any?
 
+        if game.stack.pending_choices? && (card.instant? || card.sorcery?)
+          game.stack.defer_spell_exit!(self)
+        else
+          finish_resolution!
+        end
+      end
+
+      def finish_resolution!
         move_after_resolving
       end
 
@@ -951,6 +1012,9 @@ module Magic
       end
 
       def castable_from_current_zone?
+        if card.zone.equal?(game.command_zone)
+          return game.commander? && player.commander_card?(card) && !casts_from_graveyard?
+        end
         in_permitted_zone?(card, flashback: casts_from_graveyard?)
       end
 
@@ -1036,7 +1100,7 @@ module Magic
       # cost against the same Costs::Mana object `card.cost`'s already at (a shallow `dup`
       # away from `Costs::Mana#auto_pay`/`#pay` mutating `@balance` in place), overpaying it.
       def already_on_stack?
-        game.stack.spells.any? { |spell| spell.card == card }
+        game.stack.spells.any? { |spell| spell.is_a?(Actions::Cast) && spell.card == card }
       end
     end
   end

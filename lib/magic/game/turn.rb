@@ -10,6 +10,7 @@ module Magic
       end
 
       def declarer_left!(player)
+        @attack_payment&.irreversible!
         @declarers&.delete(player)
         return unless declaration_player == player
 
@@ -96,6 +97,10 @@ module Magic
 
         after_transition from: :finalize_attackers do |turn|
           turn.final_attackers_declared!
+        end
+
+        before_transition from: :end_of_combat, to: :second_main do |turn|
+          turn.combat.attacks.clear
         end
 
         after_transition from: :end_of_combat, to: :beginning_of_combat do |turn|
@@ -319,6 +324,8 @@ module Magic
       def finish_cleanup!
         @cleanup_waiting = false
         game.event_listeners.delete_if { |listener| listener.is_a?(DelayedTrigger) && !listener.until_turn_of }
+        players.each(&:expire_turn_effects!)
+        game.play_permissions.expire_turn_effects!
         battlefield.cleanup
         if game.check_state_based_actions! || !game.stack.empty?
           game.grant_priority!(active_player)
@@ -381,8 +388,9 @@ module Magic
         reason = action.illegal_reason || game.priority_reason(action)
         raise IllegalAction.new(action, reason) if reason
 
-        if declaration_player
+        if declaration_player && !action.is_a?(Actions::Concede)
           if action.is_a?(Actions::DeclareAttacker)
+            raise IllegalAction.new(action, "attack costs are locked") if @locked_tax
             @proposed[action.attacker] = action
             return
           elsif action.is_a?(Actions::DeclareBlocker)
@@ -392,21 +400,47 @@ module Magic
           elsif !action.is_a?(Actions::ActivateManaAbility) || action.player != declaration_player || !attack_payment_pending?
             raise IllegalAction.new(action, "combat declarations in progress")
           end
-          @actions << action
-          return action.perform
+          lock_attack_cost!
+          result = perform_action(action)
+          game.payment_transaction&.complete!
+          return result
         end
-        @actions << action
         logger.debug "ACTION: #{action.inspect}"
-        action.perform
+        perform_action(action)
+        game.payment_transaction&.complete!
         game.priority_action_taken!(action)
         game.state_based_actions_checkpoint!
       end
+
+      # Nested actions can inspect the current action while it is being performed.
+      # A rejected proposal must not count toward this turn's action limits.
+      def perform_action(action)
+        index = @actions.size
+        @actions << action
+        action.perform
+      rescue StandardError
+        @actions.delete_at(index)
+        raise
+      end
+      private :perform_action
 
       def take_actions(*actions)
         actions.each { take_action(_1) }
       end
 
       attr_reader :declaration_player, :proposal
+
+      def attacker_slots_full?
+        return true if @locked_tax
+
+        limit = combat.attacker_limit(active_player)
+        limit && @proposed.size >= limit
+      end
+
+      def defender_slots_full?(target)
+        limit = combat.defender_limits(active_player)[target]
+        limit && @proposed.values.count { _1.target == target } >= limit
+      end
 
       def proposed_attacker?(creature)
         @proposed&.key?(creature)
@@ -417,7 +451,7 @@ module Magic
         @declarers = if step?(:declare_attackers)
           [active_player].compact.reject(&:lost?)
         else
-          players.rotate(players.index(active_player) || 0) & attacks.map(&:defending_player)
+          game.turn_order & attacks.map(&:defending_player)
         end
         @declaration_player = @declarers.shift
         @submitted = []
@@ -426,6 +460,7 @@ module Magic
       end
 
       def reset_declarations!
+        cancel_attack_payment!
         @proposed = {}
         @proposal = CombatPhase.new(game: game)
         return if step?(:declare_attackers)
@@ -436,10 +471,26 @@ module Magic
         @submitted.each { |a| @proposal.declare_blocker(a.blocker, attacker: a.attacker, notify: false) }
       end
 
+      attr_reader :attack_payment
+
+      # 508.1h–i. Freeze the cost before activating the first mana ability.
+      def lock_attack_cost!
+        return if @locked_tax
+
+        proposed_combat
+        @locked_tax = @proposed.values.sum(&:attack_tax)
+        @attack_payment = PaymentTransaction.new(game, {})
+      end
+
+      def cancel_attack_payment!
+        @attack_payment.restore! if @attack_payment && active_player&.agent&.reverse_attack_mana?(game) != false
+        @attack_payment = @locked_tax = nil
+      end
+
       def attack_payment_pending?
         return false unless declaration_player && step?(:declare_attackers)
 
-        tax = @proposed.values.sum(&:attack_tax)
+        tax = @locked_tax || @proposed.values.sum(&:attack_tax)
         tax.positive? && !Costs::Mana.new(generic: tax).can_pay?(declaration_player)
       end
 
@@ -449,7 +500,7 @@ module Magic
         step?(:declare_attackers) ? commit_attackers! : commit_blockers!
       end
 
-      def commit_attackers!
+      def proposed_combat
         group = @proposed.values
         candidate = CombatPhase.new(game: game)
         group.each do |action|
@@ -458,13 +509,28 @@ module Magic
           candidate.attacks << CombatPhase::Attack.new(attacker: action.attacker, target: action.target)
         end
         candidate.validate_attackers!(active_player)
-        tax = group.sum(&:attack_tax)
+        candidate
+      end
+
+      def commit_attackers!
+        group = @proposed.values
+        candidate = begin
+          proposed_combat
+        rescue CombatPhase::IllegalAttack, IllegalAction
+          cancel_attack_payment!
+          raise
+        end
+        tax = @locked_tax || group.sum(&:attack_tax)
         if tax.positive?
           cost = Costs::Mana.new(generic: tax)
-          raise CombatPhase::IllegalAttack, "Cannot pay attack costs" unless cost.can_pay?(active_player)
+          unless cost.can_pay?(active_player)
+            cancel_attack_payment!
+            raise CombatPhase::IllegalAttack, "Cannot pay attack costs"
+          end
           cost.auto_pay(player: active_player)
           cost.finalize!(active_player)
         end
+        @attack_payment = @locked_tax = nil
         @declaration_player = nil
         @actions.concat(group)
         @combat = candidate
@@ -486,7 +552,7 @@ module Magic
         checkpoint!
       end
 
-      private :commit_attackers!, :commit_blockers!
+      private :proposed_combat, :commit_attackers!, :commit_blockers!
 
       def attackers_declared!
         combat.validate_attackers!(active_player)
@@ -556,9 +622,13 @@ module Magic
           track_event(event)
           next unless event
 
-          leaving = event.is_a?(Events::CreatureDied) || event.is_a?(Events::LeftTheBattlefield)
+          leaving = event.is_a?(Events::CreatureDied) || event.is_a?(Events::LeftTheBattlefield) || event.is_a?(Events::PermanentSacrificed)
           listeners = (leaving && @leaving_listeners) || game.event_listeners.dup
-          listeners.each { |listener| listener.receive_event(event) }
+          listeners.each do |listener|
+            next if listener.is_a?(Permanent) && listener.phased_out?
+
+            listener.receive_event(event)
+          end
         end
       end
 

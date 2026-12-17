@@ -4,6 +4,8 @@ module Magic
     # hand." Choosing a card pays `mana` and `life` first (automatically, or `payment:` as for `Costs::Mana#pay!`);
     # choosing nothing pays nothing.
     class ReturnFromAmongPaying < ReturnFromAmong
+      def payment_choice? = true
+
       attr_reader :mana, :life
 
       def initialize(actor:, cards:, filter:, mana: {}, life: 0, count: 1)

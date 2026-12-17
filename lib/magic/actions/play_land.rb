@@ -30,6 +30,9 @@ module Magic
       def illegal_reason
         return "#{card.name} is not in a zone it can be played from" unless in_permitted_zone?(card)
 
+        selected = back_face? ? card.back_face : card
+        return "selected face is not a land" unless selected.land?
+
         if (reason = sorcery_speed_reason)
           return "lands can only be played at sorcery speed, but #{reason}"
         end

@@ -44,6 +44,9 @@ module Magic
         next Cards::Room::SIDES.keys.map { |side| keep(Actions::Cast::Door.new(game: game, player: player, card: card, door: side)) } if card.is_a?(Cards::Room)
 
         candidates = [keep(Actions::Cast.new(game: game, player: player, card: card))]
+        if card.respond_to?(:free_with_commander?) && card.free_with_commander? && player.controls_commander?
+          candidates << keep(Actions::Cast.new(game: game, player: player, card: card, pay_nothing: true))
+        end
         candidates << keep(Actions::Cast::Impending.new(game: game, player: player, card: card)) if card.respond_to?(:impending_cost)
         candidates << keep(Actions::Cast::Prototyped.new(game: game, player: player, card: card)) if card.prototype_cost
         candidates << keep(Actions::Cast::Bestowed.new(game: game, player: player, card: card)) if card.respond_to?(:bestow_cost)
@@ -62,9 +65,10 @@ module Magic
     def cast_candidate_cards
       [
         *player.hand.cards,
+        *game.command_zone.select { _1.owner.equal?(player) },
         *player.graveyard.cards,
         *([player.library.first].compact),
-        *player.exile.cards,
+        *(game.exile.cards.to_a | player.exile.cards.to_a),
       ]
     end
 
@@ -127,6 +131,8 @@ module Magic
     def declarable_attackers
       return [] unless game.current_turn.step?(:declare_attackers) && game.current_turn.active_player == player
 
+      return [] if game.enforce_priority? && game.current_turn.attacker_slots_full?
+
       player.creatures.flat_map do |attacker|
         opponents = game.opponents(player)
         defenders = opponents + game.battlefield.planeswalkers.select { opponents.include?(_1.controller) }
@@ -137,6 +143,9 @@ module Magic
           # available and never changes anything to loop on forever.
           next if game.enforce_priority? && game.current_turn.proposed_attacker?(attacker)
           next if already_attacking?(attacker, target)
+          next if game.enforce_priority? && game.current_turn.defender_slots_full?(target)
+          combat = game.current_turn.combat
+          next if combat.defender_limits(player).empty? && !combat.optimal_defender?(attacker, target)
 
           keep(Actions::DeclareAttacker.new(game: game, player: player, attacker: attacker, target: target))
         end

@@ -1,6 +1,7 @@
 module Magic
   module Actions
     class ActivateAbility < Action
+      prepend Activation
       include DividedTargeting
       include ResolutionTargets
 
@@ -39,7 +40,6 @@ module Magic
 
       def illegal_reason
         source = ability.source
-        return "#{source.name}'s ability can't be activated while a spell with split second is on the stack" if !ability.is_a?(Magic::ManaAbility) && game.stack.split_second?
         return "#{player.inspect} does not control #{source.name}" if source.respond_to?(:controller) && source.controller != player
         return "#{source.name}'s ability cannot be activated" if source.respond_to?(:can_activate_ability?) && !source.can_activate_ability?(ability)
         return "#{source.name}'s ability can only be activated once each turn" if ability.activation_limit_reached?
@@ -135,7 +135,7 @@ module Magic
 
         mana = costs.find { _1.is_a?(Costs::Mana) }
         raise "#{source.name}'s ability has only #{mana&.balance&.[](:black).to_i} {B} left" if mana&.balance&.[](:black).to_i < count
-        raise "#{player.inspect} cannot pay #{count * 2} life" if player.life < count * 2
+        raise "#{player.inspect} cannot pay #{count * 2} life" if !count.positive? || player.life_total_frozen? || player.life < count * 2
 
         mana.adjusted_by(black: -count)
         player.lose_life(count * 2)

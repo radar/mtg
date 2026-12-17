@@ -1,6 +1,8 @@
 module Magic
   class Choice
     class Scry < Choice
+      def requires_original_player? = true
+
       attr_reader :player, :amount
 
       # `player:` is the scrying player when it is not the actor's controller ("Target player scries X").

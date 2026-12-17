@@ -5,6 +5,7 @@ module Magic
     # the ability goes on the stack and the card enters attacking the same player or planeswalker when it resolves. It was
     # never declared as an attacker, so attack triggers don't see it.
     class Ninjutsu < Action
+      prepend Activation
       attr_reader :card, :attacker
 
       # Unblocked attackers exist from the declare blockers step until combat ends (rules 509.1h, 506.4): ninjutsu can be
@@ -64,7 +65,15 @@ module Magic
         permanent
       end
 
-      def countered! = nil
+      def controller = player
+      def source = card
+      def ability = self
+      def targets = []
+
+      def countered!
+        game.notify!(Events::AbilityCountered.new(ability: self, player: player))
+      end
+
       def exile! = nil
     end
   end

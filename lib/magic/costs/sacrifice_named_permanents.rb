@@ -28,7 +28,7 @@ module Magic
         raise ArgumentError, "Sacrifice exactly #{amount} #{name} permanents" unless payment.size == amount && payment.uniq.size == amount
         raise ArgumentError, "Only #{name} permanents you control can be sacrificed" unless payment.all? { |perm| choices.include?(perm) }
 
-        payment.each(&:sacrifice!)
+        Permanent.move_together(payment, &:sacrifice!)
       end
     end
   end

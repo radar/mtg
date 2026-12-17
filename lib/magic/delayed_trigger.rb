@@ -5,11 +5,12 @@ module Magic
   # `until_turn_of:`, until that player's next turn begins: "until your next turn"), building
   # `trigger_class.new(actor: source, event:)` for each event, like a permanent's own triggers.
   class DelayedTrigger
-    attr_reader :game, :source, :event_class, :trigger_class, :turn_number, :until_turn_of
+    attr_reader :controller, :game, :source, :event_class, :trigger_class, :turn_number, :until_turn_of
 
     def initialize(game:, source:, event_class:, trigger_class:, until_turn_of: nil)
       @game = game
       @source = source
+      @controller = source.controller
       @event_class = event_class
       @trigger_class = trigger_class
       @until_turn_of = until_turn_of
@@ -28,6 +29,7 @@ module Magic
       return unless event.is_a?(event_class)
 
       ability = trigger_class.new(actor: source, event: event)
+      ability.capture_controller!(controller)
       return unless ability.trigger!
 
       game.queue_triggers? ? game.queue_trigger!(ability) : ability.call

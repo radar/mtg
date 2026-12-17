@@ -8,6 +8,8 @@ module Magic
     def choose_replacement_effect(game, context, candidates) = candidates.first
     def assign_blocker_damage(game, blocker, attackers) = nil
     def choose_starting_player(game, chooser) = chooser
+    def reverse_attack_mana?(game) = true
+    def return_commander?(game, card, destination) = true
     def mulligan?(game, player, count) = false
     def bottom_cards(game, player, count) = player.hand.cards.last(count)
 

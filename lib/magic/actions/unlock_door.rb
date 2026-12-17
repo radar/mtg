@@ -17,8 +17,6 @@ module Magic
         "#<Actions::UnlockDoor door: #{door.name}, player: #{player.inspect}>"
       end
 
-      def uses_priority? = false
-
       # The door's mana cost, less what static abilities say ("unlock costs you pay cost {1} less": a static ability
       # answering `unlock_cost_adjustment(door, player)` with a hash such as `{ generic: -1 }`, or nil).
       def mana_cost

@@ -5,9 +5,10 @@ module Magic
         false
       end
 
-      def perform!
+      def perform
         player.lose!(conceded: true)
       end
+      alias_method :perform!, :perform
     end
   end
 end

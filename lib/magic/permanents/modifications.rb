@@ -71,6 +71,10 @@ module Magic
         modifiers << Color.new(colors: colors, until_eot: until_eot)
       end
 
+      def change_text!(from:, to:, until_eot: true)
+        modifiers << TextChange.new(from:, to:, until_eot:)
+      end
+
       def grant_keyword(keyword, until_eot: true)
         modifiers << KeywordGrant.new(keyword_grant: keyword, until_eot: until_eot)
       end

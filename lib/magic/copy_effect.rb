@@ -3,9 +3,9 @@ module Magic
   # Stack::SpellCopy (rule 707.10); `resolve!` is the low-level "run the effect" that a
   # SpellCopy calls when it resolves. No card moves between zones.
   module CopyEffect
-    def self.resolve!(receiver, targets: [])
+    def self.resolve!(receiver, targets: [], **options)
       resolver = receiver.method(:resolve!)
-      pool = { target: targets.first, targets: targets }
+      pool = options.merge(target: targets.first, targets: targets)
       args = pool.select do |key, _|
         resolver.parameters.include?([:keyreq, key]) || resolver.parameters.include?([:key, key])
       end
@@ -33,12 +33,13 @@ module Magic
     def self.resolve_with_choice!(actor:, receiver:, targets:, copies: 1, spell: (receiver if receiver.is_a?(Magic::Card)))
       copies += actor.game.battlefield.static_abilities.of_type(Abilities::Static::CopyMultiplier).sum(&:additional_copies)
 
-      notify_copied!(actor.game, spell: spell, player: actor.controller, copies: copies) if spell
-
-      if targets.any?
-        actor.game.add_choice(Magic::Choice::MayCopyTargets.new(actor: actor, receiver: receiver, original_targets: targets, copies: copies))
+      pending = Array.new(copies) do
+        Stack::SpellCopy.new(receiver: receiver, targets: targets, controller: actor.controller, copied_spell: spell)
+      end
+      if pending.first&.targets&.any?
+        actor.game.add_choice(Choice::MayCopyTargets.new(actor: actor, copies: pending))
       else
-        put_copies_on_stack!(actor.game, receiver: receiver, targets: [], controller: actor.controller, copies: copies)
+        pending.each(&:put_on_stack!)
       end
     end
   end

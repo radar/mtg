@@ -4,6 +4,8 @@ module Magic
     # `Costs::Mana#pay`; without it the mana is paid automatically). Declining, or being unable
     # to pay, leaves the permanent as it is.
     class PayToTransform < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :mana
 
       def initialize(actor:, mana:)

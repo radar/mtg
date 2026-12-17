@@ -4,6 +4,8 @@ module Magic
     # accepting (`game.resolve_choice!`, optionally `payment:` as for `Costs::Mana#pay!`, else paid
     # automatically) pays the mana; declining, or being unable to pay, counters the spell.
     class CounterUnlessPay < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :spell, :payer, :mana
 
       def initialize(actor:, spell:, mana:)
@@ -32,7 +34,7 @@ module Magic
       end
 
       def decline!
-        counter_spell spell
+        counter_spell spell if game.stack.include?(spell)
       end
     end
   end

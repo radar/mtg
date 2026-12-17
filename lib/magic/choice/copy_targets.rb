@@ -1,26 +1,36 @@
 module Magic
   class Choice
-    # "You may choose new targets for the copy/copies." `receiver` is the
-    # card or ability being copied (whatever CopyEffect.resolve! expects);
-    # `copies` is how many times to resolve the copy with the chosen target.
+    # 115.7d-f. Supply the entire final list for simultaneous changes
+    # (including swaps), or change just one slot by index.
     class CopyTargets < Magic::Choice::Targeted
-      def initialize(actor:, receiver:, copies: 1)
+      def initialize(actor:, copies:)
         super(actor: actor)
-        @receiver = receiver
         @copies = copies
       end
 
-      def choice_amount
-        1
+      # The copy announces its final targets only after validation.
+      def targets? = false
+      def copy = @copies.first
+      def chooser = copy.controller
+      def controller = copy.controller
+      def original_targets = copy.targets.dup
+      def choice_amount = original_targets.size
+      def choices_for(index) = copy.choices_for(index)
+      def choices = choices_for(0)
+
+      def resolve!(target: nil, index: 0, targets: nil)
+        unless targets
+          raise ArgumentError, "Unknown target slot" unless index.is_a?(Integer) && index.between?(0, choice_amount - 1)
+          targets = original_targets
+          targets[index] = target
+        end
+        copy.retarget!(targets)
+        decline!
       end
 
-      def choices
-        method = @receiver.method(:target_choices)
-        method.arity == 1 ? @receiver.target_choices(controller) : @receiver.target_choices
-      end
-
-      def resolve!(target:)
-        Magic::CopyEffect.put_copies_on_stack!(game, receiver: @receiver, targets: [target], controller: actor.controller, copies: @copies)
+      def decline!
+        copy.put_on_stack!
+        game.choices.add(self.class.new(actor: actor, copies: @copies.drop(1))) if @copies.size > 1
       end
     end
   end

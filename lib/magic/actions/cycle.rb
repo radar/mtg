@@ -1,6 +1,7 @@
 module Magic
   module Actions
     class Cycle < Action
+      prepend Activation
       attr_reader :card
 
       def initialize(card:, **args)
@@ -25,10 +26,21 @@ module Magic
         "#{card.name} is not in hand" unless in_permitted_zone?(card) && (card.zone.nil? || card.zone.hand?)
       end
 
+      def name = "Cycling #{card.name}"
+      def controller = player
+      def ability = self
+      def source = card
+      def targets = []
+      def resolve! = card.cycling_effect!
+
+      def countered!
+        game.notify!(Events::AbilityCountered.new(ability: self, player: player))
+      end
+
       def perform
         mana_cost.finalize!(player)
         card.discard!
-        card.cycling_effect!
+        game.stack.add(self)
         game.notify!(Events::CardCycled.new(player: player, card: card))
       end
     end

@@ -16,7 +16,6 @@ module Magic
 
       def inspect = "#<Actions::Suspend card: #{card.name}, player: #{player.inspect}>"
       def name = "Suspend (#{card.name})"
-      def uses_priority? = false
 
       def mana_cost
         @mana_cost ||= Costs::Mana.new(card.suspend_cost.dup).tap { |cost| cost.for_use = Use.new(card: card) }

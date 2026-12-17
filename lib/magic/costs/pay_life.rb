@@ -10,7 +10,7 @@ module Magic
         @amount = amount
       end
 
-      def can_pay?(player = source.controller) = player.life >= amount
+      def can_pay?(player = source.controller) = amount.zero? || (!player.life_total_frozen? && player.life >= amount)
 
       def finalize!(player)
         raise "#{player.inspect} can't pay #{amount} life" unless can_pay?(player)

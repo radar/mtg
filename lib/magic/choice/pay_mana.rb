@@ -6,6 +6,8 @@ module Magic
     # after `super`, so they never run when the choice is declined. Callers add it only when
     # `can_pay?`.
     class PayMana < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :mana
 
       def initialize(actor:, mana:)

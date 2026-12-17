@@ -14,6 +14,14 @@ module Magic
           @targets = []
         end
 
+        def copy_for(card, controller, selected)
+          instance = mode.class.new(game: card.game, card: card)
+          instance.x_value = mode.x_value
+          self.class.new(instance, source: card, controller: controller).tap do |copy|
+            copy.copy_target_slots(self, selected)
+          end
+        end
+
         def target_choices
           choices = mode.method(:target_choices)
           choices = choices.arity == 1 ? mode.target_choices(@controller) : mode.target_choices

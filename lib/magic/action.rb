@@ -34,13 +34,13 @@ module Magic
     def in_permitted_zone?(card, flashback: false)
       zone = card.zone
       return true unless zone # a card that was never placed in a zone (bare spec fixture) is treated as being in hand
-      return zone.graveyard? if flashback && zone.graveyard?
-      return true if zone.hand? && !flashback
+      return zone == player.graveyard if flashback && zone.graveyard?
+      return zone == player.hand && !flashback if zone.hand?
 
       (zone.library? && card == player.library.first && permitted_by_static_ability?(:permits_casting_from_top?, card)) ||
-        (zone.exile? && (card.on_adventure || permitted_by_static_ability?(:permits_casting_from_exile?, card) ||
+        (zone.exile? && ((card.on_adventure && card.owner == player) || permitted_by_static_ability?(:permits_casting_from_exile?, card) ||
                          game.play_permissions.permits?(card, player))) ||
-        (zone.graveyard? && (card.may_cast_from_graveyard? || permitted_by_static_ability?(:permits_casting_from_graveyard?, card) || permitted_by_emblem?(:permits_casting_from_graveyard?, card) || game.play_permissions.permits?(card, player)))
+        (zone.graveyard? && ((card.may_cast_from_graveyard? && card.owner == player) || permitted_by_static_ability?(:permits_casting_from_graveyard?, card) || permitted_by_emblem?(:permits_casting_from_graveyard?, card) || game.play_permissions.permits?(card, player)))
     end
 
     # A permission method may take the player casting the card as a second argument

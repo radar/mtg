@@ -36,6 +36,7 @@ module Magic
 
       def commit!
         losers = losing_players
+        returns = game.commander? ? (game.remaining_players - losers).flat_map(&:commander_returns) : []
         game.players.each(&:clear_empty_library_attempt!)
         creatures = game.battlefield.creatures
         zero = creatures.select { |creature| creature.toughness <= 0 && !creature.copy_choice_pending? }
@@ -44,12 +45,14 @@ module Magic
         equipment = illegal_equipment
         graveyard = zero | planeswalkers | auras | @legend_deaths
         lethal = (creatures - graveyard).select { _1.lethally_damaged? && !_1.indestructible? }
+        creatures.each(&:clear_deathtouch_damage!)
         pairs = counter_pairs
         tokens = misplaced_tokens
 
         losers.each(&:lose!)
+        returns.each { _1.move_zone!(to: game.command_zone) }
         unless graveyard.empty? && lethal.empty?
-          game.current_turn.with_leaving_listeners do
+          game.simultaneous_zone_changes do
             graveyard.each { _1.put_into_graveyard! if _1.zone&.battlefield? }
             lethal.each { |creature| creature.destroy! if creature.zone&.battlefield? }
           end
@@ -63,13 +66,14 @@ module Magic
         end
         tokens.each { |zone, token| zone.remove(token) }
 
-        [losers, graveyard, lethal, bestowed, equipment, pairs, tokens].any?(&:any?)
+        [returns, losers, graveyard, lethal, bestowed, equipment, pairs, tokens].any?(&:any?)
       end
 
       # Rules 704.5a–c
       def losing_players
         game.players.reject(&:lost?).select(&:can_lose?).select do |player|
           (player.life <= 0 && player.permanents.none? { _1.card.prevents_losing_at_zero_life? }) ||
+            player.commander_damage.values.any? { _1 >= 21 } ||
             player.drew_from_empty_library? ||
             player.counters.of_type(Counters::Poison).count >= POISON_COUNTERS_TO_LOSE
         end
@@ -84,8 +88,10 @@ module Magic
       def illegal_equipment
         game.battlefield.permanents.select do |permanent|
           host = permanent.attached_to
-          equipment?(permanent) && host &&
-            (!attached_to_legal_host?(permanent) || !host.creature? || host.protected_from?(permanent))
+          next false unless host
+          next true if permanent.creature? || (!equipment?(permanent) && !aura?(permanent) && !permanent.type?("Fortification"))
+
+          equipment?(permanent) && (!attached_to_legal_host?(permanent) || !host.creature? || host.protected_from?(permanent))
         end
       end
 

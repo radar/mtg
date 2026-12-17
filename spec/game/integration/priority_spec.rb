@@ -132,11 +132,12 @@ RSpec.describe "Priority (Game#pass_priority!)" do
         .to raise_error(Magic::IllegalAction, /does not have priority/)
     end
 
-    it "does not require priority for mana abilities" do
+    it "requires priority outside a mana payment" do
       forest = ResolvePermanent("Forest", owner: p2)
       forest.untap!
 
-      expect { p2.activate_ability(ability: forest.activated_abilities.first) }.not_to raise_error
+      expect { p2.activate_ability(ability: forest.activated_abilities.first) }.to raise_error(Magic::IllegalAction)
+      expect(forest).to be_untapped
     end
   end
 

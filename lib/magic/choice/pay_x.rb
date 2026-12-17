@@ -5,6 +5,8 @@ module Magic
     # runs after `super`. Declining (`game.skip_choice!`) does nothing. Callers add it only when
     # something can be paid (`can_pay?`).
     class PayX < Magic::Choice::May
+      def payment_choice? = true
+
       attr_reader :x
 
       def can_pay? = Costs::Mana.new(generic: 1).can_pay?(chooser)

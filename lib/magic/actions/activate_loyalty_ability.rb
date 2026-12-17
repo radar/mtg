@@ -1,7 +1,9 @@
 module Magic
   module Actions
     class ActivateLoyaltyAbility < Action
+      prepend Activation
       include DividedTargeting
+      include ResolutionTargets
 
       attr_reader :ability, :planeswalker, :targets, :x_value
 
@@ -41,7 +43,7 @@ module Magic
         raise "Invalid target specified for #{ability}: #{targets}" if ability.respond_to?(:target_choices) && !ability.valid_targets?(*targets)
 
         @distribution = divided_distribution(targets, distribution)
-        @targets = targets
+        remember_targets(targets)
         self
       end
 
@@ -60,6 +62,12 @@ module Magic
         ability.loyalty_change == :X ? -(x_value.to_i) : ability.loyalty_change
       end
 
+      def controller = player
+
+      def countered!
+        game.notify!(Events::AbilityCountered.new(ability: ability, player: player))
+      end
+
       def activated_this_turn?
         game.current_turn.actions.any? do |action|
           action.is_a?(ActivateLoyaltyAbility) && action.planeswalker == planeswalker
@@ -67,7 +75,17 @@ module Magic
       end
 
       def resolve!
-        pool = { target: targets.first, targets: targets }
+        legal = legal_targets_at_resolution(ability) do |target, index|
+          unless ability.respond_to?(:target_choices)
+            next false if target.is_a?(Permanent) && !game.battlefield.include?(target)
+            next Targetable.targetable_by?(target, source: planeswalker, controller: player, spell: false)
+          end
+          choices = ability.target_choices
+          ability.legal_target?(target, index ? choices[index] : choices)
+        end
+        return if targets.any? && legal.none?
+
+        pool = { target: legal.first, targets: legal }
         pool[:value_for_x] = x_value if x_value
         pool[:distribution] = @distribution if @distribution
         resolve_with_args(ability, **pool)

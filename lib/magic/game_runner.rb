@@ -62,8 +62,7 @@ module Magic
       elsif (declarer = game.current_turn.declaration_player)
         action = agent_for(declarer).choose_action(game, game.legal_actions(declarer))
         if action
-          prepare!(action, agent_for(declarer))
-          game.take_action(action)
+          submit!(action, declarer)
         else
           game.current_turn.finish_declarations!
         end
@@ -89,6 +88,15 @@ module Magic
       if action.nil?
         game.pass_priority!
       else
+        submit!(action, player)
+      end
+    end
+
+    def submit!(action, player)
+      PaymentTransaction.run(game, action) do
+        if action.is_a?(Actions::Activation) && (reason = action.split_second_reason)
+          raise IllegalAction.new(action, reason)
+        end
         prepare!(action, agent_for(player))
         game.take_action(action)
       end
@@ -155,6 +163,7 @@ module Magic
     end
 
     def prepare_activate_ability!(action, agent)
+      action.verify_requirements!
       action.pay_self_tap if action.has_cost?(Costs::SelfTap)
       action.pay_self_sacrifice if action.has_cost?(Costs::SelfSacrifice)
       action.pay_self_exile if action.has_cost?(Costs::SelfExile)

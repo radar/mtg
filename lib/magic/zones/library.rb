@@ -6,10 +6,12 @@ module Magic
       end
 
       def draw
+        owner.game&.payment_transaction&.irreversible! if owner.respond_to?(:game) && !@items.empty?
         @items.shift
       end
 
       def shuffle!
+        owner.game&.payment_transaction&.irreversible! if owner.respond_to?(:game)
         @items.shuffle!
       end
 

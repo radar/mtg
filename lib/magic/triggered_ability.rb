@@ -5,7 +5,7 @@ module Magic
     include EffectShortcuts
     include TurnHistory
     include Actions::ResolutionTargets
-    attr_reader :event, :actor, :targets
+    attr_reader :event, :actor, :targets, :selection
 
     def_delegators :@actor, :trigger_effect
 
@@ -22,8 +22,8 @@ module Magic
     end
 
     # Rule 603.3a: changing control of the source does not transfer a trigger.
-    def capture_controller!
-      @trigger_controller = actor.controller
+    def capture_controller!(player = actor.controller)
+      @trigger_controller ||= player
     end
 
     def controller = @trigger_controller || actor.controller
@@ -137,7 +137,7 @@ module Magic
 
     def choose_target!(choice, target)
       @selection = choice
-      remember_targets(target ? [target] : [])
+      remember_targets(target.is_a?(Array) ? target.dup : [target].compact)
       game.stack.add(self)
     end
 
@@ -175,8 +175,17 @@ module Magic
         return
       end
 
-      legal = legal_targets_at_resolution(self) { |target| @selection.choices.include?(target) }
-      @selection.resolve!(target: legal.first) if legal.any?
+      legal = legal_targets_at_resolution(@selection) do |target, index|
+        pool = index ? @selection.choices_for(index) : @selection.choices
+        pool.include?(target)
+      end
+      return unless legal.any?
+
+      if @selection.multiple_targets?
+        @selection.resolve!(targets: legal)
+      else
+        @selection.resolve!(target: legal.first)
+      end
     end
 
     # Countered on the stack (Consign to Memory, Sublime Epiphany): already removed from the stack, so only announce it.

@@ -5,10 +5,12 @@ module Magic
     # +amount+, and otherwise asks. Resolve with `game.resolve_choice!(sacrifices: [...])`; declining
     # (`game.skip_choice!`) sacrifices the first +amount+ permanents, since the sacrifice is mandatory.
     class SacrificePermanents < Choice
+      def requires_original_player? = true
+
       def self.for(actor:, player:, amount:)
         permanents = player.permanents.to_a
         if permanents.size <= amount
-          permanents.each(&:sacrifice!)
+          Permanent.move_together(permanents, &:sacrifice!)
         elsif amount.positive?
           actor.game.add_choice(new(actor: actor, player: player, amount: amount))
         end
@@ -33,11 +35,11 @@ module Magic
         raise ArgumentError, "choose exactly #{amount} permanents" unless chosen.size == amount && chosen.uniq.size == amount
         raise ArgumentError, "choose only permanents you control" unless (chosen - choices).empty?
 
-        chosen.each(&:sacrifice!)
+        Permanent.move_together(chosen, &:sacrifice!)
       end
 
       def decline!
-        choices.first(amount).each(&:sacrifice!)
+        Permanent.move_together(choices.first(amount), &:sacrifice!)
       end
     end
   end

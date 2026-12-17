@@ -5,6 +5,8 @@ module Magic
     # `Costs::Mana#pay`, else the mana is paid automatically; or the card/permanent to discard or
     # sacrifice); declining, or being unable to pay, applies the penalty to the actor.
     class UnlessPay < Magic::Choice::May
+      def payment_choice? = true
+
       PENALTIES = %i[sacrifice tap].freeze
 
       attr_reader :penalty, :mana, :life, :discard, :sacrifice_type

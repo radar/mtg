@@ -1,6 +1,8 @@
 module Magic
   class Choice
     class Discard < Magic::Choice
+      def requires_original_player? = true
+
       attr_reader :player, :cards, :amount
 
       def chooser = player

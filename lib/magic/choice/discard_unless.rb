@@ -5,6 +5,8 @@ module Magic
     # card"). With fewer cards in hand than that, the whole hand goes. `player` is who discards
     # (the actor's controller by default; "each opponent discards two cards unless ...").
     class DiscardUnless < Choice
+      def requires_original_player? = true
+
       attr_reader :amount, :card_type
 
       def initialize(actor:, amount:, card_type: nil, exception: nil, player: nil)

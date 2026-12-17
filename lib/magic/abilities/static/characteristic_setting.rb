@@ -13,15 +13,23 @@ module Magic
       #     sets_base_power_and_toughness 3, 3
       #     loses_all_abilities
       #   end
-      # Spans layers 3 (loses_all_abilities), 4 (sets_types), 5 (sets_colors) and
+      # Spans layers 4 (sets_types), 5 (sets_colors), 6 (loses_all_abilities) and
       # 7b (sets_base_power_and_toughness) depending which of the DSL macros below
       # a subclass uses -- left untagged with `layer`/`sublayer` since no single
       # label fits; ContinuousEffects reads each set_* method directly instead.
       class CharacteristicSetting < StaticAbility
         attr_reader :source
 
-        def self.sets_types(*types) = define_method(:set_types) { types }
-        def self.sets_colors(*colors) = define_method(:set_colors) { colors }
+        def self.sets_types(*types)
+          define_method(:set_types) do
+            source.is_a?(Permanent) ? types.map { source.printed_word(_1) } : types
+          end
+        end
+        def self.sets_colors(*colors)
+          define_method(:set_colors) do
+            source.is_a?(Permanent) ? colors.map { source.printed_word(_1) } : colors
+          end
+        end
 
         def self.sets_base_power_and_toughness(power, toughness)
           define_method(:set_base_power) { power }
@@ -32,6 +40,7 @@ module Magic
         # "... named Legitimate Businessperson" (Witness Protection, layer 1-ish text change): `Permanent#name` reads it.
         def self.sets_name(name) = define_method(:set_name) { name }
 
+        def characteristic_defining? = false
         def set_name = nil
         def set_types = nil
         def set_colors = nil

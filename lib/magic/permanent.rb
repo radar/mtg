@@ -34,6 +34,14 @@ module Magic
     attr_accessor :copied_card, :chosen_creature_type, :chosen_card_name, :exile_cast_permission_turn, :ring_bearer, :prevent_opponent_lifegain_turn, :pending_mana_ability_uses
 
     # Set by ContinuousEffects from Abilities::Static::CharacteristicSetting.
+    attr_accessor :text_changes
+
+    def printed_word(word)
+      return word unless text_changes
+
+      text_changes.reduce(word) { |value, (from, to)| from.eql?(value) ? to : value }
+    end
+
     attr_accessor :color_override, :name_override, :lost_all_abilities_by_effect
 
     # Set for a token copy that "has no mana cost" (Eternalize, Embalm): its mana value is 0 whatever it copies.
@@ -104,14 +112,28 @@ module Magic
       enter(game:, card:, owner:, controller:, from_zone: nil, enters_tapped:, attach_to: nil, token: true, copy: true, cast: false)
     end
 
-    def self.enter(game:, card:, owner:, controller:, from_zone:, enters_tapped:, attach_to:, token:, copy:, cast:, kicked: false, evoked: false, mana_spent: {}, value_for_x: nil, face_down: false, counters: {}, impending: false, transformed: false)
+    # 701.42, 712.21. The two physical cards retain their identities.
+    # The combined face supplies the characteristics of a single permanent.
+    def self.meld(first, second)
+      return unless first.respond_to?(:meld_partner) && second.respond_to?(:meld_partner)
+      return unless first.meld_partner == second.name && second.meld_partner == first.name
+      return if first.equal?(second) || first.token? || second.token? || first.owner != second.owner
+      return unless first.zone&.exile? && second.zone.equal?(first.zone) && first.game == second.game
+
+      face = first.meld_face
+      enter(game: first.game, card: first, owner: first.owner, controller: first.owner,
+        from_zone: first.zone, enters_tapped: face.enters_tapped?, attach_to: nil, token: false,
+        copy: false, cast: false, meld_face: face, other_component: second)
+    end
+
+    def self.enter(game:, card:, owner:, controller:, from_zone:, enters_tapped:, attach_to:, token:, copy:, cast:, kicked: false, evoked: false, mana_spent: {}, value_for_x: nil, face_down: false, counters: {}, impending: false, transformed: false, meld_face: nil, other_component: nil)
       enters_tapped = false if face_down
       enters_tapped = enters_tapped_after_replacements(game:, card:, enters_tapped:, controller:)
       card_zone = card.zone unless token || copy
       origin_zone = card.origin_zone unless token || copy
       card.begin_entering! if card.is_a?(Cards::Room)
 
-      permanent = Magic::Permanent.new(game:, owner:, controller:, card:, kicked:, cast:, token:, copy:, face_down:, transformed:)
+      permanent = Magic::Permanent.new(game:, owner:, controller:, card:, kicked:, cast:, token:, copy:, face_down:, transformed:, meld_face:, other_component:)
       permanent.mana_spent = mana_spent
       permanent.gift_promised = card.gift_promised? if card.respond_to?(:gift_promised?)
       permanent.x_value = value_for_x
@@ -124,15 +146,26 @@ module Magic
       permanent.entered_from_zone = origin_zone
       permanent.tap! if enters_tapped
       permanent.attach_to!(attach_to) if attach_to
+      # Resolve replacements before applying entry-only instructions. A
+      # creature exiled instead of entering never gets its entry counters.
+      move = Effects::MovePermanentZone.new(source: permanent, target: permanent, from: from_zone, to: game.battlefield)
+      resolved = Game::ReplacementEffectResolver.new(game: game).resolve(move)
+      unless resolved.is_a?(Effects::MovePermanentZone) && resolved.to.battlefield?
+        resolved.resolve!
+        return permanent
+      end
+
       add_entering_counters(permanent:, card: entering, value_for_x:, cast:, cast_from_hand: cast && origin_zone&.hand?, cast_from_graveyard: cast && origin_zone&.graveyard?)
-      card.extra_entering_counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) } if card.respond_to?(:extra_entering_counters)
+      entering.extra_entering_counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) } if entering.respond_to?(:extra_entering_counters)
       counters.each { |counter_type, amount| permanent.add_counter(counter_type, amount:) }
-      # "As this enters" is a choice during entry, never an orderable
-      # triggered ability. It must be answered before ETB triggers stack.
-      game.add_choice(entering.entry_type_choice(permanent)) if entering.respond_to?(:entry_type_choice)
-      permanent.move_zone!(from: from_zone, to: game.battlefield)
       add_additional_counters_for_entering(game:, permanent:) if entering.creature?
+      # 614.12: "As this enters, choose ..." is part of the entry, not a trigger. Nobody gets priority before the
+      # choice, and nothing can respond to it or counter it.
+      game.add_choice(entering.entry_type_choice(permanent)) if entering.respond_to?(:entry_type_choice)
+      game.add_choice(entering.entry_choice(permanent)) if entering.respond_to?(:entry_choice)
+      resolved.resolve!
       move_card_to_battlefield(game:, card:, permanent:, from: card_zone)
+      move_card_to_battlefield(game:, card: other_component, permanent:, from: card_zone) if other_component
       permanent.announce_unlocked_doors! if card.is_a?(Cards::Room)
       permanent
     end
@@ -162,7 +195,9 @@ module Magic
     end
 
     def self.add_additional_counters_for_entering(game:, permanent:)
-      static_abilities(game, Abilities::Static::AdditionalCountersForEntering).each do |ability|
+      type = Abilities::Static::AdditionalCountersForEntering
+      abilities = static_abilities(game, type).to_a + permanent.static_abilities.grep(type)
+      abilities.each do |ability|
         amount = ability.additional_counters_for_entering(permanent)
         permanent.add_counter("+1/+1", amount: amount) if amount.positive?
       end
@@ -186,9 +221,11 @@ module Magic
 
     def self.static_abilities(game, type) = game.battlefield.static_abilities.of_type(type)
 
-    def initialize(game:, owner:, card:, controller: owner, token: false, cast: true, kicked: false, copy: false, face_down: false, transformed: false, timestamp: Permanents::ContinuousEffect.next_timestamp)
+    def initialize(game:, owner:, card:, meld_face: nil, other_component: nil, controller: owner, token: false, cast: true, kicked: false, copy: false, face_down: false, transformed: false, timestamp: Permanents::ContinuousEffect.next_timestamp)
       @game = game
       # Enters with its back face up (a modal double-faced card played as its back face).
+      @meld_face = meld_face
+      @other_components = [other_component].compact
       @transformed = transformed
       @owner = owner
       @controller = controller
@@ -237,7 +274,7 @@ module Magic
     def face
       return face_down_card if face_down?
 
-      @transformed ? card.back_face : card
+      @meld_face || (@transformed ? card.back_face : card)
     end
 
     def transformed? = @transformed || false
@@ -454,6 +491,7 @@ module Magic
     end
 
     def controller=(other_controller)
+      game.current_turn&.combat&.remove_from_combat(self) if controller != other_controller
       @controller = other_controller
       @controlled_since_turn = game.current_turn&.number
     end
@@ -535,6 +573,28 @@ module Magic
 
     def ring_bearer?
       !!@ring_bearer
+    end
+
+    # 903.3. Token copies can share their backing card with a commander.
+    def component_cards
+      token? || copy? ? @other_components.dup : [card, *@other_components]
+    end
+
+    def commander_cards = component_cards.select { owner.commander_card?(_1) }
+    def commander? = commander_cards.any?
+
+    # 730.2b. An object merging underneath does not cause a new entry.
+    def merge_under!(component)
+      raise ArgumentError, "Invalid component" unless zone&.battlefield? && component.owner == owner &&
+        component.game == game && !component.zone&.battlefield? && !component_cards.include?(component)
+
+      component.move_zone!(to: game.battlefield)
+      @other_components << component
+      self
+    end
+
+    def move_other_components!(destination)
+      @other_components.each { _1.move_zone!(to: destination) if _1.zone&.battlefield? }
     end
 
     def copy?
@@ -664,6 +724,7 @@ module Magic
     end
 
     def tap!
+      return if tapped?
       @tapped = true
 
       tapped_event = Events::PermanentTapped.new(
@@ -749,11 +810,6 @@ module Magic
     end
 
     def untap_during_untap_step
-      if @counters.of_type(Counters::Stun).any?
-        @counters.remove_first(Counters::Stun)
-        return
-      end
-
       if cannot_untap_next_turn
         @cannot_untap_next_turn = false
         return
@@ -772,17 +828,16 @@ module Magic
 
     # An untap that happens in another player's untap step (Prop Room). A stun counter is removed instead.
     def untap_during_other_players_untap_step
-      if @counters.of_type(Counters::Stun).any?
-        @counters.remove_first(Counters::Stun)
-        return
-      end
-
       untap!
     end
 
     def untap!
       return if untapped?
       return if attachments.any? { _1.card.prevents_untapping? }
+      if @counters.of_type(Counters::Stun).any?
+        @counters.remove_first(Counters::Stun)
+        return
+      end
       @tapped = false
 
       untapped_event = Events::PermanentUntapped.new(
@@ -823,7 +878,7 @@ module Magic
     def static_abilities
       return [] if lost_all_abilities?
 
-      (face.static_abilities.select { ability_level_reached?(_1) } + station_static_abilities).map { |ability| ability.new(source: self) }
+      (copiable_card.static_abilities.select { ability_level_reached?(_1) } + station_static_abilities).map { |ability| ability.new(source: self) }
     end
 
     def charge_counters = counters.of_type(Counters::Charge).size
@@ -851,14 +906,14 @@ module Magic
     # replacement abilities stop working for as long as it stays on the battlefield.
     # Abilities other effects grant it still apply.
     def lose_all_abilities!
-      @lost_all_abilities = true
+      @lost_all_abilities = Permanents::ContinuousEffect.next_timestamp
       apply_continuous_effects!
     end
 
     # "It loses all abilities until end of turn": restored by `cleanup!`.
     # Tracked in its own flag so it never ends an indefinite `lose_all_abilities!` (CR 611.2).
     def lose_all_abilities_until_eot!
-      @lost_abilities_until_eot = true
+      @lost_abilities_until_eot = Permanents::ContinuousEffect.next_timestamp
       apply_continuous_effects!
     end
 
@@ -866,6 +921,10 @@ module Magic
     def restore_abilities!
       @lost_all_abilities = false
       apply_continuous_effects!
+    end
+
+    def ability_loss_timestamp
+      [@lost_all_abilities, @lost_abilities_until_eot].grep(Integer).max || -1
     end
 
     def lost_all_abilities?
@@ -880,12 +939,22 @@ module Magic
     # Rule 701.7: indestructible permanents can't be destroyed. Returns whether it was destroyed.
     # `regenerate: false` is "it can't be regenerated" (Rapid Hybridization): a regeneration shield is not used.
     def destroy!(regenerate: true)
-      return false if indestructible?
-      return false if use_shield_counter!
-      return false if use_umbra_armor!
-
-      if regenerate && regeneration_shield?
-        regenerated!
+      return false if game.leaving_together?(self) || indestructible?
+      protections = []
+      protections << :shield if @counters.of_type(Counters::Shield).any?
+      protections.concat(attachments.select { _1.card.respond_to?(:umbra_armor?) && _1.card.umbra_armor?(self, _1) })
+      protections << :regenerate if regenerate && regeneration_shield?
+      if protections.any?
+        effect = Effects::DestroyTarget.new(source: self, target: self)
+        choice = controller.choose_replacement_effect(
+          effect: effect, replacement_effects: protections,
+          replacement_context: Game::ReplacementEffectContext.new(effect: effect),
+        )
+        case choice
+        when :shield then use_shield_counter!
+        when :regenerate then regenerated!
+        else use_umbra_armor!(choice)
+        end
         return false
       end
 
@@ -895,8 +964,8 @@ module Magic
 
     # Umbra armor (702.89): "If enchanted permanent would be destroyed, instead remove all damage from it and destroy
     # this Aura." An Aura card answers `umbra_armor?(host, aura)`. Returns whether the destruction was replaced.
-    def use_umbra_armor!
-      armor = attachments.find { _1.card.respond_to?(:umbra_armor?) && _1.card.umbra_armor?(self, _1) }
+    def use_umbra_armor!(armor = nil)
+      armor ||= attachments.find { _1.card.respond_to?(:umbra_armor?) && _1.card.umbra_armor?(self, _1) }
       return false unless armor
 
       @damage = 0
@@ -918,11 +987,21 @@ module Magic
     # A token or copy has no card of its own to move (a token copy of a card
     # leaves that card where it is).
     def put_into_graveyard!
+      return if game.leaving_together?(self)
       move_zone!(to: owner.graveyard)
       # (A replacement effect may have sent the card elsewhere already: exile, or shuffled into the library.)
-      unless copy? || token? || card.zone&.exile? || card.zone&.library?
+      unless copy? || token? || game.leaving_together?(card) || card.zone&.exile? || card.zone&.library?
         card.move_zone!(to: owner.graveyard)
       end
+    end
+
+    # One instruction moving several permanents uses a single pre-event
+    # battlefield, including for triggers on the first permanent to leave.
+    def self.move_together(permanents, &move)
+      group = permanents.to_a.compact.uniq
+      return if group.empty?
+
+      group.first.game.simultaneous_zone_changes { group.each(&move) }
     end
 
     def sacrifice!
@@ -949,7 +1028,7 @@ module Magic
       move_zone!(to: owner.hand)
       # A token (or a copy) has no card of its own to put in the hand: it ceases to exist.
       # (A replacement effect may have exiled it instead.)
-      card.move_zone!(to: owner.hand) unless copy? || token? || card.zone&.exile?
+      card.move_zone!(to: owner.hand) unless copy? || token? || game.leaving_together?(card) || card.zone&.exile?
     end
 
     def can_activate_ability?(ability)
@@ -1067,22 +1146,44 @@ module Magic
     def cant_attack_alone? = !lost_all_abilities? && face.cant_attack_alone?
     def cant_block_alone? = !lost_all_abilities? && face.cant_block_alone?
 
-    # "Attacks each combat if able."
     def must_attack?
-      (!lost_all_abilities? && face.must_attack?) || goaded? || @must_attack_turn == game.current_turn.number || attachments.any? { _1.card.forces_enchanted_to_attack? } ||
-        game.battlefield.static_abilities.of_type(Abilities::Static::MustAttack).any? { _1.applies_to?(self) }
+      unconditional_attack_requirements.positive? || goaded? || required_defenders.any?
     end
 
-    # "...attacks that opponent this turn if able" (Encore). With one opponent, which player it attacks changes nothing.
-    def must_attack_this_turn!
+    # 508.1d, 701.15b-d. Each distinct goader creates two requirements.
+    # A planeswalker satisfies the general attack but is not another player.
+    def attack_score(defender)
+      return 0 unless defender
+
+      goaders = goaded_by
+      unconditional_attack_requirements + required_defenders.count(defender) +
+        goaders.size + (defender.is_a?(Player) ? (goaders - [defender]).size : 0)
+    end
+
+    def unconditional_attack_requirements
+      printed = !lost_all_abilities? && face.must_attack? ? 1 : 0
+      printed + required_defenders.count(nil) +
+        attachments.count { _1.card.forces_enchanted_to_attack? && !_1.lost_all_abilities? && !_1.phased_out? } +
+        game.battlefield.static_abilities.of_type(Abilities::Static::MustAttack).count { _1.conditions_met? && _1.applies_to?(self) }
+    end
+
+    def must_attack_this_turn!(defender = nil)
+      @attack_requirements = [] unless @must_attack_turn == game.current_turn.number
       @must_attack_turn = game.current_turn.number
+      @attack_requirements << defender
     end
 
-    # Goaded by an Aura ("Enchanted creature ... is goaded"): attacks each combat if able. With one opponent, "attacks a
-    # player other than you if able" changes nothing, so goad is modelled as that.
-    def goaded?
-      attachments.any? { _1.card.goads_enchanted? }
+    def required_defenders
+      @must_attack_turn == game.current_turn.number ? Array(@attack_requirements) : []
     end
+
+    def goaded_by
+      attachments.filter_map do |aura|
+        aura.controller if aura.card.goads_enchanted? && !aura.lost_all_abilities? && !aura.phased_out?
+      end.uniq
+    end
+
+    def goaded? = goaded_by.any?
 
     def maximum_attackers_blocked
       lost_all_abilities? ? 1 : face.maximum_attackers_blocked
@@ -1133,6 +1234,10 @@ module Magic
       return change_loyalty!(amount) if planeswalker? && resolved.name == "Magic::Counters::Loyalty"
 
       @counters = Counters::Collection.new(@counters + Array.new(amount) { resolved.new })
+      if amount.positive? && resolved <= Counters::KeywordCounter
+        timestamp = Permanents::ContinuousEffect.next_timestamp
+        @counters.of_type(resolved).each { _1.timestamp = timestamp }
+      end
       # Like a pump (Permanents::Modifications), a +1/+1 counter changes power and toughness at once, not at the next
       # state-based-action check: that check waits while a choice is pending (explore's graveyard choice, a scry, ...).
       apply_continuous_effects!
@@ -1155,22 +1260,45 @@ module Magic
     # "Exile target permanent until ~ leaves the battlefield" (rule 610.3). Does nothing if
     # this permanent has already left; a token exiled this way is gone for good.
     def exile_until_leaves!(target)
+      exile_group_until_leaves!([target])
+    end
+
+    def exile_group_until_leaves!(targets)
       return unless zone&.battlefield?
 
-      target.exile!
-      cards_exiled_until_leaves << target.card unless target.token?
+      Permanent.move_together(targets, &:exile!)
+      targets.flat_map(&:component_cards).each do |component|
+        next unless component.zone&.exile?
+
+        cards_exiled_until_leaves << [component, component.zone_version]
+      end
+    end
+
+    # "Exile that card until ~ leaves the battlefield" for a card in a hand (Kitesail Freebooter). Under 610.3c the card
+    # goes back to its previous zone, its owner's hand.
+    def exile_card_from_hand_until_leaves!(card)
+      return unless zone&.battlefield?
+
+      trigger_effect(:exile, target: card)
+      cards_exiled_until_leaves << [card, card.zone_version, :hand] if card.zone&.exile?
     end
 
     def cards_exiled_until_leaves
       @cards_exiled_until_leaves ||= []
     end
 
-    # Called as this permanent leaves the battlefield: the cards come back under their
-    # owners' control.
+    # Called as this permanent leaves the battlefield (610.3c: not a trigger, so it also happens when its controller
+    # leaves the game). Each card goes back unless it has left exile since.
     def return_cards_exiled_until_leaves!
       cards, @cards_exiled_until_leaves = cards_exiled_until_leaves, []
-      cards.select { _1.zone&.exile? }.each do |card|
-        Permanent.put_onto_battlefield(game:, card:, owner: card.owner, from_zone: card.zone)
+      cards.each do |card, version, destination|
+        next unless card.zone&.exile? && card.zone_version == version
+
+        if destination == :hand
+          card.move_to_hand!(card.owner)
+        else
+          Permanent.put_onto_battlefield(game:, card:, owner: card.owner, from_zone: card.zone)
+        end
       end
     end
 
@@ -1224,12 +1352,21 @@ module Magic
       @prepared = false
     end
 
-    def phase_out!
+    def phase_out!(with: nil)
+      return if phased_out?
+
       @phased_out = true
+      @phased_with = with
+      game.current_turn&.combat&.remove_from_combat(self)
+      attachments.each { _1.phase_out!(with: self) }
     end
 
-    def phase_in!
+    def phase_in!(with: nil)
+      return unless phased_out? && @phased_with == with
+
       @phased_out = false
+      @phased_with = nil
+      attachments.each { _1.phase_in!(with: self) }
     end
 
     def devotion(color)

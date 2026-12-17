@@ -27,6 +27,10 @@ module Magic
         raise "#{divided_source.class} must divide #{divided_source.divided_amount} among 1 to #{divided_source.max_divided_targets} different targets, at least 1 each: #{distribution.inspect}"
       end
 
+      def copy_distribution
+        @distribution && targets.map { @distribution.fetch(_1) }
+      end
+
       private
 
       def divided_source = ability

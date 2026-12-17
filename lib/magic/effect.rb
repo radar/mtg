@@ -49,16 +49,28 @@ module Magic
 
     public
 
-    # Rule 702.80 (wither): damage a source with wither deals to a creature is dealt as -1/-1 counters.
-    # Everything else about the damage (lifelink, events, prevention) is unchanged.
+    # 120.3–4. Apply prevention before producing damage results or events.
     def deal_damage_to_target!(target, damage)
-      if target.respond_to?(:use_shield_counter!) && damage.positive? && target.use_shield_counter!
-        nil
-      elsif target.creature? && source.respond_to?(:wither?) && source.wither?
-        target.add_counter(Counters::Minus1Minus1, amount: damage) if damage.positive?
+      return false unless damage.positive?
+      if target.respond_to?(:use_shield_counter!) && target.use_shield_counter!
+        return false unless damage_cant_be_prevented?
+      end
+
+      infect = source.respond_to?(:infect?) && source.infect?
+      if target.player? && infect
+        source.trigger_effect(:add_counter, counter_type: "poison", target: target, amount: damage)
+      elsif target.creature? && (infect || (source.respond_to?(:wither?) && source.wither?))
+        target.add_counter(Counters::Minus1Minus1, amount: damage)
       else
         target.take_damage(damage)
       end
+      if target.creature? && source.respond_to?(:deathtouch?) && source.deathtouch?
+        target.mark_for_death!
+      end
+      if source.respond_to?(:lifelink?) && source.lifelink?
+        game.record_lifelink!(source, controller, damage)
+      end
+      true
     end
 
     def multiple_targets?

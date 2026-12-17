@@ -2,7 +2,7 @@ module Magic
   module Permanents
     module Modifications
       # "It has '{2}, {T}, Sacrifice this artifact: You gain 3 life.'": an activated ability class added to one
-      # permanent (Supper for Spiders). Read by ContinuousEffects#calculate_activated_abililities.
+      # permanent (Supper for Spiders). Read by ContinuousEffects#operation_for.
       class GrantActivatedAbility < ContinuousEffect
         layer 6
 

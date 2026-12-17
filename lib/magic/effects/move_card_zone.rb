@@ -7,7 +7,12 @@ module Magic
         super(**args)
         @target = target
         @from = from
-        @to = to
+        @to = if to.hand? || to.library? || to.graveyard?
+          owner = target.owner
+          to.hand? ? owner.hand : (to.library? ? owner.library : owner.graveyard)
+        else
+          to
+        end
         @placement = placement
       end
 
@@ -16,6 +21,15 @@ module Magic
       end
 
       def resolve!
+        return if game.defer_departure?(self)
+
+        announce_departure!
+        commit_move!
+        announce_entry!
+      end
+
+      def announce_departure!
+        game.payment_transaction&.irreversible! if to.library? || (from&.library? && !to.stack?)
         if from
           game.notify!(
             Events::CardLeavingZoneTransition.new(
@@ -24,15 +38,18 @@ module Magic
               to: to
             )
           )
-
-          from.remove(target)
         end
+      end
 
+      def commit_move!
+        from&.remove(target)
         target.zone = to
         unless to.battlefield?
           to.add(target, placement)
         end
+      end
 
+      def announce_entry!
         game.notify!(
           Events::CardEnteredZone.new(
             target,

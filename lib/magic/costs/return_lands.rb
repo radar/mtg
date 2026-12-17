@@ -20,7 +20,7 @@ module Magic
           raise "Return exactly #{count} of: #{choices.map(&:name).join(', ')}"
         end
 
-        payment.each(&:return_to_hand)
+        Permanent.move_together(payment, &:return_to_hand)
       end
 
       def finalize!(_player)

@@ -80,6 +80,7 @@ RSpec.describe Magic::Game do
 
       game.notify!(Magic::Events::CombatDamageDealt.new(source: bear, target: p1, damage: 2))
 
+      game.settle!
       expect(game.monarch).to eq(p2)
     end
 

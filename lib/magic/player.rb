@@ -1,5 +1,6 @@
 module Magic
   class Player
+    prepend PaymentTransaction::Actions
     include Targetable
     extend Forwardable
 
@@ -27,6 +28,10 @@ module Magic
       life: 20
     )
       @name = name
+      @commanders = []
+      @command_casts = Hash.new(0)
+      @commander_damage = Hash.new(0)
+      @checked_commander_versions = {}
       @lost = false
       @library = Zones::Library.new(owner: self, items: library)
       @graveyard = graveyard
@@ -49,6 +54,9 @@ module Magic
 
     def prepare_action(action, **args, &block)
       action = action.new(player: self, game: game, **args)
+      if action.is_a?(Actions::Activation) && (reason = action.split_second_reason)
+        raise IllegalAction.new(action, reason)
+      end
       yield action if block_given?
       action
     end
@@ -67,7 +75,10 @@ module Magic
     end
 
     def cycle(card:, **args, &block)
-      action = prepare_action(Magic::Actions::Cycle, card: card, **args, &block)
+      action = prepare_action(Magic::Actions::Cycle, card: card, **args)
+      reason = game.priority_reason(action)
+      raise IllegalAction.new(action, reason) if reason
+      block.call(action) if block
       game.take_action(action)
     end
 
@@ -112,6 +123,8 @@ module Magic
       end
       # Activation restrictions are checked before any cost is paid, including those paid in the block (rule 602.5b):
       # exiling the source from the graveyard, say, must not make the ability fail its own "in your graveyard" check.
+      reason = game.priority_reason(action) || action.illegal_reason
+      raise IllegalAction.new(action, reason) if reason
       action.verify_requirements! if action.respond_to?(:verify_requirements!)
       yield action if block_given?
       action.pay_self_tap if action.has_cost?(Magic::Costs::SelfTap) && auto_tap
@@ -144,7 +157,10 @@ module Magic
     # @param mode [Symbol] How the spell is cast: `:flashback`, `:harmonize`, `:blitz`, `:evoked`, `:adventure`,
     #   `:alternative`, `:door` (a Room) or `:normal` (see `Actions::Cast.for_mode`)
     def cast_as(mode, card:, **args, &block)
-      action = prepare_cast(Magic::Actions::Cast.for_mode(mode), card: card, **args, &block)
+      action = prepare_cast(Magic::Actions::Cast.for_mode(mode), card: card, **args)
+      reason = game.priority_reason(action)
+      raise IllegalAction.new(action, reason) if reason
+      block.call(action) if block
       game.take_action(action)
       action
     end
@@ -251,7 +267,7 @@ module Magic
     end
 
     def gain_life(gain)
-      return unless can_gain_life?
+      return unless gain.positive? && can_gain_life?
 
       game.notify!(
         Events::LifeGain.new(
@@ -335,7 +351,13 @@ module Magic
       !protected_from?(source)
     end
 
-    # "You gain hexproof until end of turn" (Dawn's Truce): lasts through the turn it was granted on.
+    def expire_turn_effects!
+      @spell_cast_limit_turn = @improvise_turn = nil
+      @hexproof_on_turn = nil
+      @life_frozen_turn = nil
+      @mana_kept_until_eot.clear
+    end
+
     def gain_hexproof_until_end_of_turn!
       @hexproof_on_turn = game.current_turn.number
     end
@@ -749,8 +771,55 @@ module Magic
       permanents.sum { |permanent| permanent.devotion(color) }
     end
 
-    def add_commander(commander)
-      @commander = commander
+    attr_reader :commanders, :commander_damage
+
+    def add_commander(card, color: nil)
+      raise ArgumentError, "Commander must belong to this player" unless card.owner.equal?(self)
+
+      if color
+        raise ArgumentError, "Choose a Magic color" unless DeckValidator::COLORS.value?(color)
+        card.commander_color = color
+      end
+      @commanders << card unless commander_card?(card)
+      @commander ||= card
+    end
+
+    def controls_commander? = permanents.any?(&:commander?)
+
+    def commander_colors = @commander_colors || commanders.flat_map(&:color_identity).uniq
+
+    def commander_card?(card) = commanders.any? { _1.equal?(card) }
+
+    def prepare_commanders!(colors: nil)
+      @commander_colors = (colors || commander_colors).freeze
+      @starting_life = @life = 40
+      commanders.each do |card|
+        card.join_game(game)
+        library.remove(card)
+        game.command_zone.add(card)
+      end
+    end
+
+    def commander_tax(card) = 2 * @command_casts[card]
+
+    def record_command_cast!(card)
+      @command_casts[card] += 1
+    end
+
+    def return_commander?(card, destination)
+      game.commander? && commander_card?(card) &&
+        (!agent || agent.return_commander?(game, card, destination))
+    end
+
+    # 903.9a. Declining lasts until the next zone change, even across later turns.
+    def commander_returns
+      commanders.select do |card|
+        next unless card.zone&.graveyard? || card.zone&.exile?
+        next if @checked_commander_versions[card] == card.zone_version
+
+        @checked_commander_versions[card] = card.zone_version
+        return_commander?(card, card.zone)
+      end
     end
 
     def monarch?

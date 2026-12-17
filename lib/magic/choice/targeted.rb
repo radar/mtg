@@ -30,6 +30,8 @@ module Magic
         Magic::Targets::Choices.new(choices: choices, amount: choice_amount)
       end
 
+      def multiple_targets? = target_choices.max > 1
+
       def single_target?
         true
       end

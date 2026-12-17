@@ -111,10 +111,11 @@ module Magic
       def permits?(_use) = true
 
       def spent_on(use, player)
-        commander = player.commander
-        return unless commander && use.is_a?(Magic::Card) && use.creature?
+        return unless use.is_a?(Magic::Card) && use.creature?
 
-        shared = (use.types & commander.types).any? { |type| Magic::Types::Creatures.values.include?(type) }
+        shared = player.commanders.any? do |commander|
+          (use.types & commander.types).any? { |type| Magic::Types::Creatures.values.include?(type) }
+        end
         player.game.choices.add(Magic::Choice::Scry.new(actor: @source)) if shared
       end
     end

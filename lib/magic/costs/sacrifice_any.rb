@@ -17,7 +17,7 @@ module Magic
         payment = Array(payment).uniq
         raise "can only sacrifice nonland permanents you control" unless (payment - choices(player)).empty?
 
-        payment.each(&:sacrifice!)
+        Permanent.move_together(payment, &:sacrifice!)
         @sacrificed = payment
       end
 

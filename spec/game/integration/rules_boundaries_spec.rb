@@ -190,6 +190,26 @@ RSpec.describe "Combat priority and requirements" do
     expect { current_turn.finish_declarations! }.not_to raise_error
   end
 
+  it "locks attack costs before mana abilities and reverses a failed payment" do
+    forest = ResolvePermanent("Forest")
+    attacker = ResolvePermanent("Grizzly Bears")
+    source = ResolvePermanent("Grizzly Bears", owner: p2)
+    tax = Class.new(Magic::StaticAbility) do
+      def attack_tax_for(_attacker, _target) = 2
+    end
+    allow(source).to receive(:static_abilities).and_return([tax.new(source: source)])
+    skip_to_combat!
+    pass_round
+    p1.declare_attacker(attacker: attacker, target: p2)
+    p1.activate_ability(ability: forest.activated_abilities.first)
+    expect(forest).to be_tapped
+    allow(source).to receive(:static_abilities).and_return([])
+    expect { current_turn.finish_declarations! }.to raise_error(Magic::Game::CombatPhase::IllegalAttack)
+    expect(forest).not_to be_tapped
+    expect(p1.mana_pool[:green]).to eq(0)
+    expect(attacker).not_to be_tapped
+  end
+
   it "allows a lone attack requirement to yield to an attack restriction" do
     bear = ResolvePermanent("Grizzly Bears", owner: p1)
     allow(bear).to receive_messages(must_attack?: true, cant_attack_alone?: true)

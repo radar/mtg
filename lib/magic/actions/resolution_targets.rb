@@ -1,6 +1,24 @@
 module Magic
   module Actions
     module ResolutionTargets
+      # 707.10c. Unchanged slots keep the original object's identity,
+      # including a card that has since changed zones.
+      def copy_target_slots(original, selected)
+        versions = original.target_versions
+        @target_versions = selected.each_with_index.map do |target, index|
+          if target.equal?(original.targets[index])
+            versions[index]
+          elsif target.is_a?(Card)
+            target.zone_version
+          end
+        end
+        @targets = selected.dup
+      end
+
+      protected
+
+      def target_versions = @target_versions || []
+
       private
 
       # Cards reuse the same Ruby object across zones. A card returning to its

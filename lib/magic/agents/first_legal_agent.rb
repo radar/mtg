@@ -27,9 +27,25 @@ module Magic
       # shared query surface.
       def resolve_choice(game, choice)
         case choice
+        when Choice::SimultaneousSacrifice
+          return { sacrifices: choice.choices.first(choice.amount) }
+        when Choice::MayCopyTargets
+          return {}
+        when Choice::CopyTargets
+          return { targets: choice.original_targets }
         when Choice::Discard
           return { cards: choice.player.hand.cards.first(choice.amount) }
-        when Choice::OrderTriggers, Choice::LegendRule, Choice::TriggerTarget
+        when Choice::TriggerTarget
+          count = choice.target_choices.min
+          return { targets: count.times.map { choice.choices_for(_1).first } } if count > 1
+          return { target: choice.choices.first }
+        when Choice::TriggerMode
+          return choice.modes&.any? ? { mode: choice.modes.first } : {}
+        when Choice::Scry, Choice::Surveil
+          return { top: choice.choices.to_a }
+        when Choice::May
+          return {}
+        when Choice::OrderTriggers, Choice::LegendRule
           return { target: choice.choices.first }
         end
 

@@ -5,6 +5,8 @@ module Magic
     # "The owner of target spell or creature puts it on their choice of the top or bottom of their library." The
     # target's owner decides, so that player is the chooser.
     class OwnerTopOrBottom < Magic::Choice
+      def requires_original_player? = true
+
       attr_reader :target, :player
 
       def chooser = player

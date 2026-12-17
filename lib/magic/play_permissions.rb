@@ -15,11 +15,13 @@ module Magic
     # `linked_to`: a permanent that remembers its latest exiled card in `state[:linked_exile]`; the permission only holds
     # while that is still this card ("until you exile another card with this artifact").
     # `while_controlling`: a permanent the player must still control ("for as long as you control ~", Taster of Wares).
-    Permission = Data.define(:card, :player, :granted_on_turn, :this_turn, :free, :graveyard, :forever, :any_mana, :pay_life, :requires_type, :linked_to, :while_controlling) do
-      def initialize(graveyard: false, forever: false, any_mana: false, pay_life: false, requires_type: nil, linked_to: nil, while_controlling: nil, **args) = super
+    Permission = Data.define(:zone_version, :card, :player, :granted_on_turn, :this_turn, :free, :graveyard, :forever, :any_mana, :pay_life, :requires_type, :linked_to, :while_controlling) do
+      def initialize(zone_version: nil, graveyard: false, forever: false, any_mana: false, pay_life: false, requires_type: nil, linked_to: nil, while_controlling: nil, **args)
+        super(zone_version: zone_version || args.fetch(:card).zone_version, graveyard:, forever:, any_mana:, pay_life:, requires_type:, linked_to:, while_controlling:, **args)
+      end
 
       def permits?(game, card, player)
-        card.equal?(self.card) && player == self.player && (graveyard ? card.zone&.graveyard? : card.zone&.exile?) &&
+        card.equal?(self.card) && card.zone_version == zone_version && player == self.player && (graveyard ? card.zone&.graveyard? : card.zone&.exile?) &&
           !expired?(game) && requirement_met?(game)
       end
 
@@ -36,6 +38,14 @@ module Magic
         game.turns.any? do |turn|
           turn.active_player == player && turn.number > granted_on_turn && turn.number < game.current_turn.number
         end
+      end
+    end
+
+    def expire_turn_effects!
+      turn = @game.current_turn
+      @permissions.reject! do |permission|
+        permission.this_turn || (!permission.forever && turn.active_player == permission.player &&
+          turn.number > permission.granted_on_turn)
       end
     end
 
