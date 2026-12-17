@@ -27,7 +27,7 @@ module Magic
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def call
           create_token(token: Tokens::Food)
-          game.add_choice(PumpChoice.new(actor: actor))
+          game.reflexive_trigger!(PumpChoice.new(actor: actor))
         end
       end
 

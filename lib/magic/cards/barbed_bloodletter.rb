@@ -21,10 +21,7 @@ module Magic
       # "When this Equipment enters, attach it to target creature you control. That creature gains
       # wither until end of turn."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          choice = AttachChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = AttachChoice.new(actor:)
       end
 
       # "Equipped creature gets +1/+2."

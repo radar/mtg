@@ -26,9 +26,7 @@ module Magic
       end
 
       class EnteredTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(ShamanOfThePack::LifeLossChoice.new(actor: actor))
-        end
+        def target_choice = ShamanOfThePack::LifeLossChoice.new(actor: actor)
       end
 
       def etb_triggers = [EnteredTrigger]

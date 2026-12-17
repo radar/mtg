@@ -28,7 +28,7 @@ module Magic
         def decline!
           milled = controller.mill(3)
           damage = milled.sum(&:mana_value)
-          deal_damage damage, to: @opponent if damage.positive?
+          deal_damage damage, to: @opponent if damage.positive? && !@opponent.lost?
         end
       end
 
@@ -47,9 +47,7 @@ module Magic
       # "When this creature enters, target opponent may have you draw three cards. If the player doesn't, you mill three
       # cards, then this creature deals damage to that player equal to the total mana value of those cards."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(OpponentChoice.new(actor: actor))
-        end
+        def target_choice = OpponentChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

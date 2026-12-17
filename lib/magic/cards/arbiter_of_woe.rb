@@ -15,8 +15,36 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
+        class DiscardChoice < Magic::Choice::Discard
+          def initialize(trigger:, player:)
+            super(actor: trigger.actor, player: player)
+            @trigger = trigger
+          end
+
+          def chooser_departed! = @trigger.choose_discard
+
+          def resolve!(card: nil, cards: nil)
+            selected = cards || [card]
+            raise ArgumentError, "Choose one card in hand" unless selected.one? && player.hand.include?(selected.first)
+
+            @trigger.choose_discard(selected.first)
+          end
+        end
+
         def call
-          game.opponents(controller).each { |opponent| game.add_choice(Magic::Choice::Discard.new(player: opponent)) }
+          @pending = (game.turn_order - [controller]).select { _1.hand.any? }
+          @discards = []
+          choose_discard
+        end
+
+        def choose_discard(card = nil)
+          @discards << card if card
+          @pending.reject!(&:lost?)
+          if (player = @pending.shift)
+            return game.add_choice(DiscardChoice.new(trigger: self, player: player))
+          end
+
+          @discards.reject { _1.owner.lost? }.each { _1.discard!(by: controller) }
           game.opponents(controller).each { lose_life(_1, 2) }
           draw_card
           gain_life(2)

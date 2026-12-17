@@ -26,10 +26,7 @@ module Magic
       class BeginningOfCombatTrigger < TriggeredAbility
         def should_perform? = event.active_player == controller
 
-        def call
-          choice = PumpChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = PumpChoice.new(actor:)
       end
 
       def event_handlers = { Events::BeginningOfCombat => BeginningOfCombatTrigger }

@@ -34,9 +34,7 @@ module Magic
 
         def should_perform? = event.player == controller && !spell.creature?
 
-        def call
-          game.add_choice(UnblockableChoice.new(actor: actor))
-        end
+        def target_choice = UnblockableChoice.new(actor: actor)
       end
 
       def event_handlers

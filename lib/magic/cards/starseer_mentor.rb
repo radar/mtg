@@ -16,10 +16,12 @@ module Magic
           controllers_end_step? && (life_gained_by(controller).positive? || game.current_turn.life_lost_by_player(controller).positive?)
         end
 
-        def call
-          opponents.each do |opponent|
-            game.choices.add(Magic::Choice::LoseLifeUnless.new(actor: actor, player: opponent, life: 3, discard: true, sacrifice: true))
-          end
+        def target_choice = OpponentChoice.new(actor:)
+      end
+
+      class OpponentChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:)
+          game.choices.add(Magic::Choice::LoseLifeUnless.new(actor:, player: target, life: 3, discard: true, sacrifice: true))
         end
       end
 

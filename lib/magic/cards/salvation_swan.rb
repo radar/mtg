@@ -27,10 +27,7 @@ module Magic
 
         def should_perform? = under_your_control? && event.permanent.type?("Bird")
 
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::EnteredTheBattlefield => BirdEnters)

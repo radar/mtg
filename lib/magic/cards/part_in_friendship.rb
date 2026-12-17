@@ -10,11 +10,6 @@ module Magic
           you? && !event.permanent.token?
         end
 
-        # OncePerTurn tracks the event's permanent, which here is the creature that died: track this enchantment.
-        def triggered_this_turn? = actor.triggered_once_this_turn?(self.class)
-
-        def mark_triggered_this_turn! = actor.trigger_once_this_turn!(self.class)
-
         def call
           library = controller.library
           found = library.find { _1.type?("Creature") }

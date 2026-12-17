@@ -70,16 +70,17 @@ RSpec.describe Magic::Cards::GorbagOfMinasMorgul do
     expect(game.choices).to be_empty
   end
 
-  it "declining the mode (skip_choice!) after sacrificing gives nothing" do
+  it "asks for the mode as the reflexive trigger goes on the stack; skipping takes the first mode" do
     hand = p1.hand.cards.count
     deal_combat_damage(goblin)
     game.resolve_choice!
+    expect(game.choices.first).to be_a(Magic::Choice::TriggerMode)
     game.skip_choice!
     game.settle!
 
     expect(goblin.zone).to be_nil
     expect(treasures).to be_empty
-    expect(p1.hand.cards.count).to eq(hand)
+    expect(p1.hand.cards.count).to eq(hand + 1)
   end
 
   it "ignores creatures that are neither Goblins nor Orcs" do

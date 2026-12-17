@@ -34,13 +34,8 @@ module Magic
         private
 
         # Each Wombat grants its own copy of the ability (CR 113.2c), so the once-per-turn key includes the source.
-        def triggered_this_turn?
-          event.permanent.triggered_once_this_turn?([self.class, actor])
-        end
-
-        def mark_triggered_this_turn!
-          event.permanent.trigger_once_this_turn!([self.class, actor])
-        end
+        def holder = event.permanent
+        def key = [self.class, actor]
       end
 
       def activated_abilities = [AdaptAbility]

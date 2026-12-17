@@ -61,9 +61,7 @@ module Magic
           event.permanent == actor
         end
 
-        def call
-          game.add_choice(ExchangeChoice.new(actor: actor))
-        end
+        def target_choice = ExchangeChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

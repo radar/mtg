@@ -21,9 +21,7 @@ module Magic
       # "Eerie -- Whenever an enchantment you control enters and whenever you fully unlock a Room, put a +1/+1 counter
       # on target creature."
       class EerieTrigger < TriggeredAbility::Eerie
-        def call
-          game.add_choice(CounterChoice.new(actor: actor))
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       def event_handlers = EerieTrigger.handlers

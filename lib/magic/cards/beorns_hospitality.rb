@@ -23,10 +23,7 @@ module Magic
       class LandfallTrigger < TriggeredAbility::Landfall
         def should_perform? = you?
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       # "{5}{G}{G}: This enchantment becomes a Bear creature in addition to its other types and gains 'This creature's

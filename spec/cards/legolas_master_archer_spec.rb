@@ -65,7 +65,7 @@ RSpec.describe Magic::Cards::LegolasMasterArcher do
   context "when you cast a spell that targets a creature you don't control" do
     it "lets Legolas deal damage equal to its power to up to one target creature" do
       cast_bolt(angel)
-      expect(choice).to be_a(described_class::DamageChoice)
+      expect(choice).to be_a(Magic::Choice::TriggerTarget)
       expect(choice.choices).to contain_exactly(legolas, bears, angel)
       game.resolve_choice!(target: angel)
       game.stack.resolve!

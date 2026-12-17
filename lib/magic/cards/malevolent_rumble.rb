@@ -10,10 +10,11 @@ module Magic
         def resolve!(target: nil)
           super
           cards.each { _1.move_to_graveyard! unless _1.zone.hand? }
+          create_eldrazi_spawn
         end
 
         def decline!
-          cards.each(&:move_to_graveyard!)
+          resolve!
         end
       end
 
@@ -22,7 +23,6 @@ module Magic
         revealed = controller.library.cards.first(4)
         reveal_cards revealed
         game.add_choice(PickPermanent.new(actor: self, cards: revealed, filter: ->(card) { card.permanent? }))
-        create_eldrazi_spawn
       end
     end
   end

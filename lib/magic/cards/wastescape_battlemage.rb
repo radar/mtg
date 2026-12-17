@@ -47,20 +47,14 @@ module Magic
       class GreenKickerTrigger < TriggeredAbility::CastThisSpell
         def should_perform? = spell.kicker_cost.paid?(0)
 
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
       # "When you cast this spell, if it was kicked with its {1}{U} kicker, return target creature an opponent controls to its owner's hand."
       class BlueKickerTrigger < TriggeredAbility::CastThisSpell
         def should_perform? = spell.kicker_cost.paid?(1)
 
-        def call
-          choice = BounceChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = BounceChoice.new(actor: actor)
       end
 
       def cast_triggers = [GreenKickerTrigger, BlueKickerTrigger]

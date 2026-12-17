@@ -3,8 +3,8 @@ module Magic
     Meteorite = Artifact("Meteorite") do
       cost generic: 5
 
-      enters_the_battlefield do
-        game.choices.add(Meteorite::Choice.new(actor: actor))
+      enters_the_battlefield_targeting do
+        Meteorite::Choice.new(actor: actor)
       end
     end
 
@@ -13,6 +13,8 @@ module Magic
         def choices
           game.any_target
         end
+
+        def choice_amount = 1
 
         def resolve!(target:)
           actor.deal_damage(2, to: target)

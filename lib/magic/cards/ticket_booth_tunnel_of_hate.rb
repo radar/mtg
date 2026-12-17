@@ -34,9 +34,7 @@ module Magic
         class AttackTrigger < TriggeredAbility
           def should_perform? = event.active_player == controller && event.attacks.any?
 
-          def call
-            game.add_choice(DoubleStrikeChoice.new(actor: actor, attackers: event.attacks.map(&:attacker)))
-          end
+          def target_choice = DoubleStrikeChoice.new(actor: actor, attackers: event.attacks.map(&:attacker))
         end
 
         def event_handlers = { Events::FinalAttackersDeclared => AttackTrigger }

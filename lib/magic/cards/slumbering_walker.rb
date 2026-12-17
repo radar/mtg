@@ -31,8 +31,7 @@ module Magic
             return unless actor.counters.any?
 
             actor.remove_counter(counter_type: actor.counters.first.class)
-            choice = ReturnChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
+            game.reflexive_trigger!(ReturnChoice.new(actor: actor))
           end
         end
 

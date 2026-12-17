@@ -6,13 +6,7 @@ module Magic
     end
 
     class CollectiveInferno < Enchantment
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_type_choice(permanent) = Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: permanent)
 
       # Double all damage that sources you control of the chosen type would deal.
       def replacement_effects = ReplacementEffect::ChosenTypeDamageDoubler.registrations

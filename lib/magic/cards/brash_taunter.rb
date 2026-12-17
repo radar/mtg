@@ -9,15 +9,11 @@ module Magic
     end
 
     class BrashTaunter < Creature
-      class OpponentDamageChoice < Magic::Choice::Targeted
+      class OpponentDamageChoice < Magic::Choice::TargetOpponent
         def initialize(actor:, damage:)
           @damage = damage
           super(actor: actor)
         end
-
-        def choices = actor.opponents
-
-        def choice_amount = 1
 
         def resolve!(target:)
           deal_damage(@damage, to: target)
@@ -27,9 +23,7 @@ module Magic
       class DamageDealtTrigger < TriggeredAbility
         def should_perform? = event.target == actor
 
-        def call
-          game.add_choice(OpponentDamageChoice.new(actor: actor, damage: event.damage))
-        end
+        def target_choice = OpponentDamageChoice.new(actor:, damage: event.damage)
       end
 
       class FightAbility < ActivatedAbility

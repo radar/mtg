@@ -20,14 +20,16 @@ module Magic
         end
 
         def resolve!(choices:)
+          raise ArgumentError, "Choose distinct lands from the top twenty" unless choices.uniq == choices && (choices - @lands.to_a).empty?
+
           choices.each { |card| card.resolve!(enters_tapped: true) }
           controller.shuffle!
+          gain_life(8)
         end
       end
 
       def resolve!
         game.choices.add(LandsChoice.new(actor: self))
-        gain_life(8)
         super
       end
     end

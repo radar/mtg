@@ -22,9 +22,9 @@ module Magic
         end
 
         class ForageChoice < Magic::Choice::Forage
+          # "When you do" is a reflexive trigger (603.12): its target is chosen as it goes on the stack.
           def after_forage
-            choice = ReturnChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
+            game.reflexive_trigger!(ReturnChoice.new(actor: actor))
           end
         end
 

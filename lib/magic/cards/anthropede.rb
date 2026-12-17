@@ -48,8 +48,8 @@ module Magic
             return
           end
 
-          destroy = DestroyRoomChoice.new(actor: actor)
-          game.add_choice(destroy) if destroy.choices.any?
+          # "When you do" is a reflexive trigger (603.12): its target is chosen as it goes on the stack.
+          game.reflexive_trigger!(DestroyRoomChoice.new(actor: actor))
         end
       end
 

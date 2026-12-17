@@ -30,7 +30,7 @@ RSpec.describe Magic::Cards::StriderRangerOfTheNorth do
     before { play_land! }
 
     it "asks for a target creature" do
-      expect(choice).to be_a(described_class::PumpChoice)
+      expect(choice).to be_a(Magic::Choice::TriggerTarget)
       expect(choice.choices).to contain_exactly(strider, bears, keybearer)
     end
 

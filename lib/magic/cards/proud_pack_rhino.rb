@@ -10,6 +10,8 @@ module Magic
     class ProudPackRhino < Creature
       # When this creature enters, choose one — put a shield counter on target permanent; or proliferate.
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
+        include TriggeredAbility::Modal
+
         class ShieldChoice < Magic::Choice::Targeted
           def choices = battlefield.permanents
 
@@ -30,21 +32,17 @@ module Magic
             }
           end
 
+          # The shield mode's target is announced with the mode; the ShieldChoice adds the counter on resolution.
+          def target_choice_for(mode) = (ShieldChoice.new(actor:) if mode == :shield)
+
           def resolve!(mode:)
-            case mode
-            when :shield
-              game.add_choice(ShieldChoice.new(actor: actor))
-            when :proliferate
-              proliferate
-            else
-              raise "Invalid mode chosen for Proud Pack-Rhino: #{mode}"
-            end
+            raise "Invalid mode chosen for Proud Pack-Rhino: #{mode}" unless mode == :proliferate
+
+            proliferate
           end
         end
 
-        def call
-          game.add_choice(ModeChoice.new(actor: actor))
-        end
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

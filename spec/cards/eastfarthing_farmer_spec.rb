@@ -70,13 +70,12 @@ RSpec.describe Magic::Cards::EastfarthingFarmer do
       expect(bears.power).to eq(2)
     end
 
-    it "gives nothing when the choice is declined" do
+    it "requires a target: the reflexive trigger (603.12) can't be declined" do
       ResolvePermanent("Eastfarthing Farmer", owner: p1)
       game.settle!
-      game.skip_choice!
-      game.settle!
 
-      expect(bears.power).to eq(2)
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
+      expect(game.choices.first.target_choices.min).to eq(1)
     end
   end
 end

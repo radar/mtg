@@ -32,6 +32,7 @@ RSpec.describe Magic::Cards::WakerOfWaves do
 
     def activate
       p1.cycle(card: waker) { |a| a.pay_mana(generic: { blue: 1 }, blue: 1) }
+      game.stack.resolve!
     end
 
     it "looks at the top two cards, putting one in hand and the other in the graveyard" do

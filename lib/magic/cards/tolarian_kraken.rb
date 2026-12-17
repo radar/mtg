@@ -8,24 +8,42 @@ module Magic
     end
 
     class TolarianKraken < Creature
-      # "When you do, you may tap or untap target creature." Declining is `game.skip_choice!`; answer with
-      # `resolve_choice!(target:, untap: true)` to untap (the default taps).
+      # "When you do, you may tap or untap target creature." The target is chosen as the reflexive trigger goes on the
+      # stack (603.12). Tapping or untapping is decided on resolution: answer `resolve_choice!(action: :tap)` or
+      # `(action: :untap)`. Declining is `game.skip_choice!`.
       class TapOrUntapChoice < Magic::Choice::Targeted
         def choices = battlefield.creatures
 
         def choice_amount = 1
 
-        def resolve!(target:, untap: false)
-          untap ? target.untap! : target.tap!
+        def resolve!(target:)
+          game.add_choice(ActionChoice.new(actor:, target:))
         end
+      end
+
+      class ActionChoice < Magic::Choice
+        def initialize(actor:, target:)
+          super(actor:)
+          @target = target
+        end
+
+        def prompt = "Tap or untap #{@target.name}?"
+        def choices = %i[tap untap]
+
+        def resolve!(action:)
+          raise ArgumentError, "Choose :tap or :untap" unless choices.include?(action)
+
+          action == :untap ? @target.untap! : @target.tap!
+        end
+
+        def decline! = nil
       end
 
       # "Whenever you draw a card, you may pay {1}."
       class PayChoice < Magic::Choice::PayMana
         def resolve!(**args)
           super(**args)
-          choice = TapOrUntapChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(TapOrUntapChoice.new(actor:))
         end
       end
 

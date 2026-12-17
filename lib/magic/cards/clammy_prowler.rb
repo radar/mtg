@@ -22,10 +22,7 @@ module Magic
       class AttacksTrigger < TriggeredAbility
         def should_perform? = event.attacks.any? { _1.attacker == actor }
 
-        def call
-          choice = UnblockableChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = UnblockableChoice.new(actor:)
       end
 
       def event_handlers = super.merge({ Events::FinalAttackersDeclared => AttacksTrigger }) { |_, old, new| [*old, *new] }

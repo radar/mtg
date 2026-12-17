@@ -110,13 +110,11 @@ RSpec.describe Magic::Cards::BillFernyBreeSwindler do
       expect(game.choices.last.choices).not_to include(theirs, blocker)
     end
 
-    it "gives nothing when the Horse choice is skipped" do
+    it "announces the Horse as a required target with the mode (700.2b, 603.3d)" do
       game.resolve_choice!(mode: described_class::ModeChoice::HORSE)
-      game.skip_choice!
-      game.settle!
 
-      expect(horse.controller).to eq(p1)
-      expect(bill.attacking?).to be(true)
+      expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
+      expect(game.choices.last.target_choices.min).to eq(1)
       expect(treasures).to be_empty
     end
   end

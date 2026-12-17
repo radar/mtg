@@ -36,8 +36,7 @@ module Magic
           return unless target
 
           # An exiled token ceases to exist, so there is nothing to return later.
-          actor.exiled_cards << target.card unless target.token?
-          exile_target target
+          actor.exile_until_leaves!(target)
         end
       end
 
@@ -57,14 +56,8 @@ module Magic
         end
       end
 
-      # "...until this Saga leaves the battlefield": the exiled permanents return under their owners' control.
-      class LeavesTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          actor.exiled_cards.each { |card| card.return_to_battlefield! if card.zone&.exile? }
-        end
-      end
-
-      def ltb_triggers = [LeavesTrigger]
+      # "...until this Saga leaves the battlefield": `Permanent#exile_until_leaves!` returns the permanents under their
+      # owners' control as the Saga leaves.
 
       def chapters
         [ExileChapter, ExileChapter, Chapter3]

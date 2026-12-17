@@ -51,8 +51,10 @@ RSpec.describe Magic::Cards::AshlingFlameDancer do
     Magic::CopyEffect.resolve_with_choice!(actor: Card("Shock", owner: p1), receiver: Card("Shock", owner: p1), targets: [p2])
     game.settle!
 
-    expect(game.current_turn.events.any? { _1.is_a?(Magic::Events::SpellCopied) }).to be(true)
+    # 707.10c puts the copy on the stack once its targets have been decided.
+    expect(copied_events).to be_empty
     game.skip_choice!
+    expect(copied_events.size).to eq(1)
     game.settle!
     game.stack.resolve!
 

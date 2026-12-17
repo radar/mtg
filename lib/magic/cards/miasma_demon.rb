@@ -20,8 +20,8 @@ module Magic
 
         def choice_amount = 0..@amount
 
-        def resolve!(targets:)
-          targets.first(@amount).each do |target|
+        def resolve!(targets: nil, target: nil)
+          Array(targets || target).first(@amount).each do |target|
             pump(target, -2, -2)
           end
         end
@@ -43,8 +43,7 @@ module Magic
           cards.each(&:move_to_graveyard!)
           return if cards.empty?
 
-          shrink = ShrinkChoice.new(actor: actor, amount: cards.count)
-          game.add_choice(shrink) if shrink.choices.any?
+          game.reflexive_trigger!(ShrinkChoice.new(actor: actor, amount: cards.count))
         end
 
         def decline! = nil

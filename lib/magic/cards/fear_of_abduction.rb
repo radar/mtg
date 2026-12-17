@@ -29,10 +29,7 @@ module Magic
           event.permanent == actor
         end
 
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
       # "When this creature leaves the battlefield, put each card exiled with it into its owner's hand."

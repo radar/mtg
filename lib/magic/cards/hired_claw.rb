@@ -12,9 +12,11 @@ module Magic
       class AttackTrigger < TriggeredAbility::YouAttack
         def should_perform? = super && attackers.any? { _1.type?("Lizard") }
 
-        def call
-          opponents.each { |opponent| deal_damage(1, to: opponent) }
-        end
+        def target_choice = PingChoice.new(actor:)
+      end
+
+      class PingChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:) = deal_damage(1, to: target)
       end
 
       def event_handlers = super.merge(AttackTrigger.handlers)

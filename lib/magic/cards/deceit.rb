@@ -22,10 +22,7 @@ module Magic
       class BlueTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:blue, 2)
 
-        def call
-          choice = BounceChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = BounceChoice.new(actor:)
       end
 
       # "... You choose a nonland card from it. That player discards that card."
@@ -57,9 +54,7 @@ module Magic
       class BlackTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:black, 2)
 
-        def call
-          game.add_choice(OpponentChoice.new(actor:))
-        end
+        def target_choice = OpponentChoice.new(actor:)
       end
 
       def etb_triggers = [BlueTrigger, BlackTrigger]

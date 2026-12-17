@@ -107,6 +107,7 @@ RSpec.describe Magic::Cards::JoltedAwake do
       top = p1.library.first
 
       p1.cycle(card: spell) { |a| a.pay_mana(generic: { white: 2 }) }
+      game.stack.resolve!
 
       expect(spell.zone).to be_graveyard
       expect(p1.hand).to include(top)

@@ -27,26 +27,38 @@ module Magic
 
     class HydroelectricSpecimen < Creature
       # "When this creature enters, you may change the target of target instant or sorcery spell with a single
-      # target to this creature." The new target must be legal for the spell.
+      # target to this creature." The spell is the target, announced as the trigger goes on the stack (603.3d).
+      # Changing its target is decided on resolution (`resolve_choice!` or `skip_choice!`), and the new target must be
+      # legal for the spell then.
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         class RetargetChoice < Magic::Choice::Targeted
           def choices
             game.stack.spells.select do |spell|
-              (spell.card.instant? || spell.card.sorcery?) && spell.targets.size == 1 && spell.can_target?(actor)
+              (spell.card.instant? || spell.card.sorcery?) && spell.targets.size == 1
             end
           end
 
-          def choice_amount = 0..1
+          def choice_amount = 1
 
           def resolve!(target:)
-            target.targeting(actor)
+            game.add_choice(MayRetarget.new(actor:, spell: target)) if target.can_target?(actor)
           end
         end
 
-        def call
-          choice = RetargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
+        class MayRetarget < Magic::Choice::May
+          def initialize(actor:, spell:)
+            super(actor:)
+            @spell = spell
+          end
+
+          def prompt = "Change the target of #{@spell.card.name} to #{actor.name}?"
+
+          def resolve!
+            @spell.targeting(actor)
+          end
         end
+
+        def target_choice = RetargetChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

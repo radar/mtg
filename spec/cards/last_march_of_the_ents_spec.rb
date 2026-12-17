@@ -37,6 +37,7 @@ RSpec.describe Magic::Cards::LastMarchOfTheEnts do
     game.stack.resolve!
     game.settle!
 
+    game.skip_choice!
     expect(march.zone).to eq(p1.graveyard)
     expect(p1.hand.count).to eq(hand + 2)
   end

@@ -25,9 +25,7 @@ module Magic
 
       # "When this creature enters..."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(DamageChoice.new(actor: actor))
-        end
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       # "...whenever an opponent draws a card except the first one they draw in each of their draw steps..."
@@ -36,9 +34,7 @@ module Magic
           event.player != controller && !first_draw_of_draw_step?
         end
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor))
-        end
+        def target_choice = DamageChoice.new(actor: actor)
 
         private
 

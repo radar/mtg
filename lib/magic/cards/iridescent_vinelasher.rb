@@ -13,9 +13,11 @@ module Magic
       class LandfallTrigger < TriggeredAbility::Landfall
         def should_perform? = you?
 
-        def call
-          opponents.each { |opponent| deal_damage(1, to: opponent) }
-        end
+        def target_choice = PingChoice.new(actor:)
+      end
+
+      class PingChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:) = deal_damage(1, to: target)
       end
 
       def event_handlers = super.merge(Events::Landfall => LandfallTrigger)

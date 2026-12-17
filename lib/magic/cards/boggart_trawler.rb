@@ -39,9 +39,7 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(ExileGraveyardChoice.new(actor: actor))
-        end
+        def target_choice = ExileGraveyardChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

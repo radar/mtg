@@ -18,6 +18,11 @@ module Magic
 
           targets.each { |card| actor.exile_with_this!(card) }
           controller.shuffle!
+          gain_life(2)
+        end
+
+        def decline!
+          resolve!(targets: [])
         end
       end
 
@@ -37,7 +42,7 @@ module Magic
       # "Whenever you attack this turn, target creature you control gets +1/+1 until end of turn for each Plains you
       # control." A game-level listener (the Saga is sacrificed once this chapter resolves) that removes itself at the
       # end of the turn.
-      class AttackListener
+      class AttackTrigger < TriggeredAbility
         class PumpChoice < Magic::Choice::Targeted
           def choices = controller.creatures
 
@@ -49,29 +54,13 @@ module Magic
           end
         end
 
-        def initialize(game:, saga:)
-          @game = game
-          @saga = saga
-          @controller = saga.controller
-        end
-
-        def receive_event(event)
-          case event
-          when Events::FinalAttackersDeclared
-            return unless event.active_player == @controller && event.attacks.any?
-
-            choice = PumpChoice.new(actor: @saga)
-            @game.add_choice(choice) if choice.choices.any?
-          when Events::BeginningOfEndStep
-            @game.unsubscribe(self)
-          end
-        end
+        def should_perform? = event.active_player == controller && event.attacks.any?
+        def target_choice = PumpChoice.new(actor: actor)
       end
 
       class Chapter1 < Saga::ChapterAbility
         def resolve!
           actor.game.add_choice(ExilePlainsChoice.new(actor: actor))
-          actor.controller.gain_life(2)
         end
       end
 
@@ -87,7 +76,7 @@ module Magic
 
       class Chapter4 < Saga::ChapterAbility
         def resolve!
-          actor.game.subscribe(AttackListener.new(game: actor.game, saga: actor))
+          actor.game.add_delayed_trigger(source: actor, event_class: Events::FinalAttackersDeclared, trigger_class: AttackTrigger)
         end
       end
 

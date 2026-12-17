@@ -68,6 +68,7 @@ RSpec.describe "Talent Class enchantments" do
       game.settle!
       before = p2.library.count
       game.resolve_choice!(target: p2)
+      game.settle!
 
       expect(p2.library.count).to eq(before - 2)
     end
@@ -80,7 +81,7 @@ RSpec.describe "Talent Class enchantments" do
       game.resolve_choice!
       game.resolve_choice!(permanents: sacrifices)
       game.settle!
-      game.resolve_choice!(target: p2) while game.choices.first.is_a?(Magic::Cards::ScavengersTalent::SacrificeTrigger::MillChoice)
+      game.resolve_choice!(target: p2) while game.choices.first.is_a?(Magic::Choice::TriggerTarget)
       game.resolve_choice!(target: dead) if game.choices.any?
       returned = p1.creatures.find { _1.name == "Nettle Guard" }
 
@@ -199,9 +200,24 @@ RSpec.describe "Talent Class enchantments" do
       mine = ResolvePermanent("Nettle Guard", owner: p1)
       theirs = bear(owner: p2)
       talent("Hunter's Talent")
+      # Both targets are announced as the trigger goes on the stack (603.3d).
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
+      game.resolve_choice!(targets: [mine, theirs])
+      game.settle!
 
       expect(theirs.zone).to be_nil
       expect(mine.damage).to eq(0)
+    end
+
+    it "deals no damage when its creature target is gone on resolution (608.2b)" do
+      mine = ResolvePermanent("Nettle Guard", owner: p1)
+      theirs = bear(owner: p2)
+      talent("Hunter's Talent")
+      game.resolve_choice!(targets: [mine, theirs])
+      mine.destroy!
+      game.settle!
+
+      expect(theirs.zone).to be_battlefield
     end
 
     it "level 2 gives an attacking creature +1/+0 and trample whenever you attack" do

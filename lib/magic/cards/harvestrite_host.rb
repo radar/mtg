@@ -27,9 +27,7 @@ module Magic
 
         def should_perform? = under_your_control? && event.permanent.type?("Rabbit")
 
-        def call
-          game.add_choice(PumpChoice.new(actor: actor))
-        end
+        def target_choice = PumpChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::EnteredTheBattlefield => RabbitEnters)

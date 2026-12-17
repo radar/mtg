@@ -23,9 +23,12 @@ module Magic
           game.opponents(controller).flat_map { |opponent| opponent.permanents.nonland }.reject(&:token?).select { _1.mana_value <= 4 }
         end
 
-        def choice_amount = 1
+        def choice_amount = 0..1
 
-        def resolve!(target:)
+        def resolve!(target: nil, targets: nil)
+          target ||= Array(targets).first
+          return unless target
+
           card = target.card
           game.add_effect(Effects::ExilePermanent.new(source: actor, target: target))
           actor.exiled_cards << card
@@ -37,10 +40,7 @@ module Magic
           event.permanent == actor
         end
 
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.choices.add(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
       # "When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature

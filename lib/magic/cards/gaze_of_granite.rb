@@ -5,9 +5,7 @@ module Magic
       cost x: 1, black: 2, green: 1
 
       def resolve!(value_for_x:)
-        battlefield.permanents.reject(&:land?).select { |permanent| permanent.mana_value <= value_for_x }.each do |permanent|
-          destroy(permanent)
-        end
+        Permanent.move_together(battlefield.permanents.reject(&:land?).select { |permanent| permanent.mana_value <= value_for_x }) { destroy(_1) }
       end
     end
   end

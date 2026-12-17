@@ -33,7 +33,8 @@ RSpec.describe Magic::Cards::ScrabblingSkullcrab do
     expect(p2.graveyard.cards.count).to eq(2)
 
     eerie_fully_unlock_room!(room)
-    expect(game.choices.last).to be_a(described_class::MillChoice)
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
+    expect { game.resolve_choice!(target: p2) }.to change { p2.graveyard.count }.by(2)
   end
 
   it "does nothing when an enchantment enters under your opponent's control" do

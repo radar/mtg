@@ -21,9 +21,7 @@ module Magic
 
       # "When this creature enters, target creature gains flying until end of turn."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(GrantChoice.new(actor:))
-        end
+        def target_choice = GrantChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

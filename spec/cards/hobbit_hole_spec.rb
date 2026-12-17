@@ -29,6 +29,7 @@ RSpec.describe Magic::Cards::HobbitHole do
     p1.library.add(halfling)
     p1.add_mana(colorless: 4)
     p1.cycle(card:) { _1.pay_mana(generic: { colorless: 4 }) }
+    game.stack.resolve!
     game.choices.last.resolve!(targets: [halfling])
 
     expect(card.zone).to be_graveyard

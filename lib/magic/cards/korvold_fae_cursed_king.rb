@@ -5,11 +5,12 @@ module Magic
       cost generic: 2, black: 1, red: 1, green: 1
       power 4
       toughness 4
-      keywords :flying, :trample
+      keywords :flying
     end
 
     class KorvoldFaeCursedKing < Creature
       class SacrificeChoice < Magic::Choice::Targeted
+        def targets? = false
         def prompt = "Sacrifice another permanent."
 
         def choice_amount = 1
@@ -36,8 +37,10 @@ module Magic
       end
 
       class PermanentSacrificedTrigger < TriggeredAbility
+        def should_perform? = event.permanent.controller == controller
+
         def call
-          actor.add_counter("+1/+1")
+          actor.add_counter("+1/+1") if actor.zone&.battlefield?
           controller.draw!
         end
       end

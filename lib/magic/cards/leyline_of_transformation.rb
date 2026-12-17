@@ -11,15 +11,7 @@ module Magic
         def prompt = "Choose a creature type."
       end
 
-      class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def should_perform?
-          event.permanent == actor
-        end
-
-        def call
-          game.add_choice(TypeChoice.new(actor: actor))
-        end
-      end
+      def entry_type_choice(permanent) = TypeChoice.new(actor: permanent)
 
       # "Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you
       # control and creature cards you own that aren't on the battlefield."
@@ -34,7 +26,6 @@ module Magic
         end
       end
 
-      def etb_triggers = [EntersTrigger]
       def static_abilities = [ChosenTypeGrant]
     end
   end

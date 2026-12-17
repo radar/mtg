@@ -43,9 +43,9 @@ module Magic
       end
 
       class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(ModeChoice.new(actor: actor))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def etb_triggers = [ETB]

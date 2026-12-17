@@ -20,25 +20,28 @@ module Magic
 
         def choices = battlefield.controlled_by(opponent).creatures.to_a
 
-        def choice_amount = 1
+        def choice_amount = 0..1
 
         def optional? = true
 
-        def resolve!(target:)
-          add_counter("-1/-1", to: target)
+        # The whole ability resolves here: the life loss, then the counter on the target if one was chosen.
+        def resolve!(target: nil, targets: nil)
+          lose_life opponent, 1
+          target ||= Array(targets).first
+          add_counter("-1/-1", to: target) if target
         end
+
+        # No target was chosen: the opponent still loses 1 life.
+        def decline! = resolve!
       end
 
       # "At the beginning of each opponent's upkeep, they lose 1 life and you put a -1/-1 counter on up to one target
-      # creature they control."
+      # creature they control." The target is announced as the trigger goes on the stack (603.3d). If a chosen target
+      # is illegal on resolution, the ability does nothing at all (608.2b).
       class UpkeepTrigger < TriggeredAbility
         def should_perform? = opponents.include?(event.player)
 
-        def call
-          lose_life event.player, 1
-          choice = TargetChoice.new(actor: actor, opponent: event.player)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor, opponent: event.player)
       end
 
       def event_handlers = { Events::BeginningOfUpkeep => UpkeepTrigger }

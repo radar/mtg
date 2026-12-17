@@ -26,10 +26,7 @@ module Magic
       class GreenTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:green, 2)
 
-        def call
-          choice = ExileChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor:)
       end
 
       # "When this creature enters, if {U}{U} was spent to cast it, draw two cards, then discard a

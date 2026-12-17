@@ -17,6 +17,12 @@ module Magic
           event.permanent.untap!
           add_counter("+1/+1", to: event.permanent)
         end
+
+        private
+
+        # Each Elf has its own granted copy, and each Dionus grants its own (CR 113.2c).
+        def holder = event.permanent
+        def key = [self.class, actor]
       end
 
       def event_handlers

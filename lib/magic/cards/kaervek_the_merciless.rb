@@ -31,9 +31,7 @@ module Magic
       class SpellCastTrigger < TriggeredAbility::SpellCast
         def should_perform? = opponents.include?(event.player) && event.spell.mana_value.positive?
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor, amount: event.spell.mana_value))
-        end
+        def target_choice = DamageChoice.new(actor: actor, amount: event.spell.mana_value)
       end
 
       def event_handlers = { Events::SpellCast => SpellCastTrigger }

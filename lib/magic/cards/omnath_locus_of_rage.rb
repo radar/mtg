@@ -40,9 +40,7 @@ module Magic
           event.permanent.controller == controller && event.permanent.any_type?(T::Creature, T::Creatures["Elemental"])
         end
 
-        def call
-          game.add_choice(DeathChoice.new(actor: actor))
-        end
+        def target_choice = DeathChoice.new(actor: actor)
       end
 
       def event_handlers

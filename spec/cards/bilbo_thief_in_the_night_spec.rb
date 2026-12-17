@@ -70,6 +70,7 @@ RSpec.describe Magic::Cards::BilboThiefInTheNight do
       game.stack.resolve!
       game.settle!
 
+      game.resolve_choice!(top: [p1.library.first])
       expect(game.exile.cards).to include(opt)
       expect(p1.graveyard.cards).not_to include(opt)
     end

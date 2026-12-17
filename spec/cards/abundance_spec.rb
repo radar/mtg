@@ -52,6 +52,7 @@ RSpec.describe Magic::Cards::Abundance do
     game.make_monarch!(p1)
     game.notify!(Magic::Events::BeginningOfEndStep.new(active_player: p1))
 
+    game.settle!
     expect(game.choices.last).to be_a(described_class::Choice)
   end
 

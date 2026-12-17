@@ -20,9 +20,7 @@ module Magic
 
       # "When this creature enters, target creature gets +4/+0 until end of turn."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(PumpChoice.new(actor:))
-        end
+        def target_choice = PumpChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

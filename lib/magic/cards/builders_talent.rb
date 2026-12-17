@@ -39,10 +39,7 @@ module Magic
           actor.level >= 2 && event.permanent.controller == controller && !event.permanent.creature? && !event.permanent.land?
         end
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       # Level 3: When this Class becomes level 3, return target noncreature, nonland permanent card from
@@ -60,10 +57,7 @@ module Magic
 
         def should_perform? = event.permanent == actor && event.level == 3
 
-        def call
-          choice = ReturnChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor: actor)
       end
 
       def event_handlers

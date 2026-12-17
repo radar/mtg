@@ -24,8 +24,7 @@ module Magic
 
         def call
           controller.mill(3)
-          choice = ShrinkChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(ShrinkChoice.new(actor: actor))
         end
       end
 

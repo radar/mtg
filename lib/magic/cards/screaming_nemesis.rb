@@ -34,9 +34,7 @@ module Magic
           event.target == actor && event.damage.positive?
         end
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor, damage: event.damage))
-        end
+        def target_choice = DamageChoice.new(actor: actor, damage: event.damage)
       end
 
       def event_handlers = { Events::DamageDealt => DamageTrigger }

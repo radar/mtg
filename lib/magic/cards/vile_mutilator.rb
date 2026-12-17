@@ -17,31 +17,27 @@ module Magic
 
       # "When this creature enters, each opponent sacrifices a nontoken enchantment of their choice,
       # then sacrifices a nontoken creature of their choice."
-      class SacrificeChoice < Magic::Choice::Targeted
-        def initialize(actor:, player:, type:)
-          @player = player
+      # Each opponent chooses in turn order, then the chosen enchantments are sacrificed together (101.4). The
+      # creatures follow the same way once the enchantments are gone.
+      class SacrificeChoice < Magic::Choice::SimultaneousSacrifice
+        def initialize(type: "Enchantment", **args)
           @type = type
-          super(actor: actor)
+          super(**args)
         end
 
-        def choices = battlefield.controlled_by(@player).by_any_type(@type).nontoken
+        def prompt = "Sacrifice a nontoken #{@type.downcase}."
+        def choices = battlefield.controlled_by(player).by_any_type(@type).nontoken
 
-        def choice_amount = 1
+        def after_sacrifices
+          return unless @type == "Enchantment"
 
-        def resolve!(target:)
-          target.sacrifice!
+          self.class.new(actor:, players: game.opponents(actor.controller), type: "Creature").advance!
         end
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def call
-          game.opponents(controller).each do |opponent|
-            # Pending choices are asked last-in first-out, so queue the creature first.
-            %w[Creature Enchantment].each do |type|
-              choice = SacrificeChoice.new(actor:, player: opponent, type:)
-              game.add_choice(choice) if choice.choices.any?
-            end
-          end
+          SacrificeChoice.new(actor:, players: game.opponents(controller)).advance!
         end
       end
 

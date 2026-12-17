@@ -36,9 +36,7 @@ module Magic
           you? && game.current_turn.events.count { |e| e.is_a?(Events::CardDraw) && e.player == event.player } == 2
         end
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def static_abilities = [GraveyardPower]

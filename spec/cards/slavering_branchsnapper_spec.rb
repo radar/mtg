@@ -20,6 +20,7 @@ RSpec.describe Magic::Cards::SlaveringBranchsnapper do
     p1.library.add(forest)
     p1.add_mana(green: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { green: 2 }) }
+    game.stack.resolve!
 
     expect(card.zone).to be_graveyard
     choice = game.choices.last

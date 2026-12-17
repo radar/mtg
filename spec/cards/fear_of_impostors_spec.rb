@@ -12,7 +12,7 @@ RSpec.describe Magic::Cards::FearOfImpostors do
   def opponent_casts(name)
     card = Card(name, owner: p2).tap { p2.hand.add(_1) }
     p2.add_mana(red: 1)
-    [card, p2.cast(card: card) { _1.pay_mana(red: 1) }]
+    [card, p2.cast(card: card) { _1.pay_mana(red: 1).targeting(p1) }]
   end
 
   def flash_in_impostors

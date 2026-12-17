@@ -7,13 +7,7 @@ module Magic
     class DawnBlessedPennant < Artifact
       TYPES = %w[Elemental Elf Faerie Giant Goblin Kithkin Merfolk Treefolk].freeze
 
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor, options: TYPES))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_type_choice(permanent) = Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: permanent, options: TYPES)
 
       # Whenever a permanent you control of the chosen type enters, you gain 1 life.
       class PermanentEnteredTrigger < TriggeredAbility::EnterTheBattlefield

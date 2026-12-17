@@ -7,13 +7,10 @@ module Magic
       power 2
       toughness 1
 
-      class Choice < Magic::Choice
-        def choices
-          Magic::Targets::Choices.new(
-            choices: game.battlefield.by_any_type(T::Creature).controlled_by(owner),
-            amount: 1
-          )
-        end
+      # "put a +1/+1 counter on target creature you control"
+      class Choice < Magic::Choice::Targeted
+        def choices = game.battlefield.by_any_type(T::Creature).controlled_by(controller)
+        def choice_amount = 1
 
         def resolve!(target:)
           actor.trigger_effect(
@@ -25,8 +22,8 @@ module Magic
         end
       end
 
-      enters_the_battlefield do
-        game.choices.add(Choice.new(actor: actor))
+      enters_the_battlefield_targeting do
+        Choice.new(actor: actor)
       end
 
       class TrampleAddition < Abilities::Static::KeywordGrant

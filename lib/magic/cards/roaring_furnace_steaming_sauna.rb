@@ -18,10 +18,7 @@ module Magic
         # "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an
         # opponent controls."
         class UnlockedTrigger < Room::UnlockTrigger
-          def call
-            choice = DamageChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = DamageChoice.new(actor: actor)
         end
 
         def unlock_triggers = [UnlockedTrigger]

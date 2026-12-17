@@ -22,32 +22,33 @@ module Magic
         def choices = opponent.hand.cards.reject { |card| card.creature? || card.land? }
         def choice_amount = 1
 
+        # A choice from the revealed hand, not a target.
+        def targets? = false
+
         def resolve!(target:)
-          exile_target(target)
-          actor.exiled_cards << target
+          actor.exile_card_from_hand_until_leaves!(target)
         end
       end
 
-      # "When this creature enters, target opponent reveals their hand."
+      # "When this creature enters, target opponent reveals their hand." The opponent is chosen as the trigger is put
+      # on the stack (603.3d); in a multiplayer game only that opponent reveals.
+      class OpponentChoice < Magic::Choice::Targeted
+        def choices = game.opponents(controller)
+        def choice_amount = 1
+
+        def resolve!(target:)
+          reveal_cards(target.hand.cards) if target.hand.any?
+          choice = ExileChoice.new(actor:, opponent: target)
+          game.add_choice(choice) if choice.choices.any?
+        end
+      end
+
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          opponents.each do |opponent|
-            reveal_cards(opponent.hand.cards) if opponent.hand.any?
-            choice = ExileChoice.new(actor:, opponent:)
-            game.add_choice(choice) if choice.choices.any?
-          end
-        end
+        def target_choice = OpponentChoice.new(actor:)
       end
 
-      # The exiled card returns to its owner's hand when this creature leaves the battlefield.
-      class LeavesTrigger < TriggeredAbility::LeaveTheBattlefield
-        def call
-          actor.exiled_cards.each { |card| card.move_to_hand!(card.owner) }
-        end
-      end
-
+      # The exiled card returns to its owner's hand as this creature leaves (`Permanent#return_cards_exiled_until_leaves!`).
       def etb_triggers = [EntersTrigger]
-      def ltb_triggers = [LeavesTrigger]
     end
   end
 end

@@ -202,7 +202,8 @@ RSpec.describe "Bloomburrow legends" do
       p1.add_mana(white: 1, black: 1)
       ResolvePermanent("Zoraline, Cosmos Caller", owner: p1)
       game.resolve_choice!
-      game.resolve_choice!(target: target) if game.choices.any?
+      # The reflexive trigger (603.12) takes the Short Bow, its only target, and resolves.
+      game.settle!
       returned = p1.permanents.find { _1.name == "Short Bow" }
 
       expect(returned.counters.of_type(Magic::Counters["finality"]).count).to eq(1)

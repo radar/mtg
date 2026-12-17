@@ -51,15 +51,11 @@ module Magic
         def resolve!(mode:)
           raise ArgumentError, "#{mode.inspect} is not a valid mode" unless choices.include?(mode)
 
-          case mode
-          when TREASURE
-            create_token(token: Tokens::Treasure, controller:)
-          when HORSE
-            game.add_choice(HorseChoice.new(actor:, bill: @bill))
-          end
+          create_token(token: Tokens::Treasure, controller:) if mode == TREASURE
         end
 
-        def decline! = nil
+        # The Horse is announced as a target with the mode (700.2b, 603.3d).
+        def target_choice_for(mode) = (HorseChoice.new(actor:, bill: @bill) if mode == HORSE)
       end
 
       # Fires once per attacker however many creatures block it.
@@ -71,9 +67,9 @@ module Magic
           first.nil? || first.equal?(event)
         end
 
-        def call
-          game.add_choice(ModeChoice.new(actor:, bill: actor))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:, bill: actor)
       end
 
       def event_handlers = super.merge({ Events::CreatureBlocked => BlockedTrigger }) { |_, old, new| [*old, *new] }

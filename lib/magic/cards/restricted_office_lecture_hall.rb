@@ -7,7 +7,7 @@ module Magic
 
         # "When you unlock this door, destroy all creatures with power 3 or greater."
         when_unlocked do
-          game.battlefield.creatures.select { _1.power >= 3 }.each { destroy(_1) }
+          Permanent.move_together(game.battlefield.creatures.select { _1.power >= 3 }) { destroy(_1) }
         end
       end
 

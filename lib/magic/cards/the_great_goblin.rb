@@ -19,9 +19,11 @@ module Magic
             (event.source.nil? || event.source.controller == controller)
         end
 
-        def call
-          opponents.each { |opponent| deal_damage(2, to: opponent) }
-        end
+        def target_choice = DamageChoice.new(actor:)
+      end
+
+      class DamageChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:) = deal_damage(2, to: target)
       end
 
       # "Whenever another Goblin, Orc, or Army you control dies, exile the top card of your library. You may play it

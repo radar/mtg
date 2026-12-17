@@ -12,9 +12,7 @@ module Magic
       # "Destroy all creatures with power greater than target creature's power."
       def resolve!(target:)
         power = target.power
-        battlefield.creatures.select { |creature| creature.power > power }.each do |creature|
-          destroy(creature)
-        end
+        Permanent.move_together(battlefield.creatures.select { |creature| creature.power > power }) { destroy(_1) }
       end
     end
   end

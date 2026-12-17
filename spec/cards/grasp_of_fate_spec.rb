@@ -5,9 +5,9 @@ RSpec.describe Magic::Cards::GraspOfFate do
 
   it "exiles an opponent's nonland permanent until it leaves" do
     target = ResolvePermanent("Grizzly Bears", owner: p2)
-    # The only legal target, so the choice resolves itself.
     grasp = ResolvePermanent("Grasp of Fate", owner: p1)
 
+    game.resolve_choice!(target: target)
     expect(target.card.zone).to be_exile
     grasp.destroy!
     game.settle!
@@ -33,6 +33,7 @@ RSpec.describe Magic::Cards::GraspOfFate do
     game.tick!
     ResolvePermanent("Grasp of Fate", owner: p1)
 
+    game.resolve_choice!(target: other)
     expect(other.card.zone).to be_exile
     expect(game.battlefield.permanents).to include(hexproof)
   end
@@ -40,6 +41,7 @@ RSpec.describe Magic::Cards::GraspOfFate do
   it "returns exiled Equipment to the battlefield unattached" do
     sword = ResolvePermanent("Swiftfoot Boots", owner: p2)
     grasp = ResolvePermanent("Grasp of Fate", owner: p1)
+    game.resolve_choice!(target: sword)
     expect(sword.card.zone).to be_exile
 
     expect { grasp.destroy!; game.settle! }.not_to raise_error
@@ -50,6 +52,7 @@ RSpec.describe Magic::Cards::GraspOfFate do
     token = Magic::Cards::SigilOfTheEmptyThrone::AngelToken.new(game: game, owner: p2).resolve!
     grasp = ResolvePermanent("Grasp of Fate", owner: p1)
 
+    game.resolve_choice!(target: token)
     expect(game.battlefield.permanents).not_to include(token)
     grasp.destroy!
     game.settle!

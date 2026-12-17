@@ -21,9 +21,7 @@ module Magic
       # "Eerie -- Whenever an enchantment you control enters and whenever you fully unlock a Room, target player mills
       # two cards."
       class EerieTrigger < TriggeredAbility::Eerie
-        def call
-          game.add_choice(MillChoice.new(actor: actor))
-        end
+        def target_choice = MillChoice.new(actor: actor)
       end
 
       def event_handlers = EerieTrigger.handlers

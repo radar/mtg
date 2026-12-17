@@ -9,8 +9,10 @@ module Magic
 
     class JuriMasterOfTheRevue < Creature
       class SacrificeTrigger < TriggeredAbility
+        def should_perform? = event.permanent.controller == controller
+
         def call
-          actor.add_counter("+1/+1")
+          actor.add_counter("+1/+1") if actor.zone&.battlefield?
         end
       end
 
@@ -19,9 +21,7 @@ module Magic
           event.permanent == actor
         end
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor, amount: actor.power))
-        end
+        def target_choice = DamageChoice.new(actor: actor, amount: actor.power)
       end
 
       class DamageChoice < Magic::Choice::Targeted

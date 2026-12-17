@@ -15,18 +15,15 @@ module Magic
           another_creature? && under_your_control?
         end
 
-        def call
-          game.choices.add(TerrorOfThePeaks::DamageChoice.new(
-            actor: actor,
-            power: event.permanent.power
-          ))
-        end
+        # "any target" is announced as the trigger goes on the stack (603.3d).
+        def target_choice = TerrorOfThePeaks::DamageChoice.new(actor: actor, creature: event.permanent)
       end
 
+      # "that creature's power" is read on resolution (608.2h), from its last known state if it has left.
       class DamageChoice < Magic::Choice::Targeted
-        def initialize(actor:, power:)
+        def initialize(actor:, creature:)
           super(actor: actor)
-          @power = power
+          @creature = creature
         end
 
         def choices
@@ -38,7 +35,7 @@ module Magic
         end
 
         def resolve!(target:)
-          deal_damage(@power, to: target)
+          deal_damage(@creature.power, to: target)
         end
       end
 

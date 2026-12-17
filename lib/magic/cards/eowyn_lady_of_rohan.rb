@@ -65,10 +65,7 @@ module Magic
       class BeginningOfCombatTrigger < TriggeredAbility
         def should_perform? = event.active_player == controller
 
-        def call
-          choice = CreatureChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CreatureChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::BeginningOfCombat => BeginningOfCombatTrigger }

@@ -26,7 +26,7 @@ module Magic
         chosen = targets.uniq
         chosen = chosen.first(1) unless kicker_cost.paid?
         returned = chosen.select { _1.zone&.battlefield? }
-        returned.each { |creature| bounce(creature) }
+        Permanent.move_together(returned) { bounce(_1) }
         @tokens_owed = returned.size
         @token_controller = controller
         @tokens_turn = game.current_turn.number

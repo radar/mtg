@@ -39,8 +39,7 @@ module Magic
         end
       end
 
-      # Partner (You can have two commanders if both have partner.) The engine models a single commander, so this is only
-      # the keyword.
+      # Partner allows a second commander with partner.
       def partner? = true
 
       def event_handlers = { Events::SpellCast => FirstSpellTrigger }

@@ -47,10 +47,10 @@ module Magic
         activate_from_graveyard_as_sorcery
 
         def resolve!
-          game.opponents(controller).each do |_opponent|
+          game.opponents(controller).each do |opponent|
             [*copy_as_token(source)].each do |token|
               token.grant_haste!
-              token.must_attack_this_turn!
+              token.must_attack_this_turn!(opponent)
               token.register_turn_trigger(Events::BeginningOfEndStep, EndStepSacrifice)
             end
           end

@@ -33,15 +33,13 @@ module Magic
 
       # "When you cast this spell, ..."
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       # "When Emrakul leaves the battlefield, sacrifice all creatures you control."
       class LeavesTrigger < TriggeredAbility::LeaveTheBattlefield
         def call
-          battlefield.creatures.select { _1.controller == controller }.each(&:sacrifice!)
+          Permanent.move_together(battlefield.creatures.select { _1.controller == controller }, &:sacrifice!)
         end
       end
 

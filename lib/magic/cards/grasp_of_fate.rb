@@ -5,48 +5,26 @@ module Magic
     end
 
     class GraspOfFate < Enchantment
-      class ExileEffect < Effects::ExilePermanent
-        def resolve!
-          super
-          # An exiled token ceases to exist: there is nothing to return later.
-          source.exiled_cards << target.card unless target.token?
-        end
-      end
-
-      # A target (rule 115), so hexproof, shroud and protection apply: see Choice::Targeted.
       class Choice < Magic::Choice::Targeted
-        attr_reader :choices
+        def prompt = "Exile up to one target nonland permanent per opponent."
+        def choices = game.opponents(controller).flat_map { _1.permanents.nonland.to_a }
+        def multiple_targets? = true
+        def choice_amount = 0..game.opponents(controller).size
 
-        def prompt = "Exile up to one target nonland permanent an opponent controls until Grasp of Fate leaves the battlefield."
-
-        def initialize(actor:)
-          @choices = actor.game.opponents(actor.controller).flat_map do |opponent|
-            opponent.permanents.nonland
-          end
-          super
+        def targets_legal?(targets)
+          targets.map(&:controller).uniq.size == targets.size
         end
 
-        def choice_amount = 1
-
-        def resolve!(target:)
-          actor.game.add_effect(ExileEffect.new(source: actor, target: target))
+        def resolve!(targets:)
+          actor.exile_group_until_leaves!(targets)
         end
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(Choice.new(actor: actor))
-        end
-      end
-
-      class LeavesTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          actor.exiled_cards.each(&:return_to_battlefield!)
-        end
+        def target_choice = GraspOfFate::Choice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]
-      def ltb_triggers = [LeavesTrigger]
     end
   end
 end

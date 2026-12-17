@@ -43,10 +43,7 @@ module Magic
           end
         end
 
-        def call
-          choice = DamageChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       def event_handlers

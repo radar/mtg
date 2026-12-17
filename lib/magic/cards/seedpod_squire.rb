@@ -23,10 +23,7 @@ module Magic
 
         def should_perform? = event.attacks.any? { _1.attacker == actor }
 
-        def call
-          choice = PumpChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = PumpChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::FinalAttackersDeclared => AttacksTrigger)

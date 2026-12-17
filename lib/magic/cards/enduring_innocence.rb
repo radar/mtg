@@ -12,13 +12,13 @@ module Magic
       # "Whenever one or more other creatures you control with power 2 or less enter, draw a card. This ability
       # triggers only once each turn."
       class SmallCreatureEntersTrigger < TriggeredAbility::EnterTheBattlefield
+        include TriggeredAbility::TriggersOnceEachTurn
+
         def should_perform?
-          another_creature? && under_your_control? && event.permanent.power <= 2 &&
-            !actor.triggered_once_this_turn?(self.class)
+          another_creature? && under_your_control? && event.permanent.power <= 2
         end
 
         def call
-          actor.trigger_once_this_turn!(self.class)
           draw_card
         end
       end

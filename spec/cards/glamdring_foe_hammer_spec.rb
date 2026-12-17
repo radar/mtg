@@ -37,8 +37,10 @@ RSpec.describe Magic::Cards::GlamdringFoeHammer do
         p1.add_mana(blue: 1)
         game.tick!
 
+        p2.add_mana(red: 1)
+        target = p2.cast(card: Card("Shock", owner: p2)) { _1.auto_pay_mana.targeting(p1) }
         expect {
-          p1.cast(card: miscast) { |a| a.pay_mana(blue: 1) }
+          p1.cast(card: miscast) { |a| a.pay_mana(blue: 1).targeting(target) }
         }.not_to raise_error
       end
 

@@ -12,7 +12,7 @@ module Magic
       def resolve!(target:)
         equipment = target.attachments.select { |attachment| attachment.type?("Equipment") }
         deal_damage(5, to: target)
-        equipment.each(&:destroy!)
+        Permanent.move_together(equipment, &:destroy!)
       end
     end
   end

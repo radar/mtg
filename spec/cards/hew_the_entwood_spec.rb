@@ -68,9 +68,10 @@ RSpec.describe Magic::Cards::HewTheEntwood do
       cast_hew
       game.resolve_choice!(sacrifices: [forest1, forest2])
       expect(p1.permanents.select { _1.type?("Land") }).to eq([forest3])
-      expect(p1.graveyard.cards.map(&:name)).to include("Forest", "Hew the Entwood")
       expect(choice).to be_a(described_class::PutRevealed)
       expect(choice.revealed.map(&:name)).to eq(["Sol Ring", "Island"])
+      game.resolve_choice!(choices: [])
+      expect(p1.graveyard.cards.map(&:name)).to include("Forest", "Hew the Entwood")
     end
 
     it "puts chosen artifacts and lands onto the battlefield, lands tapped" do

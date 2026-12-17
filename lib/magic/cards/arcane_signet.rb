@@ -6,7 +6,7 @@ module Magic
 
     class ArcaneSignet < Artifact
       class ManaAbility < Magic::TapManaAbility
-        def choices = controller.commander.color_identity
+        def choices = controller.commander_colors
       end
 
       def activated_abilities = [ManaAbility]

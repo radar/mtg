@@ -19,9 +19,7 @@ module Magic
 
       # "When this creature dies, it deals 3 damage to any target."
       class DiesTrigger < TriggeredAbility::Death
-        def call
-          game.add_choice(DamageChoice.new(actor:))
-        end
+        def target_choice = DamageChoice.new(actor:)
       end
 
       def death_triggers = [DiesTrigger]

@@ -46,10 +46,7 @@ module Magic
 
         def should_perform? = actor.level >= 2 && controllers_turn?
 
-        def call
-          choice = EquipmentChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = EquipmentChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::BeginningOfCombat => CombatTrigger)

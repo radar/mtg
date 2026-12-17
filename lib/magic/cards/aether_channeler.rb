@@ -43,12 +43,12 @@ module Magic
           }
         end
 
+        # The bounce mode's target is announced with the mode (700.2b, 603.3d).
+        def target_choice_for(mode) = (BounceChoice.new(actor:) if mode == BOUNCE)
+
         def resolve!(mode:)
           case mode
           when BIRD then actor.create_token(token:BirdToken)
-          when BOUNCE
-            choice = BounceChoice.new(actor: actor)
-            game.choices.add(choice) if choice.choices.any?
           when DRAW then draw_card
           else raise ArgumentError, "unknown mode #{mode.inspect}"
           end
@@ -56,9 +56,9 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(ModeChoice.new(actor: actor))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

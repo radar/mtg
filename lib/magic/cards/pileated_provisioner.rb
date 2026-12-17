@@ -21,10 +21,7 @@ module Magic
           end
         end
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

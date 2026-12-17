@@ -26,9 +26,7 @@ module Magic
             !permanent.colorless?
           end
 
-          permanents.each do |permanent|
-            exile_target permanent
-          end
+          Permanent.move_together(permanents) { exile_target(_1) }
         end
       end
 

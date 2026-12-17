@@ -87,7 +87,7 @@ RSpec.describe Magic::Cards::EowynLadyOfRohan do
       equip(sting, bears, 1) # {2} equip, {1} less with Eowyn
       begin_combat
       game.resolve_choice!(target: bears)
-      game.tick!
+      game.settle!
 
       expect(game.choices).to be_empty
       expect(bears).to have_keyword(:first_strike)
@@ -99,9 +99,10 @@ RSpec.describe Magic::Cards::EowynLadyOfRohan do
       go_to_main_phase!
       equip(sting, bears, 1)
       begin_combat
+      # The target is chosen as the trigger goes on the stack (603.3d); Sting leaves before it resolves.
+      game.resolve_choice!(target: bears)
       sting.destroy!
       game.settle!
-      game.resolve_choice!(target: bears)
 
       expect(game.choices.first).to be_a(Magic::Cards::EowynLadyOfRohan::KeywordChoice)
     end

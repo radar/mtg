@@ -8,8 +8,9 @@ module Magic
     end
 
     class GorbagOfMinasMorgul < Creature
-      # "When you do, choose one -- Draw a card; or create a Treasure token." Mandatory once the sacrifice is made;
-      # declining (`game.skip_choice!`) picks nothing.
+      # "When you do, choose one -- Draw a card; or create a Treasure token." A modal reflexive trigger (603.12,
+      # 700.2b): the mode is chosen as it goes on the stack. Mandatory once the sacrifice is made, so skipping takes
+      # the first mode.
       class ModeChoice < Magic::Choice
         DRAW = :draw
         TREASURE = :treasure
@@ -27,7 +28,7 @@ module Magic
           end
         end
 
-        def decline! = nil
+        def default_mode = DRAW
       end
 
       # "...you may sacrifice it. When you do, choose one." Declining sacrifices nothing.
@@ -42,7 +43,7 @@ module Magic
           return unless game.battlefield.permanents.any? { _1.equal?(@creature) }
 
           @creature.sacrifice!
-          game.add_choice(ModeChoice.new(actor:))
+          game.reflexive_trigger!(ModeChoice.new(actor:))
         end
 
         def decline! = nil

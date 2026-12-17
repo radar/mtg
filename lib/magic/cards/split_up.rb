@@ -8,14 +8,14 @@ module Magic
       # Destroy all tapped creatures.
       class DestroyTapped < Mode
         def resolve!
-          battlefield.creatures.select(&:tapped?).each { destroy _1 }
+          Permanent.move_together(battlefield.creatures.select(&:tapped?)) { destroy(_1) }
         end
       end
 
       # Destroy all untapped creatures.
       class DestroyUntapped < Mode
         def resolve!
-          battlefield.creatures.reject(&:tapped?).each { destroy _1 }
+          Permanent.move_together(battlefield.creatures.reject(&:tapped?)) { destroy(_1) }
         end
       end
 

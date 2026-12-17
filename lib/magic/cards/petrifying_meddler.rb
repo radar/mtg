@@ -23,10 +23,7 @@ module Magic
 
       # "When you cast this spell, ..."
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def cast_triggers = [CastTrigger]

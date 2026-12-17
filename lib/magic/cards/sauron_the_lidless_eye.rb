@@ -27,10 +27,7 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          choice = StealChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = StealChoice.new(actor: actor)
       end
 
       # "{1}{B}{R}: Creatures you control get +2/+0 until end of turn. Each opponent loses 2 life."

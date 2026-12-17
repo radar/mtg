@@ -29,7 +29,7 @@ module Magic
         end
 
         def call
-          battlefield.creatures.reject { |creature| creature.type?("Elemental") }.each(&:return_to_hand)
+          Permanent.move_together(battlefield.creatures.reject { |creature| creature.type?("Elemental") }, &:return_to_hand)
         end
       end
 

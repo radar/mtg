@@ -21,10 +21,7 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          choice = ReturnChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

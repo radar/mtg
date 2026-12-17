@@ -18,10 +18,7 @@ module Magic
 
         # "When you unlock this door, tap up to one target creature and put two stun counters on it."
         class UnlockedTrigger < Room::UnlockTrigger
-          def call
-            choice = TargetChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = TargetChoice.new(actor: actor)
         end
 
         def unlock_triggers = [UnlockedTrigger]

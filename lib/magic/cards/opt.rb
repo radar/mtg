@@ -5,12 +5,7 @@ module Magic
     end
 
     class Opt < Instant
-      class ScryChoice < Magic::Choice::Scry
-        def resolve!(**args)
-          super(**args)
-          draw_card
-        end
-      end
+      class ScryChoice < Magic::Choice::ScryThenDraw; end
 
       def resolve!
         game.choices.add(ScryChoice.new(actor: self, amount: 1))

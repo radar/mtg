@@ -8,8 +8,8 @@ module Magic
       keywords :vigilance
       protections [Protection.new(condition: -> (card) { card.multi_colored? })]
 
-      enters_the_battlefield do
-        game.add_choice(BasrisLieutenant::Choice.new(actor: actor))
+      enters_the_battlefield_targeting do
+        BasrisLieutenant::Choice.new(actor: actor)
       end
     end
 

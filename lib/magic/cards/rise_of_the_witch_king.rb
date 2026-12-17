@@ -23,45 +23,18 @@ module Magic
         end
       end
 
-      # "Each player sacrifices a creature of their choice." The player chooses (not a target). When the caster's
-      # sacrifice is made the return choice is queued, so it is answered before the opponent's sacrifice (which
-      # cannot change what is in the caster's graveyard).
-      class SacrificeChoice < Magic::Choice::Targeted
-        def initialize(actor:, player:, returns: false)
-          @player = player
-          @returns = returns
-          super(actor: actor)
-        end
+      class SacrificeChoice < Magic::Choice::SacrificeCreatures
+        def after_sacrifices
+          sacrificed = selected[controller]&.first
+          return unless sacrificed
 
-        def chooser = @player
-
-        def targets? = false
-
-        def choices = battlefield.controlled_by(@player).creatures
-
-        def choice_amount = 1
-
-        def resolve!(target:)
-          card = target.card
-          target.sacrifice!
-          return unless @returns
-
-          choice = ReturnChoice.new(actor: actor, except: card)
+          choice = ReturnChoice.new(actor: actor, except: sacrificed.card)
           game.add_choice(choice) if choice.choices.any?
-        end
-
-        # The sacrifice is not optional: skipping picks the first creature.
-        def decline!
-          resolve!(target: choices.first)
         end
       end
 
       def resolve!
-        # Choices are answered newest first, so the caster is added last and chooses first.
-        [*game.opponents(controller), controller].each do |player|
-          choice = SacrificeChoice.new(actor: self, player:, returns: player == controller)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        SacrificeChoice.each_player(actor: self)
       end
     end
   end

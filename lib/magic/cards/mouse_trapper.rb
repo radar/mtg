@@ -21,9 +21,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(TapChoice.new(actor: actor))
-        end
+        def target_choice = TapChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(ValiantTrigger.handlers)

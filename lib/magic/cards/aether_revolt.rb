@@ -49,9 +49,7 @@ module Magic
           event.player == controller && Counters[event.counter_type] == Counters::Energy
         end
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor, amount: event.amount))
-        end
+        def target_choice = TargetChoice.new(actor: actor, amount: event.amount)
       end
 
       def event_handlers = { Events::CounterAddedToPlayer => EnergyTrigger }

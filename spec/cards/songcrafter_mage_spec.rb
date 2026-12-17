@@ -28,6 +28,7 @@ RSpec.describe Magic::Cards::SongcrafterMage do
       p1.cast_as(:harmonize,card: opt) { |a| a.pay_mana(blue: 1) }
       game.stack.resolve!
 
+      game.resolve_choice!(top: [p1.library.first])
       expect(opt.zone).to be_exile
     end
 

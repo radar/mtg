@@ -25,9 +25,7 @@ module Magic
       end
 
       class Death < TriggeredAbility::Death
-        def call
-          game.add_choice(ElderfangRitualist::Choice.new(actor: actor))
-        end
+        def target_choice = ElderfangRitualist::Choice.new(actor: actor)
       end
 
       def death_triggers = [Death]

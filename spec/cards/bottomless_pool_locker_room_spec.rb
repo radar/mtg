@@ -42,7 +42,7 @@ RSpec.describe Magic::Cards::BottomlessPoolLockerRoom do
       game.stack.resolve!
       game.settle!
 
-      expect(game.choices.first).to be_a(described_class::BottomlessPool::BounceChoice)
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
     end
   end
 

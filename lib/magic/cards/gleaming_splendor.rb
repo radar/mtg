@@ -19,13 +19,17 @@ module Magic
 
       def event_handlers = super.merge({ Events::CardDraw => SecondCardDrawTrigger }) { |_, old, new| [*old, *new] }
 
-      # "{2}{W}: Two target players each draw a card." In a two-player game the two targets can only be both
-      # players, so there is nothing to choose.
+      # "{2}{W}: Two target players each draw a card." Two different players (115.3), so in a two-player game both
+      # are targeted. A player who has hexproof can't be chosen, and then the ability can't be activated.
       class DrawAbility < Magic::ActivatedAbility
         costs "{2}{W}"
 
-        def resolve!
-          game.players.each { |player| draw_card(player: player) }
+        def multi_target? = true
+        def target_choices = [game.players, game.players]
+        def valid_targets?(*targets) = targets.size == 2 && targets.uniq.size == 2 && super
+
+        def resolve!(targets:)
+          targets.each { |player| draw_card(player: player) }
         end
       end
 

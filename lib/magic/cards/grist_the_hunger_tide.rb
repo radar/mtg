@@ -61,8 +61,7 @@ module Magic
         def resolve!(target:)
           target.sacrifice!
 
-          destroy_choice = DestroyChoice.new(actor: actor)
-          game.choices.add(destroy_choice) if destroy_choice.choices.any?
+          game.reflexive_trigger!(DestroyChoice.new(actor: actor))
         end
       end
 

@@ -8,7 +8,7 @@ module Magic
       # "Destroy all creatures. They can't be regenerated. Draw a card for each creature destroyed this way."
       def resolve!
         creatures = game.battlefield.creatures.to_a
-        creatures.each { destroy(_1) }
+        Permanent.move_together(creatures) { _1.destroy!(regenerate: false) }
         destroyed = creatures.count { _1.zone.nil? }
         draw_cards(destroyed) if destroyed.positive?
       end

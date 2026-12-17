@@ -18,6 +18,7 @@ RSpec.describe Magic::Cards::LastLightOfDurinsDay do
       p1.library.add(mountain)
       p1.add_mana(red: 2)
       p1.cycle(card:) { _1.pay_mana(generic: { red: 2 }) }
+      game.stack.resolve!
       game.choices.last.resolve!(targets: [mountain])
 
       expect(card.zone).to be_graveyard

@@ -20,7 +20,7 @@ RSpec.describe Magic::Cards::InspiredInventor do
   end
 
   it "offers the three modes when it enters" do
-    expect(game.choices.first.modes.keys).to eq(%i[energy counter servo])
+    expect(game.choices.first.modes).to eq(%i[energy counter servo])
   end
 
   it "mode 1: you get three energy" do
@@ -65,7 +65,7 @@ RSpec.describe Magic::Cards::InspiredInventor do
   end
 
   it "rejects an unknown mode" do
-    expect { game.resolve_choice!(mode: :bogus) }.to raise_error(RuntimeError, /Invalid mode/)
+    expect { game.resolve_choice!(mode: :bogus) }.to raise_error(ArgumentError, /Unknown mode/)
   end
 
   it "takes the first mode if the choice is skipped" do

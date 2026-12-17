@@ -17,7 +17,7 @@ RSpec.describe Magic::Cards::SayItsName do
       game.stack.resolve!
       game.settle!
 
-      expect(p1.graveyard.cards.count).to be >= 5 # three milled, Grizzly Bears, and the spell
+      expect(p1.graveyard.cards.count).to be >= 4 # three milled and Grizzly Bears, with the spell still resolving
       choice = game.choices.last
       expect(choice.choices).to include(bears)
       expect(choice.choices.map(&:name)).to all(satisfy { %w[Grizzly\ Bears Forest].include?(_1) })

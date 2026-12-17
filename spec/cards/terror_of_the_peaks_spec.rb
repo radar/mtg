@@ -57,16 +57,25 @@ RSpec.describe Magic::Cards::TerrorOfThePeaks do
   context "when another creature you control enters" do
     let!(:wood_elves) { ResolvePermanent("Wood Elves", owner: p1) }
 
-    it "adds a damage choice targeting any target" do
+    it "announces any target as the trigger goes on the stack" do
       choice = game.choices.first
-      expect(choice).to be_a(described_class::DamageChoice)
+      expect(choice).to be_a(Magic::Choice::TriggerTarget)
       expect(choice.choices).to include(p2)
       expect(choice.choices).to include(wood_elves)
     end
 
     it "deals damage equal to the entering creature's power to the chosen target" do
       game.resolve_choice!(target: p2)
+      game.settle!
       expect(p2.life).to eq(19) # Wood Elves power = 1
+    end
+
+    it "uses the creature's power on resolution (608.2h)" do
+      # The Elves grow after the trigger has triggered, before it resolves.
+      wood_elves.add_counter("+1/+1", amount: 2)
+      game.resolve_choice!(target: p2)
+      game.settle!
+      expect(p2.life).to eq(17)
     end
   end
 

@@ -80,7 +80,7 @@ RSpec.describe Magic::Cards::GuideOfSouls do
     it "still puts the counters on the first attacker when the target step is skipped" do
       attack(bears, guide)
       game.resolve_choice!
-      expect(game.choices.first).to be_a(described_class::TargetChoice)
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
       first = game.choices.first.choices.first
       game.skip_choice!
       game.settle!

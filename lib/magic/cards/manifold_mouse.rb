@@ -41,10 +41,7 @@ module Magic
 
         def should_perform? = controllers_turn?
 
-        def call
-          choice = MouseChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = MouseChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::BeginningOfCombat => CombatTrigger)

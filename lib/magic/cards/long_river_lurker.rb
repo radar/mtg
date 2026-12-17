@@ -45,9 +45,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(UnblockableChoice.new(actor: actor))
-        end
+        def target_choice = UnblockableChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

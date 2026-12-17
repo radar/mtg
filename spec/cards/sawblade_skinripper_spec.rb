@@ -38,7 +38,7 @@ RSpec.describe Magic::Cards::SawbladeSkinripper do
   it "deals damage equal to the permanents sacrificed this turn at your end step" do
     sacrifice!(fodder)
     current_turn.end!
-    game.choices.last.resolve!(target: p2)
+    game.resolve_choice!(target: p2)
     game.settle!
 
     expect(p2.life).to eq(19)

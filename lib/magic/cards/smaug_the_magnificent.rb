@@ -26,9 +26,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       # "At the beginning of your upkeep, create a Treasure token."

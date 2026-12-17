@@ -157,7 +157,7 @@ RSpec.describe "Bloomburrow Lizards" do
     let!(:duo) { ResolvePermanent("Kindlespark Duo", owner: p1) }
 
     it "pings an opponent for {T}" do
-      p1.activate_ability(ability: duo.activated_abilities.first)
+      p1.activate_ability(ability: duo.activated_abilities.first) { _1.targeting(p2) }
       game.stack.resolve!
 
       expect(p2.life).to eq(19)

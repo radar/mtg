@@ -40,7 +40,7 @@ module Magic
 
         def resolve!
           super
-          game.add_choice(DamageChoice.new(actor: actor, damage: @damage))
+          game.reflexive_trigger!(DamageChoice.new(actor: actor, damage: @damage))
         end
       end
 

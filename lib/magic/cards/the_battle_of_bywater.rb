@@ -6,7 +6,7 @@ module Magic
 
       # "Destroy all creatures with power 3 or greater. Then create a Food token for each creature you control."
       def resolve!
-        game.battlefield.creatures.select { _1.power >= 3 }.each { destroy(_1) }
+        Permanent.move_together(game.battlefield.creatures.select { _1.power >= 3 }) { destroy(_1) }
         survivors = controller.creatures.count
         create_token(token: Tokens::Food, amount: survivors) if survivors.positive?
       end

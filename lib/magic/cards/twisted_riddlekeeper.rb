@@ -29,9 +29,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(StunChoice.new(actor: actor))
-        end
+        def target_choice = StunChoice.new(actor: actor)
       end
 
       def cast_triggers = [StunTrigger]

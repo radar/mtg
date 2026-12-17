@@ -18,6 +18,7 @@ RSpec.describe Magic::Cards::AshBarrens do
     p1.library.add(swamp)
     p1.add_mana(green: 1)
     p1.cycle(card:) { _1.pay_mana(generic: { green: 1 }) }
+    game.stack.resolve!
     game.choices.last.resolve!(targets: [swamp])
 
     expect(card.zone).to be_graveyard

@@ -17,9 +17,9 @@ RSpec.describe Magic::Cards::PlumecreedEscort do
     bears = ResolvePermanent("Grizzly Bears", owner: p1)
     ResolvePermanent("Plumecreed Escort", owner: p1)
 
-    expect(game.choices.last).to be_a(described_class::HexproofChoice)
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
     game.resolve_choice!(target: bears)
-    game.tick!
+    game.settle!
 
     expect(bears).to have_keyword(:hexproof)
   end

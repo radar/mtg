@@ -3,6 +3,10 @@ module Magic
     class Equipment < Attachment
       TYPE_LINE = [T::Artifact, "Equipment"].freeze
 
+      def self.legendary_artifact
+        set_types(T::Super::Legendary, *Equipment::TYPE_LINE)
+      end
+
       # `sorcery_speed: true` is "Equip only as a sorcery." (the reminder text on most Equipment; opt-in so that cards
       # written before it was modelled keep their specs).
       def self.equip(equip_cost, sorcery_speed: false)

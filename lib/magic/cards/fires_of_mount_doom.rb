@@ -15,7 +15,7 @@ module Magic
 
         def resolve!(target:)
           deal_damage 2, to: target
-          target.attachments.select { _1.card.is_a?(Cards::Equipment) }.each(&:destroy!)
+          Permanent.move_together(target.attachments.select { _1.card.is_a?(Cards::Equipment) }, &:destroy!)
         end
 
         # The target is mandatory: declining picks a legal creature.
@@ -25,10 +25,7 @@ module Magic
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = event.permanent == actor
 
-        def call
-          choice = DamageChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       # "{2}{R}: Exile the top card of your library. You may play that card this turn."

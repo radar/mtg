@@ -67,10 +67,11 @@ module Magic
           event.permanent == actor
         end
 
-        def call
-          choice = ModeChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        # The mode is chosen as the trigger is put on the stack (700.2b). The card and the door are chosen on
+        # resolution: neither is a target.
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       # "Eerie -- Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white

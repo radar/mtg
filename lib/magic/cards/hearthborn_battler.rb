@@ -13,9 +13,11 @@ module Magic
       class SecondSpellTrigger < TriggeredAbility::SpellCast
         def should_perform? = second_spell_this_turn?
 
-        def call
-          opponents.each { |opponent| deal_damage(2, to: opponent) }
-        end
+        def target_choice = DamageChoice.new(actor:)
+      end
+
+      class DamageChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:) = deal_damage(2, to: target)
       end
 
       def event_handlers

@@ -77,6 +77,8 @@ RSpec.describe Magic::Cards::CentralElevatorPromisingStairs do
       ResolvePermanent("Meat Locker Drowned Diner", doors: [:left])
       start_upkeep
 
+      expect(p2).not_to be_lost
+      game.resolve_choice!(top: [p1.library.first])
       # 6 from the three full Rooms + Meat Locker + Promising Stairs
       expect(p2).to be_lost
       expect(p1).not_to be_lost
@@ -86,6 +88,7 @@ RSpec.describe Magic::Cards::CentralElevatorPromisingStairs do
       unlocked_rooms
       start_upkeep
 
+      game.resolve_choice!(top: [p1.library.first])
       # 6 from the three full Rooms + Promising Stairs
       expect(p2).not_to be_lost
     end

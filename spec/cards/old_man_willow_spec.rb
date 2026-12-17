@@ -68,7 +68,8 @@ RSpec.describe Magic::Cards::OldManWillow do
 
       expect(p1.permanents).not_to include(token)
       expect(p1.creatures).to include(bears)
-      expect(game.choices.first).to be_a(Magic::Cards::OldManWillow::ShrinkChoice)
+      # The reflexive trigger (603.12) announces its target as it goes on the stack.
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
     end
 
     it "does not offer Willow itself, a noncreature nontoken or an opponent's permanent" do
@@ -104,7 +105,7 @@ RSpec.describe Magic::Cards::OldManWillow do
 
       attack!
       game.resolve_choice!(sacrifice: bears)
-      game.tick!
+      game.settle!
 
       # The only legal target auto-resolves: the 2/2 dies and the hexproof Angel is untouched.
       expect(p2.graveyard.cards.map(&:name)).to include("Grizzly Bears")

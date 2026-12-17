@@ -39,6 +39,7 @@ RSpec.describe Magic::Cards::Stratosoarer do
     p1.library.add(Card("Island", owner: p1))
     p1.add_mana(blue: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { blue: 1 }, blue: 1) }
+    game.stack.resolve!
     island = p1.library.basic_lands.first
     game.choices.last.resolve!(targets: [island])
 

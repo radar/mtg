@@ -55,7 +55,7 @@ module Magic
           invalid = chosen - choices
           raise ArgumentError, "choose only lands you control" if invalid.any?
 
-          chosen.each(&:sacrifice!)
+          Permanent.move_together(chosen, &:sacrifice!)
           revealed = controller.library.first(chosen.count)
           return if revealed.empty?
 

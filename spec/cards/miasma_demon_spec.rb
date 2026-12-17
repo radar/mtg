@@ -34,7 +34,8 @@ RSpec.describe Magic::Cards::MiasmaDemon do
   it "caps the targets at the number of cards discarded" do
     game.resolve_choice!(choices: [hand_cards.first])
     game.settle!
-    game.resolve_choice!(targets: [bears, other_bears])
+    expect { game.resolve_choice!(targets: [bears, other_bears]) }.to raise_error(ArgumentError)
+    game.resolve_choice!(targets: [bears])
     game.settle!
 
     expect(p2.creatures.count).to eq(1)

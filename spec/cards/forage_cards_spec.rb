@@ -75,7 +75,8 @@ RSpec.describe "Forage cards" do
       ResolvePermanent("Curious Forager", owner: p1)
       game.resolve_choice!
       game.resolve_choice!(payment: cards)
-      game.resolve_choice!(target: target) if game.choices.any?
+      # "When you do" is a reflexive trigger (603.12). The Short Bow is its only legal target.
+      game.settle!
 
       expect(p1.hand.cards).to include(target)
     end

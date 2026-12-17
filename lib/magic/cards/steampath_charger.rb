@@ -21,9 +21,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor))
-        end
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       def death_triggers = [DiesTrigger]

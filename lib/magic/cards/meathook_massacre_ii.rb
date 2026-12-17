@@ -40,6 +40,8 @@ module Magic
       # "Whenever a creature an opponent controls dies, they may pay 3 life. If they don't, return that card under your
       # control with a finality counter on it." The opponent decides: accepting pays the life, declining gives it to you.
       class OpponentCreatureChoice < Magic::Choice::May
+        def payment_choice? = true
+
         attr_reader :opponent
 
         def initialize(actor:, card:, opponent:)

@@ -49,32 +49,41 @@ module Magic
 
         def choices = [BOUNCE, LOOT]
 
-        # Mandatory: declining takes the first mode.
-        def decline!
-          resolve!(mode: BOUNCE)
-        end
+        # Mandatory: skipping takes the first mode.
+        def default_mode = BOUNCE
 
-        def resolve!(mode:)
-          raise ArgumentError, "unknown mode #{mode.inspect}" unless choices.include?(mode)
+        # Each mode has a target, announced with the mode (700.2b, 603.3d).
+        def target_choice_for(mode) = (mode == BOUNCE ? BounceChoice : LootChoice).new(actor:)
+      end
 
-          DepthDefiler.add_mode_choice(game, actor, mode)
+      # Kicked: both modes, so both targets are announced at once.
+      class BothChoice < Magic::Choice::TargetRoles
+        def pools = [BounceChoice.new(actor:).choices, LootChoice.new(actor:).choices]
+
+        def resolve!(targets:)
+          creature, player = targets
+          BounceChoice.new(actor:).resolve!(target: creature) if creature
+          LootChoice.new(actor:).resolve!(target: player) if player
         end
       end
 
-      def self.add_mode_choice(game, actor, mode)
-        choice = (mode == ModeChoice::BOUNCE ? BounceChoice : LootChoice).new(actor: actor)
-        game.add_choice(choice) if choice.choices.any?
-      end
-
-      # "When you cast this spell, choose one. If it was kicked, choose both instead."
+      # "When you cast this spell, choose one. If it was kicked, choose both instead." The modes and targets are chosen
+      # as the trigger goes on the stack (700.2b).
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          if spell.kicker_cost.paid?
-            DepthDefiler.add_mode_choice(game, actor, ModeChoice::BOUNCE)
-            DepthDefiler.add_mode_choice(game, actor, ModeChoice::LOOT)
-          else
-            game.add_choice(ModeChoice.new(actor: actor))
-          end
+        include TriggeredAbility::Modal
+
+        def kicked? = spell.kicker_cost.paid?
+        def mode_chosen? = kicked? || super
+        def mode_choice = ModeChoice.new(actor:)
+
+        def target_choice
+          return super unless kicked?
+
+          both = BothChoice.new(actor:)
+          # A mode with no legal target can't be chosen (700.2a), so only the other one happens.
+          return both if both.choices.any?
+
+          [BounceChoice.new(actor:), LootChoice.new(actor:)].find { _1.choices.any? }
         end
       end
 

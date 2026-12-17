@@ -12,8 +12,7 @@ module Magic
         costs "{2}, {T}"
 
         def target_choices
-          commanders = game.players.filter_map(&:commander)
-          game.battlefield.creatures.select { commanders.include?(_1.card) }
+          game.battlefield.creatures.select(&:commander?)
         end
 
         def resolve!(target:)

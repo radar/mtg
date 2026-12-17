@@ -11,6 +11,8 @@ module Magic
     class BurrowguardMentor < Creature
       # Burrowguard Mentor's power and toughness are each equal to the number of creatures you control.
       class CreatureCount < Abilities::Static::CharacteristicSetting
+        def characteristic_defining? = true
+
         def applicable_targets = [source]
 
         def set_base_power = controller.creatures.count

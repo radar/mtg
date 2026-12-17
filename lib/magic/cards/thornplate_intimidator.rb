@@ -12,10 +12,12 @@ module Magic
       # When this creature enters, target opponent loses 3 life unless they sacrifice a nonland permanent of
       # their choice or discard a card.
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          opponents.each do |opponent|
-            game.choices.add(Magic::Choice::LoseLifeUnless.new(actor: actor, player: opponent, life: 3, discard: true, sacrifice: true))
-          end
+        def target_choice = OpponentChoice.new(actor:)
+      end
+
+      class OpponentChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:)
+          game.choices.add(Magic::Choice::LoseLifeUnless.new(actor:, player: target, life: 3, discard: true, sacrifice: true))
         end
       end
 

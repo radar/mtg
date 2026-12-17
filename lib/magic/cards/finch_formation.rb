@@ -22,9 +22,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(FlyingChoice.new(actor: actor))
-        end
+        def target_choice = FlyingChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

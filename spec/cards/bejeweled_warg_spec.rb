@@ -22,7 +22,8 @@ RSpec.describe Magic::Cards::BejeweledWarg do
     other = ResolvePermanent("Ambush Wolf", owner: p1)
     before_power = other.power
     combat_damage
-    game.resolve_choice!(mode: :counter, target: other)
+    game.resolve_choice!(mode: :counter)
+    game.resolve_choice!(target: other)
     game.tick!
 
     expect(other.power).to eq(before_power + 1)
@@ -30,7 +31,8 @@ RSpec.describe Magic::Cards::BejeweledWarg do
 
   it "can put the counter on itself" do
     combat_damage
-    game.resolve_choice!(mode: :counter, target: warg)
+    # The Warg is the only Wolf, so its target is announced without asking.
+    game.resolve_choice!(mode: :counter)
     game.tick!
 
     expect([warg.power, warg.toughness]).to eq([4, 3])

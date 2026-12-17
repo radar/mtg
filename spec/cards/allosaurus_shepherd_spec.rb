@@ -40,7 +40,7 @@ RSpec.describe Magic::Cards::AllosaurusShepherd do
     black_spell = Card("Doom Blade", owner: p1)
     p1.hand.add(black_spell)
     p1.add_mana(black: 2)
-    action = p1.cast(card: black_spell) { |a| a.pay_mana(generic: { black: 1 }, black: 1) }
+    action = p1.cast(card: black_spell) { |a| a.pay_mana(generic: { black: 1 }, black: 1).targeting(shepherd) }
 
     game.add_effect(Magic::Effects::CounterSpell.new(source: shepherd, target: action))
 

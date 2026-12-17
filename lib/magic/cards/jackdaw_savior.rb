@@ -33,10 +33,7 @@ module Magic
           event.controller == controller && event.permanent.keywords.include?(Keywords::FLYING)
         end
 
-        def call
-          choice = ReturnChoice.new(actor: actor, dead: event.permanent)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor: actor, dead: event.permanent)
       end
 
       def event_handlers = super.merge(Events::CreatureDied => FlyerDies)
@@ -45,10 +42,7 @@ module Magic
       def death_triggers = [OwnDeath]
 
       class OwnDeath < TriggeredAbility::Death
-        def call
-          choice = FlyerDies::ReturnChoice.new(actor: actor, dead: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = FlyerDies::ReturnChoice.new(actor: actor, dead: actor)
       end
     end
   end

@@ -34,6 +34,8 @@ module Magic
       end
 
       class OpponentChoice < Magic::Choice::May
+        def payment_choice? = true
+
         attr_reader :choices
 
         def initialize(actor:, opponent:, choices:)
@@ -55,7 +57,7 @@ module Magic
         end
 
         def decline!
-          @opponent.lose_life(2)
+          @opponent.lose_life(2) unless @opponent.lost?
           actor.controller.draw!
         end
       end

@@ -68,6 +68,6 @@ RSpec.describe Magic::Cards::SoulShackledZombie do
     p2.graveyard.add(their_creature)
     enter!
 
-    expect { game.choices.last.resolve!(targets: [my_creature, their_creature]) }.to raise_error(ArgumentError, /single graveyard/)
+    expect { game.choices.last.resolve!(targets: [my_creature, their_creature]) }.to raise_error(ArgumentError, /Illegal target combination/)
   end
 end

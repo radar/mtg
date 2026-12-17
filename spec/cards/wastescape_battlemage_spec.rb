@@ -50,7 +50,7 @@ RSpec.describe Magic::Cards::WastescapeBattlemage do
     cast_mage(green: true)
     choice = game.choices.last
 
-    expect(choice).to be_a(described_class::ExileChoice)
+    expect(choice).to be_a(Magic::Choice::TriggerTarget)
     expect(choice.choices).to contain_exactly(opp_sol_ring, opp_plate)
     expect(choice.choices).not_to include(own_sol_ring, own_plate)
     game.resolve_choice!(target: opp_sol_ring)
@@ -63,7 +63,7 @@ RSpec.describe Magic::Cards::WastescapeBattlemage do
     cast_mage(blue: true)
     choice = game.choices.last
 
-    expect(choice).to be_a(described_class::BounceChoice)
+    expect(choice).to be_a(Magic::Choice::TriggerTarget)
     expect(choice.choices).to contain_exactly(opp_bears, opp_bear2)
     expect(choice.choices).not_to include(own_bears)
     game.resolve_choice!(target: opp_bears)
@@ -79,8 +79,9 @@ RSpec.describe Magic::Cards::WastescapeBattlemage do
     game.settle!
     second = game.choices.first
     game.resolve_choice!(target: second.choices.first)
+    game.settle!
 
-    expect([first.class, second.class]).to contain_exactly(described_class::ExileChoice, described_class::BounceChoice)
+    expect([first.class, second.class]).to eq([Magic::Choice::TriggerTarget, Magic::Choice::TriggerTarget])
     expect(exiled_names.size).to eq(1)
     expect(p2_hand_names).to eq(["Grizzly Bears"])
   end

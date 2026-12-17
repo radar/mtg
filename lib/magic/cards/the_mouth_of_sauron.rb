@@ -28,9 +28,7 @@ module Magic
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = event.permanent == actor
 
-        def call
-          game.add_choice(MillChoice.new(actor: actor))
-        end
+        def target_choice = MillChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

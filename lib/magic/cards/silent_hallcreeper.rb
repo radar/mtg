@@ -33,22 +33,20 @@ module Magic
           MODES.reject { |mode| actor.mode_chosen?(mode) || (mode == COPY && copy_targets.empty?) }
         end
 
+        # Chosen as the trigger is put on the stack (700.2b); it stays chosen even if the ability is countered.
+        def mode_chosen!(mode) = actor.choose_mode!(mode)
+
         def resolve!(mode:)
-          raise "Invalid or already-chosen mode for Silent Hallcreeper" unless choices.include?(mode)
-
-          actor.choose_mode!(mode)
-
           case mode
           when COUNTERS
             add_counter("+1/+1", to: actor, amount: 2)
           when DRAW
             controller.draw!
-          when COPY
-            copy_choice = CopyChoice.new(actor: actor)
-            game.choices.add(copy_choice) if copy_choice.choices.size > 1
-            copy_choice.resolve!(target: copy_choice.choices.first) if copy_choice.choices.size == 1
           end
         end
+
+        # The copy mode's target is announced with the mode (603.3d).
+        def target_choice_for(mode) = (CopyChoice.new(actor:) if mode == COPY)
 
         private
 
@@ -61,10 +59,9 @@ module Magic
           event.source == actor && event.target.player?
         end
 
-        def call
-          choice = ModeChoice.new(actor: actor)
-          game.choices.add(choice) if choice.choices.any?
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def event_handlers

@@ -34,10 +34,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor, amount: spell.mana_value)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor, amount: spell.mana_value)
       end
 
       class LandfallTrigger < TriggeredAbility::Landfall

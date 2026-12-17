@@ -44,9 +44,7 @@ module Magic
       class EndStepTrigger < TriggeredAbility::BeginningOfEndStep
         def should_perform? = controllers_end_step? && sacrificed_count.positive?
 
-        def call
-          game.add_choice(DamageChoice.new(actor:, amount: sacrificed_count))
-        end
+        def target_choice = DamageChoice.new(actor:, amount: sacrificed_count)
 
         private
 

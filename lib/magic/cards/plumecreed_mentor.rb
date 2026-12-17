@@ -24,10 +24,7 @@ module Magic
 
         def should_perform? = creature? && under_your_control? && flying?
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::EnteredTheBattlefield => FlyerEntersTrigger)

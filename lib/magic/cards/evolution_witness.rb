@@ -38,10 +38,7 @@ module Magic
           event.permanent == actor && Counters[event.counter_type] == Counters::Plus1Plus1
         end
 
-        def call
-          choice = ReturnChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor:)
       end
 
       def activated_abilities = [AdaptAbility]

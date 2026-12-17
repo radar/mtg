@@ -32,7 +32,7 @@ RSpec.describe Magic::Cards::ThirstForIdentity do
     p1.hand.add(bears)
     game.stack.resolve!
 
-    expect { game.resolve_choice!(cards: [bears]) }.to change { p1.graveyard.count }.by(1)
+    expect { game.resolve_choice!(cards: [bears]) }.to change { p1.graveyard.count }.by(2) # the discard and the resolving spell
     expect(bears.zone).to be_graveyard
   end
 

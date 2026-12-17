@@ -26,7 +26,7 @@ module Magic
 
       def adventure_resolve!(targets:, **)
         cards = targets.map(&:card)
-        targets.each { |target| exile_target(target) }
+        Permanent.move_together(targets) { exile_target(_1) }
         cards.each do |card|
           next if card.token?
 

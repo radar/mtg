@@ -7,8 +7,8 @@ module Magic
       toughness 2
       keywords :flying
 
-      enters_the_battlefield do
-        game.add_choice(RoamingGhostlight::Choice.new(actor: actor))
+      enters_the_battlefield_targeting do
+        RoamingGhostlight::Choice.new(actor: actor)
       end
     end
 

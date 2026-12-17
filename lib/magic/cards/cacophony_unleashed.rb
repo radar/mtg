@@ -11,9 +11,7 @@ module Magic
         end
 
         def call
-          game.battlefield.creatures.reject(&:enchantment?).each do |creature|
-            destroy creature
-          end
+          Permanent.move_together(game.battlefield.creatures.reject(&:enchantment?)) { destroy(_1) }
         end
       end
 

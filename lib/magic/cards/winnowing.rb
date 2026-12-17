@@ -32,14 +32,11 @@ module Magic
       # "Then each player sacrifices all other creatures they control that don't share a creature type
       # with the chosen creature they control."
       def self.sacrifice_the_rest(chosen)
-        chosen.each do |player, keep|
+        doomed = chosen.flat_map do |player, keep|
           types = Magic::Types::Creatures.values.select { keep.type?(_1) }
-          player.creatures.each do |creature|
-            next if creature == keep || types.any? { creature.type?(_1) }
-
-            creature.sacrifice!
-          end
+          player.creatures.reject { |creature| creature == keep || types.any? { creature.type?(_1) } }
         end
+        Magic::Permanent.move_together(doomed, &:sacrifice!)
       end
 
       def resolve!

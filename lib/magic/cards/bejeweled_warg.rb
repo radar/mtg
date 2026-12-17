@@ -10,9 +10,13 @@ module Magic
 
     class BejeweledWarg < Creature
       # "choose one -- Put a +1/+1 counter on target Wolf you control. / Create a Treasure token."
-      class ModeChoice < Magic::Choice
-        def wolves = controller.creatures.select { _1.type?("Wolf") }
+      class WolfChoice < Magic::Choice::Targeted
+        def choices = controller.creatures.select { _1.type?("Wolf") }
+        def choice_amount = 1
+        def resolve!(target:) = add_counter("+1/+1", to: target)
+      end
 
+      class ModeChoice < Magic::Choice
         def modes
           {
             counter: "Put a +1/+1 counter on target Wolf you control",
@@ -20,29 +24,24 @@ module Magic
           }
         end
 
-        # target: the Wolf for the counter mode (defaults to the first Wolf you control).
-        def resolve!(mode:, target: nil)
-          case mode
-          when :counter
-            target ||= wolves.first
-            raise ArgumentError, "#{target&.name.inspect} is not a Wolf you control" unless wolves.include?(target)
+        # The counter mode's target Wolf is announced with the mode (700.2b, 603.3d).
+        def target_choice_for(mode) = (WolfChoice.new(actor:) if mode == :counter)
 
-            add_counter("+1/+1", to: target)
-          when :treasure
-            create_token(token: Tokens::Treasure)
-          else raise "Invalid mode chosen for Bejeweled Warg: #{mode}"
-          end
+        def resolve!(mode:)
+          raise "Invalid mode chosen for Bejeweled Warg: #{mode}" unless mode == :treasure
+
+          create_token(token: Tokens::Treasure)
         end
       end
 
       class CombatDamageTrigger < TriggeredAbility
+        include TriggeredAbility::Modal
+
         def should_perform?
           event.combat? && event.source == actor && event.target.player?
         end
 
-        def call
-          game.add_choice(ModeChoice.new(actor: actor))
-        end
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def event_handlers = { Events::DamageDealt => CombatDamageTrigger }

@@ -51,9 +51,11 @@ module Magic
           event.target.is_a?(Player) && source.is_a?(Permanent) && source.controller == controller && source.type?("Bird")
         end
 
-        def call
-          game.choices.add(ModeChoice.new(actor: actor))
-        end
+        # The mode is chosen as the trigger is put on the stack (700.2b). The Bird card is chosen on resolution: it
+        # isn't a target.
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def event_handlers = super.merge(Events::CombatDamageDealt => BirdDamage)

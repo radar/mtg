@@ -14,11 +14,7 @@ module Magic
       end
 
       # "As this Aura enters, choose a color."
-      class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(ColorChoice.new(actor:))
-        end
-      end
+      def entry_choice(permanent) = ColorChoice.new(actor: permanent)
 
       # "Enchanted land is the chosen color."
       class LandColor < Abilities::Static::CharacteristicSetting
@@ -37,7 +33,6 @@ module Magic
         end
       end
 
-      def etb_triggers = [EntersTrigger]
 
       def static_abilities = [LandColor, ExtraMana]
     end

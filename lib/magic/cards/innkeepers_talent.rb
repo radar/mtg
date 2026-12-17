@@ -19,10 +19,7 @@ module Magic
 
         def should_perform? = controllers_turn?
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       # Level 2: Permanents you control with counters on them have ward {1}.

@@ -29,10 +29,7 @@ module Magic
 
         def should_perform? = event.permanent == actor && event.level == 2
 
-        def call
-          choice = ReturnChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor: actor)
       end
 
       # Level 3: Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Otter token.

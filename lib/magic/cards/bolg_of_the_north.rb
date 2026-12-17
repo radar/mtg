@@ -42,8 +42,7 @@ module Magic
           sacrifice ||= candidates.first
           damage = [sacrifice.power, 0].max
           super(sacrifice: sacrifice)
-          choice = DamageChoice.new(actor: actor, damage: damage)
-          game.add_choice(choice) if damage.positive? && choice.choices.any?
+          game.reflexive_trigger!(DamageChoice.new(actor: actor, damage: damage)) if damage.positive?
         end
       end
 

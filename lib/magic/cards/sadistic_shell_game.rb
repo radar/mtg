@@ -33,7 +33,7 @@ module Magic
           if rest.any?
             SadisticShellGame.ask(actor: actor, players: rest, chosen: chosen)
           else
-            chosen.uniq.each { destroy(_1) }
+            Permanent.move_together(chosen.uniq) { destroy(_1) }
           end
         end
       end
@@ -46,7 +46,7 @@ module Magic
         elsif players.size > 1
           ask(actor: actor, players: players.drop(1), chosen: chosen)
         else
-          chosen.uniq.each { destroy _1 }
+          Permanent.move_together(chosen.uniq) { actor.destroy(_1) }
         end
       end
 

@@ -36,7 +36,7 @@ module Magic
           raise ArgumentError, "Sacrifice exactly six Blood tokens" unless payment.size == 6 && payment.uniq.size == 6
           raise ArgumentError, "Only Blood tokens you control can be sacrificed" unless payment.all? { choices.include?(_1) }
 
-          payment.each(&:sacrifice!)
+          Permanent.move_together(payment, &:sacrifice!)
         end
       end
 

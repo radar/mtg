@@ -23,8 +23,12 @@ module Magic
       class SacrificeTrigger < TriggeredAbility
         def should_perform? = event.permanent.controller == controller
 
-        def call
-          opponents.each { |opponent| lose_life(opponent, 1) }
+        def target_choice = DrainChoice.new(actor:)
+      end
+
+      class DrainChoice < Magic::Choice::TargetOpponent
+        def resolve!(target:)
+          lose_life(target, 1)
           gain_life(1)
         end
       end

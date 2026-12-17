@@ -12,11 +12,11 @@ module Magic
       class PingAbility < Magic::ActivatedAbility
         costs "{T}"
 
-        def resolve!
-          opponents.each { |opponent| deal_damage(1, to: opponent) }
-        end
+        def target_choices = game.opponents(controller)
 
-        def opponents = game.opponents(controller)
+        def resolve!(target:)
+          deal_damage(1, to: target)
+        end
       end
 
       def activated_abilities = [PingAbility]

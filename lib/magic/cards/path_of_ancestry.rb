@@ -12,7 +12,7 @@ module Magic
       # everything but is told what it was spent on (see Player#spend_restricted_mana).
       class ManaAbility < Magic::TapManaAbility
         def choices
-          Array(controller.commander&.color_identity)
+          controller.commander_colors
         end
 
         def mana_restriction = ManaRestriction::ScryForCommanderType.new(source: source)

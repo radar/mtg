@@ -27,6 +27,8 @@ RSpec.describe Magic::Cards::CommuneWithEvil do
   it "gains 3 life" do
     cast
 
+    expect(p1.life).to eq(20)
+    game.resolve_choice!(target: p1.library.first)
     expect(p1.life).to eq(23)
   end
 end

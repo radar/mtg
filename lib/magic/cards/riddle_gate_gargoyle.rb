@@ -30,8 +30,7 @@ module Magic
       class PayChoice < Magic::Choice::PayEnergy
         def resolve!
           super
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(TargetChoice.new(actor: actor))
         end
       end
 

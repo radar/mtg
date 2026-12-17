@@ -53,8 +53,7 @@ module Magic
           army = Magic::Amass.call(source: actor, controller: controller, amount: 2, subtype: "Orc")
           return unless army
 
-          choice = StealChoice.new(actor: actor, army: army)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(StealChoice.new(actor: actor, army: army))
         end
       end
 

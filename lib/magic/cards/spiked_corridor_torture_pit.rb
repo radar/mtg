@@ -23,9 +23,7 @@ module Magic
 
         # "When this token dies, it deals 1 damage to any target."
         class DiesTrigger < TriggeredAbility::Death
-          def call
-            game.add_choice(DamageChoice.new(actor: actor))
-          end
+          def target_choice = DamageChoice.new(actor: actor)
         end
 
         def death_triggers = [DiesTrigger]

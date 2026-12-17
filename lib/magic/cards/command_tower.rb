@@ -6,7 +6,7 @@ module Magic
 
       class ManaAbility < Magic::TapManaAbility
         def choices
-          controller.commander.color_identity
+          controller.commander_colors
         end
       end
 

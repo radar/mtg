@@ -3,6 +3,15 @@ require "spec_helper"
 RSpec.describe Magic::Cards::KorvoldFaeCursedKing do
   include_context "two player game"
 
+  it "ignores a sacrifice made by an opponent" do
+    source = ResolvePermanent("Korvold, Fae-Cursed King")
+    land = ResolvePermanent("Forest", owner: p2)
+    expect do
+      land.sacrifice!
+      game.settle!
+    end.not_to change { [source.power, p1.hand.count] }
+  end
+
   it "sacrifices another permanent when it enters and rewards the sacrifice" do
     target = ResolvePermanent("Forest", owner: p1)
     ResolvePermanent("Mountain", owner: p1)

@@ -23,10 +23,7 @@ module Magic
             end
           end
 
-          def call
-            choice = TargetChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = TargetChoice.new(actor: actor)
         end
 
         class Mode2 < TriggeredAbility::EnterTheBattlefield
@@ -45,14 +42,20 @@ module Magic
 
           def choices = MODES.each_index.to_a
 
+          # A mode whose ability announces a target (`target_choice`) does so with the mode (603.3d).
+          def target_choice_for(mode)
+            ability = MODES.fetch(mode).new(event: @trigger.event, actor:)
+            ability.target_choice if ability.respond_to?(:target_choice)
+          end
+
           def resolve!(mode:)
             MODES.fetch(mode).new(event: @trigger.event, actor:).call
           end
         end
 
-        def call
-          game.choices.add(ModeChoice.new(actor:, trigger: self))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:, trigger: self)
       end
 
       def etb_triggers = [EntersTrigger]

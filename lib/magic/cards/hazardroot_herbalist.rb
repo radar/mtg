@@ -22,9 +22,7 @@ module Magic
           end
         end
 
-        def call
-          game.add_choice(PumpChoice.new(actor: actor))
-        end
+        def target_choice = PumpChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(AttackTrigger.handlers)

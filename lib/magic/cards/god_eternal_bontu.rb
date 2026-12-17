@@ -20,7 +20,7 @@ module Magic
         end
 
         def resolve!(targets:)
-          targets.each(&:sacrifice!)
+          Permanent.move_together(targets, &:sacrifice!)
           targets.count.times { controller.draw! }
         end
       end

@@ -43,9 +43,7 @@ module Magic
       class CombatTrigger < TriggeredAbility
         def should_perform? = event.active_player == controller
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::BeginningOfCombat => CombatTrigger }

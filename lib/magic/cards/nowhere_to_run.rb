@@ -21,9 +21,7 @@ module Magic
       class EnterTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = this?
 
-        def call
-          game.add_choice(ShrinkChoice.new(actor: actor))
-        end
+        def target_choice = ShrinkChoice.new(actor: actor)
       end
 
       def static_abilities = [Abilities::Static::IgnoreHexproof]

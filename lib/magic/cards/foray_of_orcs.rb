@@ -33,8 +33,7 @@ module Magic
       def resolve!
         army = Magic::Amass.call(source: self, controller: controller, amount: 2, subtype: "Orc")
         if army
-          choice = DamageChoice.new(actor: self, army: army)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(DamageChoice.new(actor: self, army: army), controller:)
         end
         super
       end

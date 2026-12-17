@@ -10,8 +10,7 @@ module Magic
       end
 
       def controls_commander?
-        commander = controller.commander
-        !!commander && controller.permanents.any? { |permanent| permanent.name == commander.name }
+        controller.controls_commander?
       end
 
       # "Add {R} for each card in target opponent's hand."

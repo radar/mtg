@@ -15,7 +15,7 @@ module Magic
         end
 
         def resolve!(targets:)
-          targets.each(&:return_to_hand)
+          Permanent.move_together(targets, &:return_to_hand)
         end
       end
 

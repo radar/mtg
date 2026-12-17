@@ -41,27 +41,25 @@ module Magic
 
         def prompt = "Inspired Inventor: choose one."
 
+        # A mandatory choice: skipping takes the first mode.
+        def default_mode = ENERGY
+
+        # The counter mode's target is announced with the mode (700.2b, 603.3d).
+        def target_choice_for(mode) = (CounterTargetChoice.new(actor:) if mode == COUNTER)
+
         def resolve!(mode:)
           case mode
           when ENERGY then gain_energy 3
-          when COUNTER
-            choice = CounterTargetChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
           when SERVO then create_token(token: ServoToken)
           else raise "Invalid mode chosen for Inspired Inventor: #{mode}"
           end
         end
-
-        # A mandatory choice: declining takes the first mode.
-        def decline!
-          resolve!(mode: ENERGY)
-        end
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(ModeChoice.new(actor: actor))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

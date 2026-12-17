@@ -9,10 +9,10 @@ RSpec.describe Magic::Cards::DaybreakCharger do
 
     it "buffs a target" do
       cast_and_resolve(card: Card("Daybreak Charger"), player: p1)
-      choice = game.choices.last
-      expect(choice).to be_a(Magic::Cards::DaybreakCharger::Choice)
-      game.resolve_choice!(target: wood_elves)
       game.tick!
+      expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
+      game.resolve_choice!(target: wood_elves)
+      game.settle!
       expect(wood_elves.power).to eq(3)
     end
   end

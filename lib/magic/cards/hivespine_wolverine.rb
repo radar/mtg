@@ -39,17 +39,13 @@ module Magic
         class ModeChoice < Magic::Choice
           def choices = %i[counter fight destroy]
 
-          def resolve!(mode:)
-            raise ArgumentError, "choose a mode" unless choices.include?(mode)
-
-            choice = TargetChoice.new(actor: actor, mode: mode)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          # Every mode targets; the target is announced with the mode (700.2b, 603.3d).
+          def target_choice_for(mode) = TargetChoice.new(actor:, mode:)
         end
 
-        def call
-          game.choices.add(ModeChoice.new(actor: actor))
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

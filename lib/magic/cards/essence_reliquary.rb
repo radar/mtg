@@ -16,8 +16,7 @@ module Magic
 
         def resolve!(target:)
           auras = target.attachments.select { _1.controller == controller && _1.card.is_a?(Cards::Aura) }
-          auras.each { bounce(_1) }
-          bounce(target)
+          Permanent.move_together([*auras, target]) { bounce(_1) }
         end
       end
 

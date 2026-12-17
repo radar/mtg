@@ -30,6 +30,7 @@ RSpec.describe Magic::Cards::GenerousEnt do
     p1.library.add(forest)
     p1.add_mana(green: 1)
     p1.cycle(card:) { _1.pay_mana(generic: { green: 1 }) }
+    game.stack.resolve!
 
     choice = game.choices.last
     expect(choice.choices).to include(forest)

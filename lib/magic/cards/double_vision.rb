@@ -6,12 +6,13 @@ module Magic
 
     class DoubleVision < Enchantment
       class SpellCastTrigger < TriggeredAbility::SpellCast
+        include TriggeredAbility::TriggersOnceEachTurn
+
         def should_perform?
-          you? && (spell.instant? || spell.sorcery?) && !actor.triggered_once_this_turn?(SpellCastTrigger)
+          you? && (spell.instant? || spell.sorcery?)
         end
 
         def call
-          actor.trigger_once_this_turn!(SpellCastTrigger)
           Magic::CopyEffect.resolve_with_choice!(actor: actor, receiver: spell, targets: event.targets)
         end
       end

@@ -30,8 +30,7 @@ module Magic
           axe = Array(create_token(token:Tokens::Axe, controller: controller)).flatten.first
           return unless axe
 
-          choice = AttachChoice.new(actor: actor, axe: axe)
-          game.add_choice(choice) if choice.choices.any?
+          game.reflexive_trigger!(AttachChoice.new(actor: actor, axe: axe))
         end
       end
 

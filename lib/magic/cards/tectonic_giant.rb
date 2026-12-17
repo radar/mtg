@@ -48,17 +48,20 @@ module Magic
       end
 
       # "Whenever this creature attacks ..."
+      # Both triggers choose their mode as they go on the stack (700.2b).
       class AttacksTrigger < TriggeredAbility
-        def should_perform? = event.attacker == actor
+        include TriggeredAbility::Modal
 
-        def call = game.add_choice(ModeChoice.new(actor: actor))
+        def should_perform? = event.attacker == actor
+        def mode_choice = ModeChoice.new(actor: actor)
       end
 
       # "... or becomes the target of a spell an opponent controls, choose one --"
       class TargetedTrigger < TriggeredAbility::SpellCast
-        def should_perform? = opponents.include?(event.player) && event.targets.include?(actor)
+        include TriggeredAbility::Modal
 
-        def call = game.add_choice(ModeChoice.new(actor: actor))
+        def should_perform? = opponents.include?(event.player) && event.targets.include?(actor)
+        def mode_choice = ModeChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::CreatureAttacked => AttacksTrigger, Events::SpellCast => TargetedTrigger }

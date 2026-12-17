@@ -47,9 +47,7 @@ module Magic
       class AttacksTrigger < TriggeredAbility
         def should_perform? = event.attacker == actor
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::CreatureAttacked => AttacksTrigger }

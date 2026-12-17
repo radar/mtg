@@ -30,9 +30,7 @@ module Magic
       class LandfallTrigger < TriggeredAbility::Landfall
         def should_perform? = you?
 
-        def call
-          game.add_choice(TargetChoice.new(actor: actor))
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge({ Events::Landfall => LandfallTrigger }) { |_, old, new| [*old, *new] }

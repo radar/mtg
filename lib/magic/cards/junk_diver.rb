@@ -26,10 +26,7 @@ module Magic
           end
         end
 
-        def call
-          choice = ReturnChoice.new(actor: actor, dead: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReturnChoice.new(actor: actor, dead: actor)
       end
 
       def death_triggers = [DiesTrigger]

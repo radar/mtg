@@ -31,10 +31,7 @@ module Magic
           event.permanent.type?("Human") && under_your_control?
         end
 
-        def call
-          choice = DoubleStrikeChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = DoubleStrikeChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::EnteredTheBattlefield => EntersTrigger }

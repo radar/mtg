@@ -25,10 +25,7 @@ module Magic
           event.permanent.creature? && event.permanent.controller == controller && !event.to.graveyard?
         end
 
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge(Events::LeftTheBattlefield => LeavesTrigger)

@@ -42,10 +42,7 @@ module Magic
 
       # "Whenever a source you control deals noncombat damage to an opponent, ..."
       class DamageTrigger < TriggeredAbility::NoncombatDamageToOpponent
-        def call
-          choice = DamageChoice.new(actor:, damage: event.damage, player: event.target)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = DamageChoice.new(actor:, damage: event.damage, player: event.target)
       end
 
       def event_handlers = { Events::DamageDealt => DamageTrigger }

@@ -21,6 +21,7 @@ RSpec.describe Magic::Cards::DaggermawMegalodon do
     p1.add_mana(blue: 2)
     hand = p1.hand.count
     p1.cycle(card:) { _1.pay_mana(generic: { blue: 2 }) }
+    game.stack.resolve!
 
     expect(card.zone).to be_graveyard
     choice = game.choices.last

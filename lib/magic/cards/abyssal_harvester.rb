@@ -19,7 +19,8 @@ module Magic
           target.exile!
           copy = Permanent.token_copy(game: game, owner: controller, card: target)
           copy.add_types(T::Creatures["Nightmare"], until_eot: false)
-          controller.permanents.select { _1.token? && _1.type?("Nightmare") && _1 != copy }.each(&:exile!)
+          others = controller.permanents.select { _1.token? && _1.type?("Nightmare") && _1 != copy }
+          Permanent.move_together(others, &:exile!)
         end
       end
 

@@ -38,10 +38,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TapMerfolkChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TapMerfolkChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::FinalAttackersDeclared => AttackTrigger }

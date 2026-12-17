@@ -25,9 +25,13 @@ module Magic
       class LizardCastTrigger < TriggeredAbility::SpellCast
         def should_perform? = event.player == controller && spell.type?("Lizard")
 
-        def call
-          opponents.each { |opponent| deal_damage(1, to: opponent) }
+        class DamageChoice < Magic::Choice::Targeted
+          def choices = game.opponents(controller)
+          def choice_amount = 1
+          def resolve!(target:) = deal_damage(1, to: target)
         end
+
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       def event_handlers

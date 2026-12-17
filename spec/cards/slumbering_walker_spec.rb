@@ -34,6 +34,8 @@ RSpec.describe Magic::Cards::SlumberingWalker do
       end_step!
       expect(game.choices.last).to be_a(described_class::EndStepTrigger::MayChoice)
       game.resolve_choice!
+      # The reflexive trigger (603.12) takes the Bears, its only target, and resolves.
+      game.settle!
 
       expect(minus_counters).to eq(1)
       expect(bears.zone).to be_battlefield
@@ -52,6 +54,7 @@ RSpec.describe Magic::Cards::SlumberingWalker do
       walker.add_counter("time")
       end_step!
       game.resolve_choice!
+      game.settle!
       expect(walker.counters.count).to eq(0)
       expect(bears.zone).to be_battlefield
     end

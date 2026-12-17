@@ -31,7 +31,7 @@ RSpec.describe Magic::Cards::MeneldorSwiftSavior do
     it "offers creatures you own, including itself" do
       hit_player!
 
-      expect(choice).to be_a(described_class::FlickerChoice)
+      expect(choice).to be_a(Magic::Choice::TriggerTarget)
       expect(choice.choices).to contain_exactly(meneldor, bears)
     end
 

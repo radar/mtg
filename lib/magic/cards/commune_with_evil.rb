@@ -17,14 +17,16 @@ module Magic
 
           target.move_to_hand!
           (choices - [target]).each(&:move_to_graveyard!)
+          gain_life(3)
         end
       end
 
       # "Look at the top four cards of your library. Put one of them into your hand and the rest into your graveyard.
       # You gain 3 life."
       def resolve!
+        return gain_life(3) if controller.library.empty?
+
         game.add_choice(LookAtFourChoice.new(actor: self))
-        gain_life(3)
       end
     end
   end

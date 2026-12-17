@@ -22,7 +22,8 @@ RSpec.describe Magic::Cards::GolgariFindbroker do
 
     it "is a 3/4 Elf Shaman" do
       cast_findbroker
-      game.resolve_choice!(target: wood_elves)
+      # The Wood Elves are the only legal target, chosen as the trigger goes on the stack.
+      game.settle!
 
       findbroker = game.battlefield.by_name("Golgari Findbroker").first
       expect(findbroker.power).to eq(3)
@@ -33,7 +34,7 @@ RSpec.describe Magic::Cards::GolgariFindbroker do
 
     it "returns it to hand" do
       cast_findbroker
-      game.resolve_choice!(target: wood_elves)
+      game.settle!
 
       expect(wood_elves.zone).to eq(p1.hand)
     end

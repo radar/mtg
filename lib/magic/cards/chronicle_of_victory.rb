@@ -6,13 +6,7 @@ module Magic
     end
 
     class ChronicleOfVictory < Artifact
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_type_choice(permanent) = Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: permanent)
 
       class ChosenTypeCreatures
         def self.for(source)

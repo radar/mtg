@@ -35,10 +35,7 @@ module Magic
       end
 
       class DiesTrigger < TriggeredAbility::Death
-        def call
-          choice = DestroyChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = DestroyChoice.new(actor: actor)
       end
 
       def death_triggers = [DiesTrigger]

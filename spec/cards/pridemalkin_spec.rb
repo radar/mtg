@@ -16,9 +16,8 @@ RSpec.describe Magic::Cards::Pridemalkin do
       game.stack.resolve!
 
       permanent = creatures.by_name("Pridemalkin").first
-      game.resolve_choice!(target: permanent)
-
-      game.tick!
+      # Pridemalkin is the only target, chosen as the trigger goes on the stack.
+      game.settle!
 
       aggregate_failures do
         expect(permanent.power).to eq(3)

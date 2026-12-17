@@ -92,6 +92,19 @@ RSpec.describe "Bloomburrow assorted permanents" do
   end
 
   describe "Ruthless Negotiation" do
+    it "draws only after the opponent chooses and exiles a card on flashback" do
+      spell = Card("Ruthless Negotiation")
+      p1.graveyard.add(spell)
+      p1.add_mana(black: 5)
+      before = p1.hand.count
+      p1.cast_as(:flashback, card: spell) { _1.auto_pay_mana; _1.targeting(p2) }
+      game.stack.resolve!
+      expect(game.choices.first.chooser).to equal(p2)
+      expect(p1.hand.count).to eq(before)
+      expect { game.resolve_choice!(card: p2.hand.first) }.to change { p1.hand.count }.by(1)
+      expect(spell.zone).to be_exile
+    end
+
     it "makes the opponent exile a card from their hand" do
       before = p2.hand.count
       p1.add_mana(black: 1)

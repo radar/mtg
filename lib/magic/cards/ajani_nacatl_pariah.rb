@@ -46,7 +46,7 @@ module Magic
           create_token(token: CatWarriorToken)
           return unless battlefield.controlled_by(controller).any? { _1 != source && _1.colors.include?(:red) }
 
-          game.add_choice(DamageChoice.new(actor: source))
+          game.reflexive_trigger!(DamageChoice.new(actor: source))
         end
       end
 
@@ -85,7 +85,7 @@ module Magic
 
             rest = rest.drop(1)
           end
-          (battlefield.controlled_by(@player).reject(&:land?) - kept).each(&:sacrifice!)
+          Permanent.move_together((battlefield.controlled_by(@player).reject(&:land?) - kept), &:sacrifice!)
         end
       end
 

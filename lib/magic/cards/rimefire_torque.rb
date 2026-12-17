@@ -8,11 +8,7 @@ module Magic
       end
 
       # "As this artifact enters, choose a creature type."
-      class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(ChooseTypeChoice.new(actor:))
-        end
-      end
+      def entry_choice(permanent) = ChooseTypeChoice.new(actor: permanent)
 
       # "Whenever a permanent you control of the chosen type enters, put a charge counter on this
       # artifact."
@@ -54,7 +50,6 @@ module Magic
         end
       end
 
-      def etb_triggers = [EntersTrigger]
 
       def activated_abilities = [CopyAbility]
 

@@ -30,7 +30,7 @@ module Magic
 
             owner = actor.owner
             move_card(actor, to: game.exile)
-            game.battlefield.nonland.not_controlled_by(owner).to_a.each { bounce(_1) }
+            Permanent.move_together(game.battlefield.nonland.not_controlled_by(owner)) { bounce(_1) }
           end
         end
 

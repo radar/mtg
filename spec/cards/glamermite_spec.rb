@@ -16,7 +16,8 @@ RSpec.describe Magic::Cards::Glamermite do
   end
 
   it "asks which mode when it enters" do
-    expect(game.choices.last).to be_a(described_class::ModeChoice)
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerMode)
+    expect(game.choices.last.mode_choice).to be_a(described_class::ModeChoice)
   end
 
   it "taps target creature" do
@@ -38,6 +39,6 @@ RSpec.describe Magic::Cards::Glamermite do
   end
 
   it "rejects an unknown mode" do
-    expect { game.resolve_choice!(mode: :bounce) }.to raise_error(ArgumentError, /unknown mode/)
+    expect { game.resolve_choice!(mode: :bounce) }.to raise_error(ArgumentError, /unknown mode/i)
   end
 end

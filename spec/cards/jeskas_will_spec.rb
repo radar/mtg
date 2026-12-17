@@ -51,7 +51,7 @@ RSpec.describe Magic::Cards::JeskasWill do
   context "with a commander on the battlefield" do
     before do
       p1.add_commander(Card("Lathril, Blade Of The Elves", owner: p1))
-      ResolvePermanent("Lathril, Blade Of The Elves", owner: p1)
+      Magic::Permanent.resolve_spell(game: game, card: p1.commander)
     end
 
     it "allows choosing one or both modes" do
@@ -73,6 +73,7 @@ RSpec.describe Magic::Cards::JeskasWill do
   it "doesn't count a commander that isn't on the battlefield" do
     p1.add_commander(Card("Lathril, Blade Of The Elves", owner: p1))
 
+    ResolvePermanent("Lathril, Blade Of The Elves", owner: p1)
     expect(spell.controls_commander?).to be false
   end
 end

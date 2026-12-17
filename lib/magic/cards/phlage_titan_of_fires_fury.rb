@@ -14,7 +14,7 @@ module Magic
       # "it deals 3 damage to any target and you gain 3 life"
       class DamageChoice < Choice::Targeted
         def choice_amount = 1
-        def target_choices = game.any_target
+        def choices = game.any_target
 
         def resolve!(target:)
           deal_damage(3, to: target)
@@ -29,13 +29,14 @@ module Magic
         end
       end
 
+      # Both triggers announce "any target" as they go on the stack (603.3d).
       class EntersDamageTrigger < TriggeredAbility::EnterTheBattlefield
-        def call = game.choices.add(DamageChoice.new(actor: actor))
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       class AttackDamageTrigger < TriggeredAbility
         def should_perform? = event.attacker == actor
-        def call = game.choices.add(DamageChoice.new(actor: actor))
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       def etb_triggers = [SacrificeTrigger, EntersDamageTrigger]

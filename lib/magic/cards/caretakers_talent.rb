@@ -37,10 +37,7 @@ module Magic
 
         def should_perform? = event.permanent == actor && event.level == 2
 
-        def call
-          choice = CopyChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CopyChoice.new(actor: actor)
       end
 
       def event_handlers

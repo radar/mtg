@@ -36,7 +36,8 @@ RSpec.describe Magic::Cards::NimbleHobbit do
     expect(game.choices.last).to be_a(described_class::CostChoice)
     game.resolve_choice!(sacrifice: fodder)
     expect(foods).to be_empty
-    expect(game.choices.last).to be_a(described_class::TapChoice)
+    # The reflexive trigger (603.12) announces its target as it goes on the stack.
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
     expect(game.choices.last.choices).to match_array([theirs, other_theirs])
     game.resolve_choice!(target: theirs)
     game.settle!

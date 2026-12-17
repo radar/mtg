@@ -54,10 +54,7 @@ module Magic
 
         # "When you unlock this door, return target creature card from your graveyard to your hand."
         class UnlockedTrigger < Room::UnlockTrigger
-          def call
-            choice = ReturnChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = ReturnChoice.new(actor: actor)
         end
 
         def unlock_triggers = [UnlockedTrigger]

@@ -31,7 +31,7 @@ module Magic
 
         def resolve!(sacrifice: nil)
           super
-          game.add_choice(DamageChoice.new(actor: actor))
+          game.reflexive_trigger!(DamageChoice.new(actor: actor))
         end
       end
 

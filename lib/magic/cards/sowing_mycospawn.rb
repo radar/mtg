@@ -37,10 +37,7 @@ module Magic
       class KickedTrigger < TriggeredAbility::CastThisSpell
         def should_perform? = spell.kicker_cost.paid?
 
-        def call
-          choice = ExileLandChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileLandChoice.new(actor: actor)
       end
 
       def cast_triggers = [SearchTrigger, KickedTrigger]

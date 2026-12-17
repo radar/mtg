@@ -42,10 +42,7 @@ module Magic
       end
 
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
       def cast_triggers = [CastTrigger]

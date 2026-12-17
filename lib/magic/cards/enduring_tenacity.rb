@@ -14,9 +14,16 @@ module Magic
           event.player == controller
         end
 
-        def call
-          opponents.each { lose_life(_1, event.life) }
+        def target_choice = DrainChoice.new(actor:, life: event.life)
+      end
+
+      class DrainChoice < Magic::Choice::TargetOpponent
+        def initialize(life:, **args)
+          @life = life
+          super(**args)
         end
+
+        def resolve!(target:) = lose_life(target, @life)
       end
 
       def event_handlers = { Events::LifeGain => LifeGainTrigger }

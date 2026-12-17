@@ -6,19 +6,15 @@ module Magic
       power 3
       toughness 1
 
-      enters_the_battlefield do
-        game.choices.add(DaybreakCharger::Choice.new(actor: actor))
+      enters_the_battlefield_targeting do
+        DaybreakCharger::Choice.new(actor: actor)
       end
     end
 
     class DaybreakCharger < Creature
-      class Choice < Magic::Choice
-        def choices
-          Magic::Targets::Choices.new(
-            choices: battlefield.creatures,
-            amount: 1,
-          )
-        end
+      class Choice < Magic::Choice::Targeted
+        def choices = battlefield.creatures
+        def choice_amount = 1
 
         def resolve!(target:)
           pump target, 2

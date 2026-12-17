@@ -35,10 +35,10 @@ module Magic
           end
         end
 
-        def call
-          target = event.attacks.first.target
-          game.choices.add(ModeChoice.new(actor: actor, attackers: attackers, target: target))
-        end
+        # The mode is chosen as the trigger goes on the stack (700.2b).
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor: actor, attackers: attackers, target: event.attacks.first.target)
       end
 
       def event_handlers = super.merge(AttackTrigger.handlers)

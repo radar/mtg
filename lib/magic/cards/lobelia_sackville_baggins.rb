@@ -32,10 +32,7 @@ module Magic
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = event.permanent == actor
 
-        def call
-          choice = ExileChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

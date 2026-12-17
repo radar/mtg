@@ -12,8 +12,9 @@ RSpec.describe Magic::Cards::AetherChanneler do
   end
 
   it "offers three modes" do
+    bears
     cast_channeler
-    expect(game.choices.last.modes.keys).to eq(%i[bird bounce draw])
+    expect(game.choices.last.modes).to eq(%i[bird bounce draw])
   end
 
   it "creates a 1/1 white Bird with flying" do
@@ -37,19 +38,17 @@ RSpec.describe Magic::Cards::AetherChanneler do
     cast_channeler
     game.resolve_choice!(mode: :bounce)
 
-    choice = game.choices.last
-    expect(choice.choices).to contain_exactly(bears)
-    game.resolve_choice!(target: bears)
-
+    # The Bears are the only legal target, so the target is announced without asking.
+    expect(game.choices).to be_empty
     expect(p2.hand.map(&:name)).to include("Grizzly Bears")
   end
 
-  it "never offers itself or a land to bounce" do
+  it "never offers itself or a land to bounce, so the bounce mode can't be chosen (700.2a)" do
     ResolvePermanent("Forest", owner: p2)
     channeler = cast_channeler
-    game.resolve_choice!(mode: :bounce)
 
-    expect(game.choices).to be_empty
+    expect(game.choices.last.modes).to eq(%i[bird draw])
+    expect { game.resolve_choice!(mode: :bounce) }.to raise_error(ArgumentError)
     expect(p1.permanents).to include(channeler)
   end
 

@@ -51,6 +51,7 @@ RSpec.describe Magic::Cards::SpectralSnatcher do
     p1.library.add(swamp)
     p1.add_mana(black: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { black: 2 }) }
+    game.stack.resolve!
     game.choices.last.resolve!(targets: [swamp])
 
     expect(card.zone).to be_graveyard

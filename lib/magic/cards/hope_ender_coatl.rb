@@ -32,10 +32,7 @@ module Magic
 
       # When you cast this spell, ...
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call
-          choice = CounterChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor: actor)
       end
 
       def cast_triggers = [CastTrigger]

@@ -26,12 +26,13 @@ RSpec.describe Magic::Cards::RiseOfTheWitchKing do
     game.stack.resolve!
   end
 
-  # Caster sacrifices `mine`, declines the return, opponent sacrifices `theirs`.
+  # Both players decide before any creature moves or the caster can return a card.
   def sacrifice_both
     cast_it
     game.resolve_choice!(target: mine)
-    game.skip_choice!
+    expect(game.battlefield).to include(mine, theirs)
     game.resolve_choice!(target: theirs)
+    game.skip_choice!
   end
 
   it "makes each player sacrifice a creature of their choice" do
@@ -44,6 +45,7 @@ RSpec.describe Magic::Cards::RiseOfTheWitchKing do
   it "returns another permanent card from your graveyard after you sacrificed a creature" do
     cast_it
     game.resolve_choice!(target: mine)
+    game.resolve_choice!(target: theirs)
     game.resolve_choice!(card: forest)
     game.settle!
 
@@ -55,6 +57,7 @@ RSpec.describe Magic::Cards::RiseOfTheWitchKing do
     cast_it
     game.resolve_choice!(target: mine)
 
+    game.resolve_choice!(target: theirs)
     expect(game.choices.first.choices).to eq([forest])
     expect { game.resolve_choice!(card: bolt) }.to raise_error(ArgumentError)
     expect { game.resolve_choice!(card: mine.card) }.to raise_error(ArgumentError)
@@ -75,6 +78,8 @@ RSpec.describe Magic::Cards::RiseOfTheWitchKing do
 
     expect(game.choices.size).to eq(1)
     expect(game.choices.first.chooser).to eq(p2)
+    game.resolve_choice!(target: theirs)
+    expect(game.choices).to be_empty
   end
 
   it "does not return anything if you had no creature to sacrifice" do

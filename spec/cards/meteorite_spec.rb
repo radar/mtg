@@ -8,10 +8,12 @@ RSpec.describe Magic::Cards::Meteorite do
   it "deals 2 damage to any target" do
     cast_and_resolve(card: card)
 
-    choice = game.choices.last
-    expect(choice).to be_a(described_class::Choice)
+    game.tick!
+    # "any target" is announced as the trigger goes on the stack (603.3d).
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
 
     game.resolve_choice!(target: p2)
+    game.settle!
 
     expect(p2.life).to eq(18)
   end

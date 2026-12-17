@@ -32,7 +32,7 @@ module Magic
             raise "Sacrifice exactly two of: #{choices.map(&:name).join(', ')}"
           end
 
-          payment.each(&:sacrifice!)
+          Permanent.move_together(payment, &:sacrifice!)
         end
       end
 

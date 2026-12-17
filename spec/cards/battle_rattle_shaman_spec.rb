@@ -20,18 +20,24 @@ RSpec.describe Magic::Cards::BattleRattleShaman do
 
   it "may give target creature +2/+0 at the beginning of combat on your turn" do
     begin_combat(p1)
+    # The target is announced as the trigger goes on the stack (603.3d).
+    expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
     game.resolve_choice!(target: bears)
+    game.settle!
+    game.resolve_choice!
     game.tick!
 
     expect(bears.power).to eq(4)
   end
 
-  it "may decline" do
+  it "may decline on resolution" do
     begin_combat(p1)
+    game.resolve_choice!(target: bears)
+    game.settle!
     game.skip_choice!
     game.tick!
 
-    expect(shaman.power).to eq(2)
+    expect(bears.power).to eq(2)
   end
 
   it "doesn't trigger on an opponent's turn" do

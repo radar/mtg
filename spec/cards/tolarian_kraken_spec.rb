@@ -23,6 +23,7 @@ RSpec.describe Magic::Cards::TolarianKraken do
     draw
     game.resolve_choice!(payment: { generic: { blue: 1 } })
     game.resolve_choice!(target: bears)
+    game.resolve_choice!(action: :tap)
 
     expect(bears).to be_tapped
   end
@@ -32,7 +33,8 @@ RSpec.describe Magic::Cards::TolarianKraken do
     p1.add_mana(blue: 1)
     draw
     game.resolve_choice!(payment: { generic: { blue: 1 } })
-    game.resolve_choice!(target: bears, untap: true)
+    game.resolve_choice!(target: bears)
+    game.resolve_choice!(action: :untap)
 
     expect(bears).to be_untapped
   end

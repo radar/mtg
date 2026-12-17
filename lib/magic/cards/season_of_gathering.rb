@@ -27,7 +27,7 @@ module Magic
           def resolve!(type:)
             raise ArgumentError, "choose Artifact or Enchantment" unless choices.include?(type)
 
-            battlefield.by_any_type(type).each { destroy(_1) }
+            Permanent.move_together(battlefield.by_any_type(type)) { destroy(_1) }
           end
         end
 

@@ -18,30 +18,16 @@ module Magic
 
           def resolve!(target:)
             small = target.power <= 2
-            actor.exiled_cards << target.card
-            exile_target(target)
+            actor.exile_until_leaves!(target)
             add_counter("+1/+1", to: actor) if small
           end
         end
 
-        def call
-          choice = ExileChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor: actor)
       end
 
+      # "...until this creature leaves the battlefield": `Permanent#exile_until_leaves!` returns the card as it leaves.
       def etb_triggers = [EntersTrigger]
-
-      # ...until this creature leaves the battlefield: return the exiled card.
-      class LeavesTrigger < TriggeredAbility::LeaveTheBattlefield
-        def call
-          actor.exiled_cards.each do |card|
-            card.resolve!(controller: card.owner) if card.zone&.exile?
-          end
-        end
-      end
-
-      def ltb_triggers = [LeavesTrigger]
     end
   end
 end

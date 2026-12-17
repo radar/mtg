@@ -33,10 +33,7 @@ module Magic
       class AttacksTrigger < TriggeredAbility
         def should_perform? = event.attacker == actor
 
-        def call
-          choice = CounterChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CounterChoice.new(actor:)
       end
 
       def activated_abilities = [AdaptAbility]

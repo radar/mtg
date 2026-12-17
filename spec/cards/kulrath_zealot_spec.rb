@@ -26,6 +26,7 @@ RSpec.describe Magic::Cards::KulrathZealot do
     p1.library.add(Card("Forest", owner: p1))
     p1.add_mana(red: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { red: 1 }, red: 1) }
+    game.stack.resolve!
 
     expect(card.zone).to be_graveyard
     choice = game.choices.last
@@ -42,6 +43,7 @@ RSpec.describe Magic::Cards::KulrathZealot do
     hand = p1.hand.count
     p1.add_mana(red: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { red: 1 }, red: 1) }
+    game.stack.resolve!
 
     expect(p1.hand.count).to eq(hand - 1)
   end

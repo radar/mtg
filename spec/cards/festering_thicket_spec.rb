@@ -19,7 +19,8 @@ RSpec.describe Magic::Cards::FesteringThicket do
       p1.hand.add(card)
       p1.add_mana(black: 2)
 
-      expect { p1.cycle(card: card) { _1.pay_mana(generic: { black: 2 }) } }.to change { p1.hand.count }.by(0)
+      p1.cycle(card: card) { _1.pay_mana(generic: { black: 2 }) }
+      expect { game.stack.resolve! }.to change { p1.hand.count }.by(1)
       expect(p1.graveyard.cards).to include(card)
     end
 

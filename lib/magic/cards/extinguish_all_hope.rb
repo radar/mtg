@@ -4,9 +4,7 @@ module Magic
       cost generic: 4, black: 2
 
       def resolve!
-        creatures.non("Enchantment").each do |creature|
-          destroy creature
-        end
+        Permanent.move_together(creatures.non("Enchantment")) { destroy(_1) }
 
         super
       end

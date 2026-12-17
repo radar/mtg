@@ -49,7 +49,9 @@ RSpec.describe Magic::Cards::HydroelectricSpecimen do
     it "can change the target of a spell with a single target to itself" do
       cast_dart_at(p2)
       flash_in_specimen
-      game.resolve_choice!(target: game.stack.spells.last)
+      # The Dart is the only spell, so it is the trigger's target. On resolution, agree to change its target.
+      expect(game.choices.first).to be_a(described_class::EntersTrigger::MayRetarget)
+      game.resolve_choice!
       game.settle!
       permanent = p2.permanents.by_name("Hydroelectric Specimen").first
 

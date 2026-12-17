@@ -10,9 +10,11 @@ module Magic
     class ElugeTheShorelessSea < Creature
       # Eluge's power and toughness are each equal to the number of Islands you control.
       class IslandCount < Abilities::Static::CharacteristicSetting
+        def characteristic_defining? = true
+
         def applicable_targets = [source]
 
-        def islands = source.controller.lands.count { _1.type?("Island") }
+        def islands = source.controller.lands.count { _1.type?(source.printed_word(Types::Lands::Island).name.split("::").last) }
 
         def set_base_power = islands
 

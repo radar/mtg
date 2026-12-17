@@ -19,6 +19,7 @@ RSpec.describe Magic::Cards::IndathaTriome do
     top_card = p1.library.first
 
     p1.cycle(card: triome) { _1.pay_mana(generic: { colorless: 3 }) }
+    game.stack.resolve!
 
     expect(triome.zone).to be_graveyard
     expect(p1.hand).to include(top_card)

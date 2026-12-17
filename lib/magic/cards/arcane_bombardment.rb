@@ -6,13 +6,13 @@ module Magic
 
     class ArcaneBombardment < Enchantment
       class SpellCastTrigger < TriggeredAbility::SpellCast
+        include TriggeredAbility::TriggersOnceEachTurn
+
         def should_perform?
-          you? && (spell.instant? || spell.sorcery?) && !actor.triggered_once_this_turn?(SpellCastTrigger)
+          you? && (spell.instant? || spell.sorcery?)
         end
 
         def call
-          actor.trigger_once_this_turn!(SpellCastTrigger)
-
           candidates = controller.graveyard.select { |card| card.instant? || card.sorcery? }
           return if candidates.empty?
 

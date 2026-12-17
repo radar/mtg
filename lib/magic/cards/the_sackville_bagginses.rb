@@ -47,9 +47,7 @@ module Magic
           event.permanent.token? && event.permanent.controller == controller
         end
 
-        def call
-          game.add_choice(LoseLifeChoice.new(actor: actor))
-        end
+        def target_choice = LoseLifeChoice.new(actor: actor)
       end
 
       def event_handlers = super.merge({ Events::PermanentSacrificed => TokenSacrificedTrigger }) { |_, old, new| [*old, *new] }

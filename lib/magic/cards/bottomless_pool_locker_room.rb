@@ -17,10 +17,7 @@ module Magic
 
         # "When you unlock this door, return up to one target creature to its owner's hand."
         class UnlockedTrigger < Room::UnlockTrigger
-          def call
-            choice = BounceChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = BounceChoice.new(actor: actor)
         end
 
         def unlock_triggers = [UnlockedTrigger]

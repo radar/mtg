@@ -14,14 +14,6 @@ module Magic
       class LifeChangeTrigger < TriggeredAbility::OncePerTurn
         def should_perform? = event.player == controller && controllers_turn?
 
-        # OncePerTurn keys on event.permanent; this watches a player event, so it marks the source itself.
-        def trigger!
-          return false unless should_perform? && !actor.triggered_once_this_turn?(self.class)
-
-          actor.trigger_once_this_turn!(self.class)
-          true
-        end
-
         def call
           battlefield.controlled_by(controller).creatures.select { _1.type?("Bat") }.each do |bat|
             pump(bat, 1, 0)

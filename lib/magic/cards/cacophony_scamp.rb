@@ -31,6 +31,8 @@ module Magic
           super(actor: actor)
         end
 
+        def choice_amount = 1
+
         def choices = game.any_target
 
         def resolve!(target:)
@@ -39,9 +41,7 @@ module Magic
       end
 
       class DeathTrigger < TriggeredAbility::Death
-        def call
-          game.choices.add(DamageChoice.new(actor: actor, damage: actor.power))
-        end
+        def target_choice = DamageChoice.new(actor: actor, damage: actor.power)
       end
 
       def event_handlers

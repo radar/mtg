@@ -47,7 +47,7 @@ module Magic
       end
 
       class CastTrigger < TriggeredAbility::CastThisSpell
-        def call = game.add_choice(PlayersChoice.new(actor: actor))
+        def target_choice = PlayersChoice.new(actor: actor)
       end
 
       # "Other colorless creatures you control get +3/+2."

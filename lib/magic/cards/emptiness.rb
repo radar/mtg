@@ -23,10 +23,7 @@ module Magic
       class WhiteTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:white, 2)
 
-        def call
-          choice = ReanimateChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ReanimateChoice.new(actor:)
       end
 
       class CountersChoice < Magic::Choice::Targeted
@@ -44,10 +41,7 @@ module Magic
       class BlackTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:black, 2)
 
-        def call
-          choice = CountersChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = CountersChoice.new(actor:)
       end
 
       def etb_triggers = [WhiteTrigger, BlackTrigger]

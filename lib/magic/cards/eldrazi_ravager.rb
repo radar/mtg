@@ -26,7 +26,7 @@ module Magic
           raise ArgumentError, "Sacrifice exactly two Eldrazi" unless payment.size == 2 && payment.uniq.size == 2
           raise ArgumentError, "Only Eldrazi you control can be sacrificed" unless payment.all? { choices.include?(_1) }
 
-          payment.each(&:sacrifice!)
+          Permanent.move_together(payment, &:sacrifice!)
         end
       end
 

@@ -26,11 +26,7 @@ module Magic
       end
 
       # "As Gollum enters, choose odd or even. (Zero is even.)"
-      class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(ParityChoice.new(actor: actor))
-        end
-      end
+      def entry_choice(permanent) = ParityChoice.new(actor: permanent)
 
       # "choose one that hasn't been chosen"
       class ModeChoice < Magic::Choice
@@ -38,10 +34,12 @@ module Magic
 
         def choices = MODES - (actor.card.chosen_modes || [])
 
-        def resolve!(mode:)
-          raise ArgumentError, "mode already chosen or invalid" unless choices.include?(mode)
-
+        # Chosen as the trigger is put on the stack (700.2b); it stays chosen even if the ability is countered.
+        def mode_chosen!(mode)
           actor.card.chosen_modes = [*actor.card.chosen_modes, mode]
+        end
+
+        def resolve!(mode:)
           case mode
           when :counter
             add_counter("+1/+1", to: actor)
@@ -63,13 +61,11 @@ module Magic
           spell.mana_value.even? == (parity == :even)
         end
 
-        def call
-          choice = ModeChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        include TriggeredAbility::Modal
+
+        def mode_choice = ModeChoice.new(actor:)
       end
 
-      def etb_triggers = [EntersTrigger]
 
       def event_handlers
         super.merge({ Events::SpellCast => SpellCastTrigger }) { |_, old, new| [*old, *new] }

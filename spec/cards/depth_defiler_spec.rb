@@ -34,7 +34,7 @@ RSpec.describe Magic::Cards::DepthDefiler do
     cast_defiler(kicked: false)
     choice = game.choices.last
 
-    expect(choice).to be_a(described_class::ModeChoice)
+    expect(choice).to be_a(Magic::Choice::TriggerMode)
     game.resolve_choice!(mode: :bounce)
     game.resolve_choice!(target: opp_bears)
 
@@ -59,18 +59,18 @@ RSpec.describe Magic::Cards::DepthDefiler do
     cast_defiler(kicked: false)
     game.skip_choice!
 
-    expect(game.choices.last).to be_a(described_class::BounceChoice)
+    expect(game.choices.last).to be_a(Magic::Choice::TriggerTarget)
+    expect(game.choices.last.choices).to include(opp_bears)
   end
 
-  it "does both modes when kicked" do
+  it "does both modes when kicked, with both targets announced at once" do
     cast_defiler(kicked: true)
-    expect(game.choices.map(&:class)).to include(described_class::BounceChoice, described_class::LootChoice)
-    expect(game.choices.map(&:class)).not_to include(described_class::ModeChoice)
+    expect(game.choices.map(&:class)).to eq([Magic::Choice::TriggerTarget])
 
     hand_before = p1.hand.count
-    game.resolve_choice!(target: p1)
+    game.resolve_choice!(targets: [opp_bears, p1])
+    game.settle!
     game.resolve_choice!(card: p1.hand.cards.first)
-    game.resolve_choice!(target: opp_bears)
 
     expect(p2.hand.cards.map(&:name)).to include("Grizzly Bears")
     expect(p1.hand.count).to eq(hand_before + 1)

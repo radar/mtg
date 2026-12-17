@@ -20,9 +20,7 @@ module Magic
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(DamageChoice.new(actor: actor))
-        end
+        def target_choice = DamageChoice.new(actor: actor)
       end
 
       # "Sacrifice two Mountains": paid with `pay_sacrifice([mountain, mountain])`.
@@ -35,7 +33,7 @@ module Magic
             raise "Sacrifice exactly two of: #{choices.map(&:name).join(', ')}"
           end
 
-          payment.each(&:sacrifice!)
+          Permanent.move_together(payment, &:sacrifice!)
         end
       end
 

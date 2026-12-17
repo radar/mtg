@@ -26,10 +26,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor:)
       end
 
       # The opponent chooses which X cards of their hand to reveal.

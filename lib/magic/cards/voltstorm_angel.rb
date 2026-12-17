@@ -27,7 +27,7 @@ module Magic
           }
         end
 
-        def decline! = resolve!(mode: :keywords)
+        def default_mode = :keywords
 
         def resolve!(mode:)
           case mode
@@ -45,7 +45,8 @@ module Magic
       class PayChoice < Magic::Choice::PayEnergy
         def resolve!
           super
-          game.add_choice(ModeChoice.new(actor: actor))
+          # A modal reflexive trigger (603.12, 700.2b): the mode is chosen as it goes on the stack.
+          game.reflexive_trigger!(ModeChoice.new(actor: actor))
         end
       end
 

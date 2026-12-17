@@ -53,6 +53,8 @@ RSpec.describe Magic::Cards::MalevolentRumble do
 
   it "creates an Eldrazi Spawn token" do
     cast
+    expect(spawns).to be_empty
+    game.skip_choice!
     expect(spawns.size).to eq(1)
     expect(spawns.first.power).to eq(0)
     expect(spawns.first.toughness).to eq(1)

@@ -31,7 +31,8 @@ RSpec.describe Magic::Cards::WinternightStories do
     end
     game.stack.resolve!
 
-    expect(card.zone).to be_exile
     expect(game.choices.last).to be_a(Magic::Choice::DiscardUnless)
+    game.resolve_choice!(cards: p1.hand.first(2))
+    expect(card.zone).to be_exile
   end
 end

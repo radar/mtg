@@ -17,13 +17,7 @@ module Magic
         end
       end
 
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(ColorChoice.new(actor: actor))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_choice(permanent) = ColorChoice.new(actor: permanent)
 
       # "{T}: Add one mana of the chosen color."
       class ManaAbility < Magic::TapManaAbility

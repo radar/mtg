@@ -8,19 +8,19 @@ module Magic
 
       class ExileArtifacts < Mode
         def resolve!
-          game.battlefield.permanents.by_any_type(T::Artifact).to_a.each { |permanent| exile_target(permanent) }
+          Permanent.move_together(game.battlefield.permanents.by_any_type(T::Artifact)) { exile_target(_1) }
         end
       end
 
       class ExileCreatures < Mode
         def resolve!
-          game.battlefield.creatures.to_a.each { |permanent| exile_target(permanent) }
+          Permanent.move_together(game.battlefield.creatures) { exile_target(_1) }
         end
       end
 
       class ExileEnchantments < Mode
         def resolve!
-          game.battlefield.permanents.enchantments.to_a.each { |permanent| exile_target(permanent) }
+          Permanent.move_together(game.battlefield.permanents.enchantments) { exile_target(_1) }
         end
       end
 

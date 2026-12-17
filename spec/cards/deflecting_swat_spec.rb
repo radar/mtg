@@ -49,13 +49,29 @@ RSpec.describe Magic::Cards::DeflectingSwat do
     end
   end
 
+  it "changes a copy without changing the original spell" do
+    copy = Magic::Stack::SpellCopy.new(receiver: lightning_bolt, targets: [p1], controller: p2)
+    copy.put_on_stack!
+    expect(deflecting_swat.target_choices).to include(copy)
+    deflecting_swat.resolve!(target: copy)
+    game.resolve_choice!
+    game.resolve_choice!(target: p2)
+    expect(copy.targets).to eq([p2])
+    expect(bolt_action.targets).to eq([p1])
+  end
+
   context "when you control a commander" do
     before { p1.add_commander(Card("Lathril, Blade Of The Elves", owner: p1)) }
 
+    it "charges the printed cost if the commander is absent" do
+      action = Magic::Actions::Cast.new(game: game, player: p1, card: deflecting_swat, pay_nothing: true)
+      expect(action.mana_cost.balance).to eq(generic: 2, red: 1)
+    end
+
     it "may be cast without paying its mana cost" do
       p1.hand.add(deflecting_swat)
-      action = cast_action(card: deflecting_swat, player: p1)
-      action.mana_cost = {}
+      Magic::Permanent.resolve_spell(game: game, card: p1.commander)
+      action = Magic::Actions::Cast.new(game: game, player: p1, card: deflecting_swat, pay_nothing: true)
       action.targeting(bolt_action)
       expect(action.can_perform?).to be true
 

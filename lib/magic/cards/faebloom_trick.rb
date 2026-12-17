@@ -27,8 +27,7 @@ module Magic
 
       def resolve!
         create_token(token:FaerieToken, amount: 2)
-        choice = TapChoice.new(actor: self)
-        game.add_choice(choice) if choice.choices.any?
+        game.reflexive_trigger!(TapChoice.new(actor: self))
       end
     end
   end

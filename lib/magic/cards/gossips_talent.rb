@@ -33,10 +33,7 @@ module Magic
 
         def should_perform? = actor.level >= 2 && super
 
-        def call
-          choice = UnblockableChoice.new(actor: actor, attackers: attackers)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = UnblockableChoice.new(actor: actor, attackers: attackers)
       end
 
       # Level 3: Whenever a creature you control deals combat damage to a player, you may exile it, then

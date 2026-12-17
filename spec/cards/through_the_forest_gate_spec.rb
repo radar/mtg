@@ -20,11 +20,12 @@ RSpec.describe Magic::Cards::ThroughTheForestGate do
     forests.each { p1.library.add(_1) }
     cast_it
 
-    expect(p1.life).to eq(28)
+    expect(p1.life).to eq(20)
     choice = game.choices.last
     expect(choice.choices.choices).to include(*forests)
     game.resolve_choice!(choices: forests.first(2))
 
+    expect(p1.life).to eq(28)
     on_field = p1.lands.select { forests.include?(_1.card) }
     expect(on_field.size).to eq(2)
     expect(on_field).to all(be_tapped)

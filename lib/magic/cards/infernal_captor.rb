@@ -30,9 +30,13 @@ module Magic
 
         def prompt = "Exploit: sacrifice a creature?"
 
+        # "When this creature exploits a creature" triggers after the sacrifice, even if it sacrificed itself. Its
+        # target is chosen as it goes on the stack (603.3d).
         def resolve!(sacrifice: nil)
           super
-          game.add_choice(StealChoice.new(actor: actor))
+          return unless sacrifice
+
+          game.reflexive_trigger!(StealChoice.new(actor: actor), controller: chooser)
         end
       end
 

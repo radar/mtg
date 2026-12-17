@@ -34,10 +34,7 @@ module Magic
           under_your_control? && event.permanent.artifact? && event.permanent != actor
         end
 
-        def call
-          choice = ShrinkChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ShrinkChoice.new(actor: actor)
       end
 
       # "Modular: When it dies, you may put its +1/+1 counters on target artifact creature."

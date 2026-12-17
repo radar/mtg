@@ -16,7 +16,7 @@ RSpec.describe Magic::Cards::Unsubstantiate do
     it "returns the spell to the owner's hand" do
       p2.add_mana(red: 1)
       p2.cast(card: shock) do
-        _1.auto_pay_mana
+        _1.auto_pay_mana.targeting(p1)
       end
 
       p1.add_mana(blue: 2)

@@ -10,6 +10,8 @@ module Magic
     class OldManWillow < Creature
       # "Old Man Willow's power and toughness are each equal to the number of lands you control."
       class LandCount < Abilities::Static::CharacteristicSetting
+        def characteristic_defining? = true
+
         def applicable_targets = [source]
 
         def set_base_power = controller.lands.count
@@ -44,8 +46,7 @@ module Magic
 
         def resolve!(sacrifice: nil)
           super
-          shrink = ShrinkChoice.new(actor: actor)
-          game.add_choice(shrink) if shrink.choices.any?
+          game.reflexive_trigger!(ShrinkChoice.new(actor: actor))
         end
       end
 

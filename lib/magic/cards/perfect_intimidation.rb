@@ -7,6 +7,8 @@ module Magic
       # "Exiles two cards from their hand": the player chooses which; with fewer than that, the
       # whole hand goes.
       class ExileFromHand < Magic::Choice
+        def requires_original_player? = true
+
         attr_reader :player, :amount
 
         def chooser = player

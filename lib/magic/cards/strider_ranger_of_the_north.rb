@@ -29,10 +29,7 @@ module Magic
       class LandfallTrigger < TriggeredAbility::Landfall
         def should_perform? = you?
 
-        def call
-          choice = PumpChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = PumpChoice.new(actor: actor)
       end
 
       def event_handlers

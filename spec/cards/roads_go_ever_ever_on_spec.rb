@@ -32,8 +32,9 @@ RSpec.describe Magic::Cards::RoadsGoEverEverOn do
   end
 
   it "I — exiles up to two basic Plains from the library and gains 2 life" do
-    expect(p1.life).to eq(22)
+    expect(p1.life).to eq(20)
     game.resolve_choice!(targets: [plains_one, plains_two])
+    expect(p1.life).to eq(22)
 
     expect(plains_one.zone).to be_exile
     expect(plains_two.zone).to be_exile

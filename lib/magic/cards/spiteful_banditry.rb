@@ -23,10 +23,6 @@ module Magic
       class OpponentCreatureDiedTrigger < TriggeredAbility::OncePerTurn
         def should_perform? = opponents.include?(event.controller)
 
-        def triggered_this_turn? = actor.triggered_once_this_turn?(self.class)
-
-        def mark_triggered_this_turn! = actor.trigger_once_this_turn!(self.class)
-
         def call
           create_token(token: Tokens::Treasure, controller:)
         end

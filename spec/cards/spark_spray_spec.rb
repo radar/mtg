@@ -30,7 +30,8 @@ RSpec.describe Magic::Cards::SparkSpray do
       p1.hand.add(card)
       p1.add_mana(red: 1)
 
-      expect { p1.cycle(card: card) { |a| a.pay_mana(red: 1) } }.to change { p1.hand.count }.by(0)
+      p1.cycle(card: card) { |a| a.pay_mana(red: 1) }
+      expect { game.stack.resolve! }.to change { p1.hand.count }.by(1)
 
       expect(card.zone).to be_graveyard
     end
@@ -42,6 +43,7 @@ RSpec.describe Magic::Cards::SparkSpray do
       top_card = p1.library.first
 
       p1.cycle(card: card) { |a| a.pay_mana(red: 1) }
+      game.stack.resolve!
 
       expect(p1.hand).to include(top_card)
     end

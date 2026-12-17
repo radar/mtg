@@ -9,13 +9,12 @@ module Magic
 
     class MorbidOpportunist < Creature
       # "Whenever one or more other creatures die, draw a card. This ability triggers only once each turn."
-      class CreatureDiedTrigger < TriggeredAbility
+      class CreatureDiedTrigger < TriggeredAbility::OncePerTurn
         def should_perform?
-          event.permanent != actor && !actor.triggered_once_this_turn?(self.class)
+          event.permanent != actor
         end
 
         def call
-          actor.trigger_once_this_turn!(self.class)
           draw_card
         end
       end

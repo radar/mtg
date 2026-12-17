@@ -72,7 +72,7 @@ RSpec.describe Magic::Cards::AetherRevolt do
   context "when you get energy" do
     it "deals that much damage to any target" do
       ResolvePermanent("Amped Raptor", owner: p1)
-      expect(game.choices.first).to be_a(described_class::EnergyTrigger::TargetChoice)
+      expect(game.choices.first).to be_a(Magic::Choice::TriggerTarget)
       game.resolve_choice!(target: p2)
       game.settle!
       expect(p2.life).to eq(18)

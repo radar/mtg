@@ -20,6 +20,7 @@ RSpec.describe Magic::Cards::ShepherdingSpirits do
     p1.library.add(plains)
     p1.add_mana(white: 2)
     p1.cycle(card:) { _1.pay_mana(generic: { white: 2 }) }
+    game.stack.resolve!
 
     expect(card.zone).to be_graveyard
     choice = game.choices.last

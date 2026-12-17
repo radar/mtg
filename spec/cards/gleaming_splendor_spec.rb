@@ -33,9 +33,14 @@ RSpec.describe Magic::Cards::GleamingSplendor do
     p1.add_mana(white: 3)
     expect do
       p1.activate_ability(ability: splendor.activated_abilities.first) do
-        _1.pay_mana(generic: { white: 2 }, white: 1)
+        _1.targeting(p1, p2).pay_mana(generic: { white: 2 }, white: 1)
       end
       game.stack.resolve!
     end.to change { p1.hand.count }.by(1).and change { p2.hand.count }.by(1)
+  end
+
+  it "needs two different target players" do
+    ability = splendor.activated_abilities.first
+    expect { p1.activate_ability(ability:) { _1.targeting(p1, p1) } }.to raise_error(RuntimeError, /Invalid target/)
   end
 end

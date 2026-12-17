@@ -34,7 +34,7 @@ module Magic
 
         def resolve!(x: 0, payment: {})
           controller.pay_mana(payment)
-          game.choices.add(DamageChoice.new(actor: actor, damage: x)) if x.positive?
+          game.reflexive_trigger!(DamageChoice.new(actor: actor, damage: x)) if x.positive?
         end
       end
 

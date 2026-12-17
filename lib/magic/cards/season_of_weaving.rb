@@ -29,7 +29,7 @@ module Magic
         points 3
 
         def resolve!
-          battlefield.reject { _1.land? || _1.token? }.each { bounce(_1) }
+          Permanent.move_together(battlefield.reject { _1.land? || _1.token? }) { bounce(_1) }
         end
       end
 

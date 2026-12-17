@@ -22,12 +22,13 @@ module Magic
       # until it resolves, so `event.from` is a graveyard in both cases. Creatures enter
       # one event at a time, so the first one to enter is the one copied.
       class GraveyardCreatureEntersTrigger < TriggeredAbility::EnterTheBattlefield
+        include TriggeredAbility::TriggersOnceEachTurn
+
         def should_perform?
-          another_creature? && under_your_control? && event.from&.graveyard? && !actor.triggered_once_this_turn?(self.class)
+          another_creature? && under_your_control? && event.from&.graveyard?
         end
 
         def call
-          actor.trigger_once_this_turn!(self.class)
           Permanent.token_copy(game:, owner: controller, card: event.permanent.copiable_card)
         end
       end

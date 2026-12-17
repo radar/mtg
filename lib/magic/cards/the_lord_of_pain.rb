@@ -39,9 +39,7 @@ module Magic
           game.current_turn.spells_cast.count { _1.player == event.player } == 1 && event.spell.mana_value.positive?
         end
 
-        def call
-          game.add_choice(DamageChoice.new(actor: actor, caster: event.player, amount: event.spell.mana_value))
-        end
+        def target_choice = DamageChoice.new(actor: actor, caster: event.player, amount: event.spell.mana_value)
       end
 
       def static_abilities = [OpponentsCantGainLife]

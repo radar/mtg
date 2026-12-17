@@ -29,7 +29,8 @@ module Magic
 
         def choice_amount = 0..@amount
 
-        def resolve!(targets:)
+        def resolve!(targets: nil, target: nil)
+          targets = Array(targets || target)
           raise ArgumentError, "at most #{@amount} creatures may be chosen" if targets.size > @amount
 
           targets.each { |target| deal_damage(@amount, to: target) }
@@ -42,13 +43,14 @@ module Magic
           event.permanent == actor
         end
 
-        def call
+        # The up to X targets are announced as the trigger goes on the stack (603.3d). With X of 0 there is nothing to
+        # target, and nothing happens.
+        def target_choice
           x = actor.x_value.to_i
-          return unless x.positive?
-
-          choice = DamageChoice.new(actor: actor, amount: x)
-          game.add_choice(choice) if choice.choices.any?
+          DamageChoice.new(actor: actor, amount: x) if x.positive?
         end
+
+        def call = nil
       end
 
       def etb_triggers = [EntersTrigger]

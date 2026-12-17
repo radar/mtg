@@ -8,28 +8,9 @@ module Magic
       class Edict < Mode
         points 1
 
-        class SacrificeChoice < Magic::Choice::Targeted
-          def initialize(actor:, player:)
-            @player = player
-            super(actor: actor)
-          end
-
-          def controller = @player
-
-          def choices = @player.creatures
-
-          def choice_amount = 1
-
-          def resolve!(target:)
-            target.sacrifice!
-          end
-        end
-
+        # Each player chooses in turn order, then the chosen creatures are sacrificed together (101.4).
         def resolve!
-          game.players.each do |player|
-            choice = SacrificeChoice.new(actor: card, player: player)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          Magic::Choice::SacrificeCreatures.each_player(actor: card, players: game.players)
         end
       end
 

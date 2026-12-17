@@ -25,10 +25,7 @@ module Magic
       class AttacksTrigger < TriggeredAbility
         def should_perform? = event.attacker == actor
 
-        def call
-          choice = WeakenChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = WeakenChoice.new(actor:)
       end
 
       def event_handlers = super.merge({ Events::CreatureAttacked => AttacksTrigger }) { |_, old, new| [*old, *new] }

@@ -23,12 +23,20 @@ module Magic
       class RedTrigger < TriggeredAbility::EnterTheBattlefield
         def should_perform? = super && actor.mana_spent?(:red, 2)
 
-        def call
-          game.add_choice(DamageChoice.new(actor:))
-        end
+        def target_choice = DamageChoice.new(actor:)
       end
 
       class SearchChoice < Magic::Choice::SearchLibrary
+        def resolve!(**args)
+          super
+          gain_life(2)
+        end
+
+        def decline!
+          super
+          gain_life(2)
+        end
+
         def initialize(actor:)
           super(actor:, to_zone: :hand, reveal: true, upto: 1, filter: Filter[:lands])
         end
@@ -41,7 +49,6 @@ module Magic
 
         def call
           game.choices.add(SearchChoice.new(actor:))
-          gain_life(2)
         end
       end
 

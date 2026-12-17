@@ -18,10 +18,7 @@ module Magic
         # "When you unlock this door, return target creature card with mana value 3 or less from your graveyard to the
         # battlefield."
         class UnlockedTrigger < Room::UnlockTrigger
-          def call
-            choice = ReturnChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          def target_choice = ReturnChoice.new(actor: actor)
         end
 
         def unlock_triggers = [UnlockedTrigger]
@@ -50,9 +47,7 @@ module Magic
         class AttackTrigger < TriggeredAbility
           def should_perform? = event.active_player == controller && event.attacks.any?
 
-          def call
-            game.add_choice(CounterChoice.new(actor: actor, attackers: event.attacks.map(&:attacker)))
-          end
+          def target_choice = CounterChoice.new(actor: actor, attackers: event.attacks.map(&:attacker))
         end
 
         def event_handlers = { Events::FinalAttackersDeclared => AttackTrigger }

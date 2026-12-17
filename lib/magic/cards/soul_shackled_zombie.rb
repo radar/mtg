@@ -16,8 +16,11 @@ module Magic
 
           def choice_amount = 0..2
 
+          # "up to two target cards from a single graveyard": checked as the targets are announced.
+          def targets_legal?(targets) = targets.map(&:zone).uniq.size <= 1
+
           def resolve!(targets:)
-            raise ArgumentError, "targets must all be in a single graveyard" unless targets.map(&:zone).uniq.size <= 1
+            raise ArgumentError, "targets must all be in a single graveyard" unless targets_legal?(targets)
             exiled = targets.uniq
             targets.uniq.each { exile_target(_1) }
             if exiled.any?(&:creature?)
@@ -27,10 +30,7 @@ module Magic
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       def etb_triggers = [EntersTrigger]

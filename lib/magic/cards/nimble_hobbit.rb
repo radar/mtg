@@ -55,8 +55,7 @@ module Magic
             raise ArgumentError, "sacrifice a Food or pay {2}{W}"
           end
 
-          tap_choice = TapChoice.new(actor: actor)
-          game.add_choice(tap_choice) if tap_choice.choices.any?
+          game.reflexive_trigger!(TapChoice.new(actor: actor))
         end
 
         def decline! = nil

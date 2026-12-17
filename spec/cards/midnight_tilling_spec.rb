@@ -34,6 +34,7 @@ RSpec.describe Magic::Cards::MidnightTilling do
 
   it "mills four cards" do
     expect(p1.library.count).to eq(1)
+    game.resolve_choice!(target: nil)
     expect(p1.graveyard.map(&:name)).to include("Opt", "Grizzly Bears", "Shock", "Island", "Midnight Tilling")
   end
 

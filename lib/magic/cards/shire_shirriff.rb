@@ -15,12 +15,9 @@ module Magic
 
         def choice_amount = 1
 
-        # CR 610.3c: if Shirriff already left the battlefield, the exile never happens.
+        # CR 610.3c: if Shirriff already left the battlefield, the exile never happens (`exile_until_leaves!`).
         def resolve!(target:)
-          return unless game.battlefield.include?(actor)
-
-          actor.exiled_cards << target.card
-          exile_target(target)
+          actor.exile_until_leaves!(target)
         end
 
         # The reflexive target is mandatory (CR 603.3d): declining picks a legal creature.
@@ -40,8 +37,7 @@ module Magic
           super
           return unless game.battlefield.include?(actor)
 
-          exile_choice = ExileChoice.new(actor: actor)
-          game.add_choice(exile_choice) if exile_choice.choices.any?
+          game.reflexive_trigger!(ExileChoice.new(actor: actor))
         end
       end
 
@@ -53,17 +49,6 @@ module Magic
       end
 
       def etb_triggers = [EntersTrigger]
-
-      # ...until this creature leaves the battlefield: return the exiled card.
-      class LeavesTrigger < TriggeredAbility::LeaveTheBattlefield
-        def call
-          actor.exiled_cards.each do |card|
-            card.resolve!(controller: card.owner) if card.zone&.exile?
-          end
-        end
-      end
-
-      def ltb_triggers = [LeavesTrigger]
     end
   end
 end

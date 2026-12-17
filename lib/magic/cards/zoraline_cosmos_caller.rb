@@ -38,8 +38,7 @@ module Magic
           def resolve!(payment: nil)
             super
             lose_life(controller, 2)
-            choice = ReturnChoice.new(actor: actor)
-            game.add_choice(choice) if choice.choices.any?
+            game.reflexive_trigger!(ReturnChoice.new(actor: actor))
           end
         end
 

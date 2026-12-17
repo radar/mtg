@@ -30,8 +30,14 @@ module Magic
           end
 
           def call
-            game.choices.add(Magic::Choice::Surveil.new(actor: actor, amount: 1))
-            opponents.each(&:lose!) if unlocked_door_names.size >= 8
+            game.choices.add(SurveilChoice.new(actor: actor))
+          end
+        end
+
+        class SurveilChoice < Magic::Choice::Surveil
+          def resolve!(**args)
+            super
+            game.opponents(controller).each(&:lose!) if unlocked_door_names.size >= 8
           end
 
           private

@@ -22,14 +22,17 @@ module Magic
 
           def resolve!(target:)
             target.exile!
+            drain_opponents
+          end
+
+          def decline! = drain_opponents
+
+          def drain_opponents
+            game.opponents(controller).each { |opponent| lose_life(opponent, 2) }
           end
         end
 
-        def call
-          choice = TargetChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-          game.opponents(controller).each { |opponent| lose_life(opponent, 2) }
-        end
+        def target_choice = TargetChoice.new(actor: actor)
       end
 
       # "{2}, Sacrifice an artifact or creature: Return this card from your graveyard to your hand.

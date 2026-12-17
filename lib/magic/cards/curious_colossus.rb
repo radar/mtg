@@ -28,9 +28,7 @@ module Magic
       # "When this creature enters, each creature target opponent controls loses all abilities,
       # becomes a Coward in addition to its other types, and has base power and toughness 1/1."
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.add_choice(OpponentChoice.new(actor:))
-        end
+        def target_choice = OpponentChoice.new(actor:)
       end
 
       def etb_triggers = [EntersTrigger]

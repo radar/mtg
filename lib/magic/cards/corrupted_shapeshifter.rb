@@ -36,13 +36,7 @@ module Magic
         end
       end
 
-      class EntersTrigger < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(FormChoice.new(actor:))
-        end
-      end
-
-      def etb_triggers = [EntersTrigger]
+      def entry_choice(permanent) = FormChoice.new(actor: permanent)
     end
   end
 end

@@ -72,7 +72,8 @@ RSpec.describe Magic::Cards::SowingMycospawn do
 
     it "lets you choose which land to exile when kicked" do
       cast_mycospawn(kicked: true)
-      choice = game.choices.find { _1.is_a?(described_class::ExileLandChoice) }
+      # The kicked trigger's target is chosen as it goes on the stack (603.3d).
+      choice = game.choices.find { _1.is_a?(Magic::Choice::TriggerTarget) }
 
       expect(choice.choices).to contain_exactly(opp_island, my_land)
       game.resolve_choice!(target: opp_island)

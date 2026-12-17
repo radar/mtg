@@ -10,38 +10,21 @@ module Magic
 
     class VoraciousFellBeast < Creature
       # "Each opponent sacrifices a creature of their choice. Create a Food token for each creature sacrificed this way."
-      # The opponent chooses (not a target); the Food goes to the Beast's controller.
-      class SacrificeChoice < Magic::Choice::Targeted
-        def initialize(actor:, player:)
-          @player = player
-          super(actor: actor)
-        end
+      # Each opponent chooses in turn order (not a target), then the chosen creatures are sacrificed together (101.4).
+      # Skipping picks the first creature. The Food goes to the Beast's controller.
+      class SacrificeChoice < Magic::Choice::SimultaneousSacrifice
+        def prompt = "Sacrifice a creature."
+        def choices = battlefield.controlled_by(player).creatures
 
-        def chooser = @player
-
-        def targets? = false
-
-        def choices = battlefield.controlled_by(@player).creatures
-
-        def choice_amount = 1
-
-        def resolve!(target:)
-          target.sacrifice!
-          create_token(token: Tokens::Food, controller: controller)
-        end
-
-        # The sacrifice is not optional: skipping picks the first creature.
-        def decline!
-          resolve!(target: choices.first)
+        def after_sacrifices
+          count = selected.values.sum(&:size)
+          create_token(token: Tokens::Food, controller: actor.controller, amount: count) if count.positive?
         end
       end
 
       class EntersTrigger < TriggeredAbility::EnterTheBattlefield
         def call
-          game.opponents(controller).each do |opponent|
-            choice = SacrificeChoice.new(actor: actor, player: opponent)
-            game.add_choice(choice) if choice.choices.any?
-          end
+          SacrificeChoice.each_player(actor: actor, players: game.opponents(controller))
         end
       end
 

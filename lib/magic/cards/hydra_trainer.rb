@@ -26,7 +26,8 @@ module Magic
 
         def resolve!
           actor.cannot_untap_next_turn!
-          game.choices.add(PumpChoice.new(actor: actor))
+          # A reflexive trigger (603.12): its target is chosen as it goes on the stack.
+          game.reflexive_trigger!(PumpChoice.new(actor: actor))
         end
       end
 

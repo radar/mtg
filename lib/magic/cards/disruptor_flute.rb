@@ -15,13 +15,7 @@ module Magic
         end
       end
 
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(NameChoice.new(actor: actor))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_choice(permanent) = NameChoice.new(actor: permanent)
 
       # "Spells with the chosen name cost {3} more to cast." Affects every player's spells.
       class IncreaseManaCost < Abilities::Static::ManaCostAdjustment

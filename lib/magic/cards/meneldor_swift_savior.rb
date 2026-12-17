@@ -36,10 +36,7 @@ module Magic
           event.source == actor && event.target.player?
         end
 
-        def call
-          choice = FlickerChoice.new(actor: actor)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = FlickerChoice.new(actor: actor)
       end
 
       def event_handlers = { Events::CombatDamageDealt => CombatDamageTrigger }

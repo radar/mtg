@@ -23,7 +23,7 @@ module Magic
         end
 
         def resolve!(targets:)
-          targets.first(2).each { |target| bounce(target) }
+          Permanent.move_together(targets.first(2)) { bounce(_1) }
         end
       end
 

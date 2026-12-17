@@ -6,13 +6,7 @@ module Magic
 
     class UrzasIncubator < Artifact
       # "As this artifact enters, choose a creature type."
-      class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          game.choices.add(Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: actor))
-        end
-      end
-
-      def etb_triggers = [ETB]
+      def entry_type_choice(permanent) = Magic::Choice::ChooseCreatureTypeForPermanent.new(actor: permanent)
 
       # "Creature spells of the chosen type cost {2} less to cast." Affects every player's spells.
       class ReduceManaCost < Abilities::Static::ManaCostAdjustment

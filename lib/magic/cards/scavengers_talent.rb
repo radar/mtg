@@ -38,15 +38,14 @@ module Magic
 
         def should_perform? = actor.level >= 2 && event.permanent.controller == controller
 
-        def call
-          game.add_choice(MillChoice.new(actor: actor))
-        end
+        def target_choice = MillChoice.new(actor: actor)
       end
 
       # Level 3: At the beginning of your end step, you may sacrifice three other nonland permanents.
       # If you do, return a creature card from your graveyard to the battlefield with a finality counter.
       class EndStepTrigger < TriggeredAbility::BeginningOfEndStep
         class ReturnChoice < Magic::Choice::Targeted
+          def targets? = false
           def choices = controller.graveyard.creatures
 
           def choice_amount = 1
@@ -62,7 +61,7 @@ module Magic
           def resolve!(permanents:)
             raise ArgumentError, "sacrifice exactly three other nonland permanents" unless permanents.uniq.size == 3 && (permanents - choices).empty?
 
-            permanents.each(&:sacrifice!)
+            Permanent.move_together(permanents, &:sacrifice!)
             choice = ReturnChoice.new(actor: actor)
             game.add_choice(choice) if choice.choices.any?
           end

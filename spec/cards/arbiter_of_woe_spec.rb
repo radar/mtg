@@ -49,6 +49,8 @@ RSpec.describe Magic::Cards::ArbiterOfWoe do
     opponent_hand = p2.hand.count
     my_hand = p1.hand.count
     cast_arbiter
+    expect(p2.life).to eq(20)
+    expect(p1.life).to eq(20)
     game.resolve_choice!(card: p2.hand.first)
 
     expect(p2.hand.count).to eq(opponent_hand - 1)

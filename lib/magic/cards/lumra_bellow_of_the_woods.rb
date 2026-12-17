@@ -11,6 +11,8 @@ module Magic
     class LumraBellowOfTheWoods < Creature
       # Lumra's power and toughness are each equal to the number of lands you control.
       class LandCount < Abilities::Static::CharacteristicSetting
+        def characteristic_defining? = true
+
         def applicable_targets = [source]
 
         def set_base_power = controller.lands.count

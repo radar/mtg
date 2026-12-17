@@ -9,7 +9,10 @@ module Magic
     end
 
     class RooftopPercher < Creature
-      class ExileChoice < Magic::Choice
+      class ExileChoice < Magic::Choice::Targeted
+        def choice_amount = 0..2
+        def decline! = gain_life(3)
+
         def choices
           game.graveyard_cards
         end
@@ -18,15 +21,12 @@ module Magic
           raise ArgumentError, "at most two cards may be chosen" if targets.size > 2
 
           targets.each { |target| exile_target(target) }
+          gain_life(3)
         end
       end
 
       class ETB < TriggeredAbility::EnterTheBattlefield
-        def call
-          choice = RooftopPercher::ExileChoice.new(actor: actor)
-          game.choices.add(choice) if choice.choices.any?
-          actor.gain_life(3)
-        end
+        def target_choice = RooftopPercher::ExileChoice.new(actor: actor)
       end
 
       def etb_triggers = [ETB]

@@ -37,7 +37,7 @@ RSpec.describe Magic::Cards::FiresOfMountDoom do
   context "when it enters" do
     it "asks for a creature an opponent controls only" do
       enter_fires
-      expect(choice).to be_a(described_class::DamageChoice)
+      expect(choice).to be_a(Magic::Choice::TriggerTarget)
       expect(choice.choices).to contain_exactly(angel, other)
     end
 

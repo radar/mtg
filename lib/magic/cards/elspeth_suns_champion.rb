@@ -29,9 +29,7 @@ module Magic
         def description = "Destroy all creatures with power 4 or greater."
 
         def resolve!
-          game.battlefield.creatures.select { |creature| creature.power >= 4 }.each do |creature|
-            destroy(creature)
-          end
+          Permanent.move_together(game.battlefield.creatures.select { |creature| creature.power >= 4 }) { destroy(_1) }
         end
       end
 

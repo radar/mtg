@@ -21,9 +21,7 @@ module Magic
       class SacrificeTrigger < TriggeredAbility
         def should_perform? = event.permanent.controller == controller
 
-        def call
-          game.add_choice(DamageChoice.new(actor:))
-        end
+        def target_choice = DamageChoice.new(actor:)
       end
 
       def event_handlers = { Events::PermanentSacrificed => SacrificeTrigger }

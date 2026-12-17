@@ -19,7 +19,8 @@ RSpec.describe Magic::Cards::HarmonizedCrescendo do
     ResolvePermanent("Grizzly Bears", owner: p1)
     p1.hand.add(spell)
     p1.add_mana(blue: 6)
-    cast_and_resolve(card: spell, player: p1) { |a| a.pay_mana(generic: { blue: 4 }, blue: 2) }
+    p1.cast(card: spell) { |a| a.pay_mana(generic: { blue: 4 }, blue: 2) }
+    game.stack.resolve!
     hand_before = p1.hand.count
 
     game.resolve_choice!(creature_type: "Elf")

@@ -60,6 +60,7 @@ RSpec.describe Magic::Cards::Vibrance do
   it "is sacrificed when evoked" do
     cast({ red: 2 }, { red: 2 }, :evoked)
     game.resolve_choice!(target: p2)
+    game.settle!
 
     expect(p1.creatures).to be_empty
     expect(p2.life).to eq(17)

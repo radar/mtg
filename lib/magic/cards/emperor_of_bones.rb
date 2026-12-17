@@ -35,10 +35,7 @@ module Magic
       class CombatTrigger < TriggeredAbility
         def should_perform? = event.active_player == controller
 
-        def call
-          choice = ExileChoice.new(actor:)
-          game.add_choice(choice) if choice.choices.any?
-        end
+        def target_choice = ExileChoice.new(actor:)
       end
 
       class ReturnChoice < Magic::Choice::Targeted

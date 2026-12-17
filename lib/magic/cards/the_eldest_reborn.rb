@@ -6,38 +6,14 @@ module Magic
 
     class TheEldestReborn < Saga
       class Chapter1 < Saga::ChapterAbility
-        class SacrificeChoice < Magic::Choice::Targeted
-          # The opponent who sacrifices makes this choice, not the saga's controller.
-          attr_reader :player
-
-          def chooser = player
-
+        class SacrificeChoice < Magic::Choice::SimultaneousSacrifice
           def prompt = "Sacrifice a creature or planeswalker."
-
-          def initialize(actor:, player:)
-            @player = player
-            super(actor: actor)
-          end
-
-          def choices
-            battlefield.controlled_by(@player).by_any_type("Creature", "Planeswalker")
-          end
-
-          def choice_amount = 1
-
-          # The opponent picks which of their own creatures or planeswalkers to sacrifice; nothing is targeted.
-          def targets? = false
-
-          def resolve!(target:)
-            target.sacrifice!
-          end
+          def ask_for_single? = true
+          def choices = player.permanents.by_any_type("Creature", "Planeswalker")
         end
 
         def resolve!
-          game.opponents(controller).each do |opponent|
-            choice = SacrificeChoice.new(actor: actor, player: opponent)
-            game.choices.add(choice) if choice.choices.any?
-          end
+          SacrificeChoice.each_player(actor: actor, players: game.opponents(controller))
         end
       end
 
